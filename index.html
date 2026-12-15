@@ -67,6 +67,7 @@
       <button data-material="conveyor" class="material" type="button">Tapis roulant</button>
       <button id="conveyorSelectMode" type="button">Choisir un tapis</button>
       <button id="machineSelectMode" type="button">Choisir une machine</button>
+      <button id="chestSelectMode" type="button">Choisir un coffre de sortie</button>
       <select id="conveyorMaterial" aria-label="Matériau à transporter"><option value="wood">Bois</option><option value="sand">Sable</option><option value="plank">Planche</option><option value="brick">Brique</option><option value="glass">Verre</option><option value="wheat">Blé</option><option value="tomato">Tomate</option><option value="pumpkin">Citrouille</option><option value="sugarcane">Canne</option><option value="carrot">Carotte</option></select>
       <button id="conveyorSend" type="button">Envoyer à l’entrée</button>
             <button data-material="pipe" class="material" type="button">Tuyau</button>
@@ -287,6 +288,8 @@
     const conveyorMaterialSelect = document.getElementById('conveyorMaterial');
     const conveyorSendButton = document.getElementById('conveyorSend');
     const machineSelectButton = document.getElementById('machineSelectMode');
+    const chestSelectButton = document.getElementById('chestSelectMode');
+    let selectedChest = null;
     let selectedConveyor = null;
     let selectedWorkshop = null;
     conveyorSelectButton.addEventListener('click', () => {
@@ -303,6 +306,16 @@
       refreshBuildButtons();
       machineSelectButton.classList.add('active');
       machineSelectButton.dataset.choosing = 'true';
+    });
+    chestSelectButton.addEventListener('click', () => {
+      buildMode = true; removeMode = waterMode = harvestMode = depositMode = withdrawMode = smeltMode = placeMode = false;
+      electricMode = valveMode = conveyorSelectMode = false;
+      machineSelectButton.dataset.choosing = 'false';
+      chestSelectButton.dataset.choosing = 'true';
+      chestSelectButton.classList.add('active');
+      buildStatus.textContent = 'Touche le coffre qui doit recevoir les objets au bout du tapis.';
+      refreshBuildButtons();
+      chestSelectButton.classList.add('active');
     });
     conveyorSendButton.addEventListener('click', () => {
       if (!selectedConveyor || !placedBlocks.includes(selectedConveyor)) {
@@ -476,6 +489,18 @@
         refreshBuildButtons();
         return;
       }
+      if (chestSelectButton.dataset.choosing === 'true') {
+        const chestHits = raycaster.intersectObjects(placedBlocks, true);
+        if (!chestHits.length) { buildStatus.textContent = 'Touche un coffre pour le choisir.'; return; }
+        let chestTarget = chestHits[0].object;
+        while (chestTarget.parent && chestTarget.parent !== island) chestTarget = chestTarget.parent;
+        if (!chestTarget.userData.chest) { buildStatus.textContent = 'Cet objet n’est pas un coffre.'; return; }
+        selectedChest = chestTarget;
+        chestSelectButton.dataset.choosing = 'false';
+        chestSelectButton.classList.remove('active');
+        buildStatus.textContent = 'Coffre de sortie sélectionné ! Place-le près de la sortie du tapis.';
+        return;
+      }
       if (machineSelectButton.dataset.choosing === 'true') {
         const machineHits = raycaster.intersectObjects(placedBlocks, true);
         if (!machineHits.length) { buildStatus.textContent = 'Touche l’atelier automatique.'; return; }
@@ -519,10 +544,15 @@
         let total = 0;
         if (depositMode) {
           for (const type of Object.keys(inventory)) { target.userData.storage[type] += inventory[type]; total += inventory[type]; inventory[type] = 0; }
+          target.userData.storage.table = (target.userData.storage.table || 0) + crafted.table;
+          total += crafted.table; crafted.table = 0;
           updateInventory();
           buildStatus.textContent = total ? `${total} ressource(s) déposée(s) dans le coffre !` : 'Ton inventaire est vide';
         } else {
-          for (const type of Object.keys(inventory)) { total += target.userData.storage[type]; inventory[type] += target.userData.storage[type]; target.userData.storage[type] = 0; }
+          for (const type of Object.keys(inventory)) { total += target.userData.storage[type] || 0; inventory[type] += target.userData.storage[type] || 0; target.userData.storage[type] = 0; }
+          crafted.table += target.userData.storage.table || 0;
+          total += target.userData.storage.table || 0;
+          target.userData.storage.table = 0;
           updateInventory();
           buildStatus.textContent = total ? `${total} ressource(s) récupérée(s) !` : 'Ce coffre est vide';
         }
@@ -1061,7 +1091,7 @@
         block(chest, 0, .3, .255, .1, .14, .035, wheatGold);
         chest.userData.playerPlaced = true;
         chest.userData.chest = true;
-        chest.userData.storage = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, wood: 0, sand: 0, glass: 0 };
+        chest.userData.storage = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, wood: 0, sand: 0, glass: 0, plank: 0, brick: 0, table: 0 };
         placedBlocks.push(chest);
         buildStatus.textContent = 'Coffre posé ! Choisis « Déposer » puis touche-le.';
       } else {
@@ -1321,7 +1351,12 @@
               }
               machine.remove(cargo.mesh);
               cargo.mesh.traverse(part => { if (part.geometry) part.geometry.dispose(); });
-              if (cargo.type === 'table') {
+              if (selectedChest && placedBlocks.includes(selectedChest) &&
+                Math.hypot(selectedChest.position.x - machine.position.x, selectedChest.position.z - machine.position.z) < 2.4 &&
+                Object.prototype.hasOwnProperty.call(selectedChest.userData.storage, cargo.type)) {
+                selectedChest.userData.storage[cargo.type] += 1;
+                buildStatus.textContent = 'Coffre automatique : +1 ' + (cropNames[cargo.type] || (cargo.type === 'table' ? 'table' : cargo.type)) + ' rangé !';
+              } else if (cargo.type === 'table') {
                 crafted.table += 1;
                 buildStatus.textContent = 'Sortie du tapis : +1 table fabriquée !';
               } else if (selectedWorkshop && placedBlocks.includes(selectedWorkshop) &&
