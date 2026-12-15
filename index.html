@@ -1583,6 +1583,8 @@
       skyLight.color.setHex(daylight < .18 ? 0x7186b5 : 0xe5f8ff);
       sun.color.setHex(daylight < .18 ? 0x9aa9df : 0xffe6bd);
       const skyColor = new THREE.Color(0x101a38).lerp(new THREE.Color(0x9bd9ef), daylight);
+      const horizonGlow = 1 - THREE.MathUtils.smoothstep(Math.abs(sunHeight), 0.02, 0.42);
+      skyColor.lerp(new THREE.Color(0xf2a36f), horizonGlow * .72);
       scene.background.copy(skyColor);
       scene.fog.color.copy(skyColor);
       const minutes = Math.floor(((dayNightElapsed / DAY_LENGTH_SECONDS) * 24 * 60 + 360) % 1440);
