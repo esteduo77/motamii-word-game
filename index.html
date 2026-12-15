@@ -53,6 +53,8 @@
       <button data-material="switch" class="material" type="button">Interrupteur</button>
       <button data-material="lamp" class="material" type="button">Lampe</button>
       <button data-material="battery" class="material" type="button">Batterie</button>
+      <button data-material="fan" class="material" type="button">Ventilateur</button>
+      <button data-material="autoDoor" class="material" type="button">Porte automatique</button>
       <button id="electricMode" type="button">Actionner interrupteur</button>
       <button data-material="solar" class="material" type="button">Panneau solaire</button>
       <button data-material="wind" class="material" type="button">Éolienne</button>
@@ -662,6 +664,35 @@
         device.userData.playerPlaced = true; device.userData.buildingPart = 'lamp';
         placedBlocks.push(device);
         buildStatus.textContent = 'Lampe posée ! Elle s’allumera lorsqu’elle sera reliée à une source électrique.';
+      } else if (selectedMaterial === 'fan') {
+        const fan = new THREE.Group(); fan.position.set(x, .2, z); island.add(fan);
+        block(fan, 0, .12, 0, .46, .18, .46, concrete);
+        block(fan, 0, .48, 0, .12, .58, .12, tankMetal);
+        const rotor = new THREE.Group(); rotor.position.set(0, .80, 0); fan.add(rotor);
+        const hub = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 8), turbineHub); rotor.add(hub);
+        for (let k = 0; k < 4; k++) {
+          const blade = block(rotor, 0, .34, 0, .14, .55, .07, turbineWhite, false);
+          blade.rotation.z = k * Math.PI / 2;
+          blade.position.y = Math.cos(k * Math.PI / 2) * .34;
+          blade.position.x = Math.sin(k * Math.PI / 2) * .34;
+        }
+        fan.userData.electricFan = true; fan.userData.fanRotor = rotor;
+        fan.userData.playerPlaced = true; fan.userData.buildingPart = 'fan';
+        placedBlocks.push(fan);
+        buildStatus.textContent = 'Ventilateur posé ! Relie-le au réseau électrique pour le faire tourner.';
+      } else if (selectedMaterial === 'autoDoor') {
+        const door = new THREE.Group(); door.position.set(x, .2, z); island.add(door);
+        block(door, -.52, .78, 0, .12, 1.56, .18, wood);
+        block(door, .52, .78, 0, .12, 1.56, .18, wood);
+        block(door, 0, 1.50, 0, 1.16, .12, .18, wood);
+        const panel = new THREE.Group(); panel.position.set(-.45, .05, .08); door.add(panel);
+        block(panel, .45, .70, 0, .88, 1.36, .10, doorWood);
+        const windowPane = new THREE.Mesh(new THREE.BoxGeometry(.48, .42, .025), glass);
+        windowPane.position.set(.45, .88, .065); panel.add(windowPane);
+        door.userData.electricDoor = true; door.userData.doorPanel = panel;
+        door.userData.playerPlaced = true; door.userData.buildingPart = 'autoDoor';
+        placedBlocks.push(door);
+        buildStatus.textContent = 'Porte automatique posée ! Elle s’ouvrira quand elle recevra du courant.';
       } else if (selectedMaterial === 'battery') {
         const battery = new THREE.Group(); battery.position.set(x, .2, z); island.add(battery);
         block(battery, 0, .34, 0, .48, .68, .42, tankMetal);
@@ -969,7 +1000,7 @@
     // Réseau électrique : les batteries stockent l'énergie et peuvent alimenter le réseau sans production.
     let electricNetworkTimer = 0;
     function updateElectricNetwork(dt) {
-      const nodes = placedBlocks.filter(item => item.userData.electricSource || item.userData.electricWire || item.userData.electricSwitch || item.userData.electricLamp || item.userData.electricBattery);
+      const nodes = placedBlocks.filter(item => item.userData.electricSource || item.userData.electricWire || item.userData.electricSwitch || item.userData.electricLamp || item.userData.electricBattery || item.userData.electricFan || item.userData.electricDoor);
       const near = (a, b) => Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z) <= .95;
       const canPass = node => !(node.userData.electricSwitch && node.userData.closed);
       const flood = seeds => {
@@ -1010,6 +1041,7 @@
           node.userData.bulb.material.emissiveIntensity = on ? 1.8 : 0;
           node.userData.glow.intensity = on ? 1.35 : 0;
         }
+        if (node.userData.electricDoor) node.userData.doorTarget = node.userData.hasPower ? 1 : 0;
         if (node.userData.switchLever) node.userData.switchLever.rotation.z = node.userData.closed ? -.55 : .55;
       }
     }
@@ -1042,6 +1074,13 @@
         waterNetworkTimer = 0;
       }
       for (const machine of placedBlocks) {
+        if (machine.userData.electricFan && machine.userData.fanRotor) {
+          if (machine.userData.hasPower) machine.userData.fanRotor.rotation.y += dt * 12;
+        }
+        if (machine.userData.electricDoor && machine.userData.doorPanel) {
+          const target = machine.userData.doorTarget || 0;
+          machine.userData.doorPanel.rotation.y = THREE.MathUtils.damp(machine.userData.doorPanel.rotation.y, target * -1.35, 5, dt);
+        }
         if (machine.userData.waterCurrent && machine.userData.flowMarks) {
           for (const mark of machine.userData.flowMarks) {
             mark.position.x += dt * .42;
