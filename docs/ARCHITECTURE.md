@@ -6,6 +6,8 @@
 
 - Jeu en 3D.
 - Cibles : PC, mobiles et consoles.
+- Style graphique confirmé : 3D en blocs (univers voxel).
+- Caméra confirmée : troisième personne.
 - Monde social persistant avec îles flottantes personnalisables.
 - Météo, régions climatiques et cycle jour/nuit.
 - Ambition : 4 milliards de comptes inscrits et étude d'une capacité allant jusqu'à 4 milliards de connexions simultanées.
@@ -60,7 +62,20 @@ La planète sera organisée en régions logiques. Chaque région pourra contenir
 
 La dérive et les collisions d'îles seront d'abord simulées dans un petit espace de jeu contrôlé. Les règles de propriété, de consentement et de protection des constructions devront être définies avant d'autoriser des collisions entre îles de joueurs.
 
-## 5. Choix technologiques à évaluer
+## 5. Direction visuelle et caméra
+
+Le jeu adopte une esthétique **3D en blocs / voxel**. Le monde, les îles, les bâtiments et les objets utiliseront une géométrie construite à partir de volumes cubiques ou d'éléments modulaires compatibles avec cette esthétique.
+
+La caméra sera en **troisième personne** : le personnage reste visible pendant les déplacements et les activités de construction et d'exploration.
+
+Points à prototyper avant de figer les règles graphiques :
+- taille d'un bloc et unités du monde ;
+- niveau de détail et distance d'affichage ;
+- palette et lisibilité des matériaux ;
+- proportions du personnage et animations ;
+- comportement de la caméra (distance, rotation, obstacles et contrôles tactiles).
+
+## 6. Choix technologiques à évaluer
 
 **Moteur 3D candidat : Unreal Engine 5.** Il offre des outils 3D avancés et des possibilités multi-plateformes, mais son coût de performance sur mobiles, la taille des builds et les exigences des consoles doivent être testés. Godot et Unity restent des alternatives à comparer sur un prototype minimal si les contraintes multiplateformes l'exigent.
 
@@ -70,7 +85,7 @@ La dérive et les collisions d'îles seront d'abord simulées dans un petit espa
 
 **Infrastructure :** déploiement multi-région à terme, automatisation, supervision et capacité à ajouter ou retirer des instances. Aucun fournisseur cloud n'est choisi à ce stade.
 
-## 6. Échelle : objectifs et réalité
+## 7. Échelle : objectifs et réalité
 
 Il faut distinguer :
 - **Comptes inscrits** : nombre total de comptes enregistrés au fil du temps.
@@ -79,7 +94,7 @@ Il faut distinguer :
 
 La capacité réelle dépendra de la densité de joueurs, de la fréquence des mises à jour, des objets visibles, du trafic réseau, des sauvegardes, de la sécurité et du budget. Les chiffres seront établis par des tests de charge progressifs, pas par une estimation théorique seule.
 
-## 7. Sécurité et fiabilité dès le départ
+## 8. Sécurité et fiabilité dès le départ
 
 - Validation côté serveur des actions importantes.
 - Limitation de débit et protections contre les abus.
@@ -88,7 +103,7 @@ La capacité réelle dépendra de la densité de joueurs, de la fréquence des m
 - Journaux et alertes sans exposer de données personnelles.
 - Modération et outils de signalement adaptés à un jeu social.
 
-## 8. Étapes techniques
+## 9. Étapes techniques
 
 1. **Cadrage** : confirmer la boucle de jeu, le style visuel et les plateformes prioritaires pour le premier prototype.
 2. **Prototype local 3D** : planète simple, une île, caméra et déplacement.
@@ -100,10 +115,8 @@ La capacité réelle dépendra de la densité de joueurs, de la fréquence des m
 8. **Adaptation plateformes** : commandes, interface, performances et validations.
 9. **Montée en charge** : tests reproductibles à chaque palier, puis expansion régionale.
 
-## 9. Décisions encore ouvertes
+## 10. Décisions encore ouvertes
 
-- Style graphique et niveau de détail visuel.
-- Vue caméra et contrôles.
 - Taille d'une session de jeu initiale.
 - Règles de propriété, de partage et de collision des îles.
 - Plateforme cible du tout premier prototype.
