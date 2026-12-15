@@ -1636,7 +1636,8 @@
       // Rotation continue de la planète et cycle jour/nuit synchronisé.
       const dayAngle = (dayNightElapsed / DAY_LENGTH_SECONDS) * Math.PI * 2;
       planet.rotation.y += dt * (Math.PI * 2 / DAY_LENGTH_SECONDS);
-      islandOrbit.rotation.y += dt * .0035;\n      for (let i=0;i<distantIslands.length;i++) distantIslands[i].position.y += Math.sin(clock.elapsedTime*.22+i*1.7)*dt*.025;
+      islandOrbit.rotation.y += dt * .0035;
+      for (let i=0;i<distantIslands.length;i++) distantIslands[i].position.y += Math.sin(clock.elapsedTime*.22+i*1.7)*dt*.025;
       dayNightElapsed = (dayNightElapsed + dt) % DAY_LENGTH_SECONDS;
       const sunHeight = Math.sin(dayAngle);
       const daylight = THREE.MathUtils.smoothstep(sunHeight, -.18, .28);
