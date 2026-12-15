@@ -1419,7 +1419,10 @@
           }
           for (let cargoIndex = machine.userData.cargo.length - 1; cargoIndex >= 0; cargoIndex--) {
             const cargo = machine.userData.cargo[cargoIndex];
-            cargo.mesh.position.x += dt * .8 * (machine.userData.speed || 1);
+            const desiredX = cargo.mesh.position.x + dt * .8 * (machine.userData.speed || 1);
+            const leader = cargoIndex > 0 ? machine.userData.cargo[cargoIndex - 1] : null;
+            const safeX = leader ? Math.min(desiredX, leader.mesh.position.x - .34) : desiredX;
+            cargo.mesh.position.x = Math.max(cargo.mesh.position.x, safeX);
             if (cargo.mesh.position.x >= .48) {
               const exitPoint = machine.localToWorld(new THREE.Vector3(.68, .43, 0));
               const nextBelt = placedBlocks.find(candidate => candidate !== machine && candidate.userData.conveyor &&
