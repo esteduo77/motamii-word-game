@@ -29,12 +29,28 @@
     #energyFill { height: 100%; width: 50%; border-radius: inherit; background: #e6ad3b; transition: width .2s; }
     #energyLabel { display: block; margin-top: 2px; font-size: 10px; }
     #status { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: #ffffffad; padding: 6px 10px; border-radius: 20px; font-size: 10px; white-space: nowrap; }
+    #worldPanel { position:absolute; top:76px; right:14px; width:min(220px,48vw); padding:9px 11px; border-radius:12px; background:#ffffffd9; box-shadow:0 3px 14px #31566b20; font-size:11px; line-height:1.45; pointer-events:auto; }
+    #worldPanel strong { display:block; margin-bottom:4px; }
+    #regionSelect { width:100%; margin:3px 0 5px; padding:6px; border:1px solid #9ab5c2; border-radius:8px; background:white; color:#23475a; font:700 11px system-ui,sans-serif; }
+    #weatherInfo { display:block; padding-top:4px; border-top:1px solid #b9cbd2; }
+    @media (max-width:560px) { #worldPanel { top:76px; right:10px; width:155px; } #help { top:190px; } }
     @media (pointer:fine) { #joystick, #jump { opacity: .72; } }
   </style>
 </head>
 <body>
   <div id="hud">
-    <div id="brand"><strong>MOTAMII</strong><span>Prototype • Île flottante</span></div>
+    <div id="brand"><strong>MOTAMII</strong><span>Prototype • Monde-planète</span></div>
+    <div id="worldPanel">
+      <strong>🌍 Monde de Motamii</strong>
+      <label for="regionSelect">Région climatique</label>
+      <select id="regionSelect">
+        <option value="north">Nord — froid</option>
+        <option value="south">Sud — chaud</option>
+        <option value="east" selected>Est — tempéré</option>
+        <option value="west">Ouest — sec</option>
+      </select>
+      <span id="weatherInfo">Météo : 🌤️ temps clair</span>
+    </div>
     <div id="help">Fais glisser le doigt pour regarder autour.<br>Utilise le joystick pour avancer.</div>
     <div id="buildbar" aria-label="Outils de construction">
       <button id="buildMode" class="active" type="button">Construire</button>
@@ -147,6 +163,31 @@
     sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -18;
     scene.add(sun);
 
+    // Première représentation de la planète et de ses grandes régions climatiques.
+    const planetGeometry = new THREE.SphereGeometry(34, 96, 64);
+    const planetColors = [];
+    const planetPositions = planetGeometry.attributes.position;
+    for (let i = 0; i < planetPositions.count; i++) {
+      const x = planetPositions.getX(i), y = planetPositions.getY(i), z = planetPositions.getZ(i);
+      const latitude = y / 34;
+      const longitude = Math.atan2(z, x);
+      let color;
+      if (latitude > .66) color = new THREE.Color(0xdcecf0); // Nord froid
+      else if (latitude < -.66) color = new THREE.Color(0xe4d5aa); // Sud chaud
+      else if (longitude > .45 && longitude < 2.45) color = new THREE.Color(0x69a96b); // Est tempéré
+      else if (longitude < -.45 && longitude > -2.45) color = new THREE.Color(0xc9ad70); // Ouest sec
+      else color = new THREE.Color(0x579b68);
+      const variation = .94 + .06 * Math.sin(x * .17 + z * .13) * Math.cos(y * .12);
+      color.multiplyScalar(variation);
+      planetColors.push(color.r, color.g, color.b);
+    }
+    planetGeometry.setAttribute('color', new THREE.Float32BufferAttribute(planetColors, 3));
+    const planet = new THREE.Mesh(planetGeometry, new THREE.MeshStandardMaterial({ vertexColors:true, roughness:1 }));
+    planet.position.set(0, -38, 0);
+    planet.rotation.y = .35;
+    planet.receiveShadow = true;
+    scene.add(planet);
+
     const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 1 });
     const grass = mat(0x69b85b), grassLight = mat(0x86ca65), soil = mat(0x8c633f);
     const stone = mat(0x777f8b), water = mat(0x56b9d1), wood = mat(0x9b6840);
@@ -221,6 +262,49 @@
       c.position.set(-13 + i * 7, 7 + (i % 2), -9 - (i % 3) * 4);
       scene.add(c); clouds.push(c);
     }
+
+    // Météo locale de démonstration : les précipitations changent selon la région choisie.
+    const regionSelect = document.getElementById('regionSelect');
+    const weatherInfo = document.getElementById('weatherInfo');
+    const weatherPositions = new Float32Array(420 * 3);
+    for (let i = 0; i < 420; i++) {
+      weatherPositions[i*3] = (Math.random() - .5) * 28;
+      weatherPositions[i*3+1] = Math.random() * 15 + 1;
+      weatherPositions[i*3+2] = (Math.random() - .5) * 26;
+    }
+    const weatherGeometry = new THREE.BufferGeometry();
+    weatherGeometry.setAttribute('position', new THREE.BufferAttribute(weatherPositions, 3));
+    const weatherMaterial = new THREE.PointsMaterial({ color:0xbfeaff, size:.075, transparent:true, opacity:.8, depthWrite:false });
+    const weatherParticles = new THREE.Points(weatherGeometry, weatherMaterial);
+    weatherParticles.visible = false;
+    scene.add(weatherParticles);
+    const climateRegions = {
+      north: { name:'Nord froid', sequence:['neige','nuageux','clair'], temperature:'-8 à 5 °C' },
+      south: { name:'Sud chaud', sequence:['pluie','clair','nuageux'], temperature:'22 à 36 °C' },
+      east: { name:'Est tempéré', sequence:['pluie','nuageux','clair'], temperature:'10 à 22 °C' },
+      west: { name:'Ouest sec', sequence:['vent','clair','nuageux'], temperature:'18 à 32 °C' }
+    };
+    let activeRegion = 'east', weatherIndex = 2, weatherElapsed = 0;
+    function setClimateRegion(region) {
+      activeRegion = climateRegions[region] ? region : 'east';
+      weatherIndex = 0; weatherElapsed = 0;
+      updateWeatherDisplay();
+    }
+    function updateWeatherDisplay() {
+      const region = climateRegions[activeRegion];
+      const weather = region.sequence[weatherIndex];
+      const icons = { clair:'🌤️', pluie:'🌧️', neige:'❄️', nuageux:'☁️', vent:'💨' };
+      weatherInfo.textContent = region.name + ' · ' + icons[weather] + ' ' + weather + ' · ' + region.temperature;
+      weatherMaterial.color.setHex(weather === 'neige' ? 0xf2fbff : weather === 'vent' ? 0xd8c28c : 0x9bdcff);
+      weatherMaterial.size = weather === 'neige' ? .11 : .075;
+      weatherParticles.visible = weather === 'pluie' || weather === 'neige' || weather === 'vent';
+      weatherMaterial.opacity = weather === 'vent' ? .42 : .8;
+      sun.intensity = weather === 'nuageux' || weather === 'pluie' || weather === 'neige' ? 1.15 : 2.2;
+      scene.fog.color.setHex(weather === 'neige' ? 0xd9e8ef : weather === 'vent' ? 0xd9c89f : 0x9bd9ef);
+      scene.background.setHex(weather === 'neige' ? 0xb9d2df : weather === 'vent' ? 0xd8c69e : 0x9bd9ef);
+    }
+    regionSelect.addEventListener('change', () => setClimateRegion(regionSelect.value));
+    setClimateRegion(regionSelect.value);
 
     let yaw = 0, pitch = .22, moveX = 0, moveY = 0, vertical = 0;
     const clock = new THREE.Clock();
@@ -1782,6 +1866,23 @@
         }
       }
       clouds.forEach((c, i) => { c.position.x += dt * (.12 + i * .015); if (c.position.x > 18) c.position.x = -18; });
+      weatherElapsed += dt;
+      if (weatherElapsed >= 24) {
+        weatherElapsed = 0;
+        weatherIndex = (weatherIndex + 1) % climateRegions[activeRegion].sequence.length;
+        updateWeatherDisplay();
+      }
+      const currentWeather = climateRegions[activeRegion].sequence[weatherIndex];
+      const particlePositions = weatherGeometry.attributes.position;
+      for (let i = 0; i < particlePositions.count; i++) {
+        let x = particlePositions.getX(i), y = particlePositions.getY(i), z = particlePositions.getZ(i);
+        if (currentWeather === 'pluie') { y -= dt * 13; x += dt * 1.8; }
+        else if (currentWeather === 'neige') { y -= dt * 1.8; x += Math.sin(clock.elapsedTime + i) * dt * .45; }
+        else if (currentWeather === 'vent') { x += dt * 5.5; y += Math.sin(clock.elapsedTime * 2 + i) * dt * .25; }
+        if (y < .2 || x > 15) { x = (Math.random() - .5) * 28; y = 12 + Math.random() * 5; z = (Math.random() - .5) * 26; }
+        particlePositions.setXYZ(i, x, y, z);
+      }
+      particlePositions.needsUpdate = true;
 
       const target = new THREE.Vector3(player.position.x, player.position.y + 1.15, player.position.z);
       const distance = 6.8, horizontal = Math.cos(pitch) * distance;
