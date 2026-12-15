@@ -1772,7 +1772,7 @@
         }
         if (crop.userData.crop && crop.userData.watered && crop.userData.growth < 1) {
           const fertilized = placedBlocks.some(machine => machine.userData.farmMachine === 'fertilizer' &&
-            machine.userData.hasPower && Math.hypot(machine.position.x - crop.position.x, machine.position.z - crop.position.z) < 3);
+            machine.userData.hasPower && inventory.fertilizer > 0 && Math.hypot(machine.position.x - crop.position.x, machine.position.z - crop.position.z) < 3);
           crop.userData.growth = Math.min(1, crop.userData.growth + (fertilized ? dt / 4 : 0));
         }
         if (crop.userData.crop && crop.userData.watered && crop.userData.growth < 1) {
