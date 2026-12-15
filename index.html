@@ -59,6 +59,7 @@
       <button data-material="workshop" class="material" type="button">Atelier automatique</button>
       <button data-material="sawmill" class="material" type="button">Scierie</button>
       <button data-material="brickworks" class="material" type="button">Briqueterie</button>
+      <button data-material="composter" class="material" type="button">Composteur automatique</button>
       <button data-material="greenhouse" class="material" type="button">Serre automatisée</button>
       <button data-material="seeder" class="material" type="button">Semoir automatique</button>
       <button data-material="harvester" class="material" type="button">Moissonneuse</button>
@@ -283,8 +284,8 @@
 
     // Construction tactile : les blocs créés restent attachés à l'île.
     let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, smeltMode = false, placeMode = false, valveMode = false, electricMode = false, conveyorSelectMode = false, selectedMaterial = 'grass', selectedCraftedItem = null;
-    const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes', wood: 'Bois', sand: 'Sable', glass: 'Verre', plank: 'Planches', brick: 'Briques' };
-    const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, wood: 0, sand: 0, glass: 0, plank: 0, brick: 0 };
+    const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes', fertilizer: 'Engrais', wood: 'Bois', sand: 'Sable', glass: 'Verre', plank: 'Planches', brick: 'Briques' };
+    const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, fertilizer: 0, wood: 0, sand: 0, glass: 0, plank: 0, brick: 0 };
     const inventoryItems = document.getElementById('inventoryItems');
     const depositButton = document.getElementById('depositMode');
     const withdrawButton = document.getElementById('withdrawMode');
@@ -999,6 +1000,22 @@
         workshop.userData.playerPlaced = true; workshop.userData.buildingPart = 'workshop';
         placedBlocks.push(workshop);
         buildStatus.textContent = 'Atelier automatique posé ! Relie-le au courant et garde au moins 3 bois dans ton inventaire : il fabriquera des tables.';
+      } else if (selectedMaterial === 'composter') {
+        const machine = new THREE.Group(); machine.position.set(x, .2, z); island.add(machine);
+        block(machine, 0, .34, 0, .92, .68, .82, soil);
+        block(machine, 0, .76, 0, .72, .18, .66, leaf2);
+        const drum = new THREE.Group(); drum.position.set(0, .78, .08); machine.add(drum);
+        block(drum, 0, 0, 0, .42, .32, .42, leaf2);
+        for (let i=0;i<4;i++) block(drum, 0, .20, 0, .08, .42, .08, tankMetal).rotation.y = i*Math.PI/2;
+        const light = new THREE.Mesh(new THREE.SphereGeometry(.07,8,8),new THREE.MeshStandardMaterial({color:0x52616a,emissive:0x000000}));
+        light.position.set(0,.92,.42); machine.add(light);
+        machine.userData.productionMachine = true; machine.userData.machineKind = 'composter';
+        machine.userData.inputType = 'crop'; machine.userData.inputCount = 0;
+        machine.userData.outputType = 'fertilizer'; machine.userData.machineTimer = 0;
+        machine.userData.machineRotor = drum; machine.userData.workshopLight = light;
+        machine.userData.playerPlaced = true; machine.userData.buildingPart = 'composter';
+        placedBlocks.push(machine);
+        buildStatus.textContent = 'Composteur posé ! Relie-le au courant et configure un tapis d’entrée : il transforme 2 récoltes en 1 engrais.';
       } else if (selectedMaterial === 'sawmill' || selectedMaterial === 'brickworks') {
         const machine = new THREE.Group(); machine.position.set(x, .2, z); island.add(machine);
         const isSawmill = selectedMaterial === 'sawmill';
@@ -1492,9 +1509,9 @@
                 candidate.userData.cargo.length < 6);
               if (outputBelt) {
                 const output = new THREE.Group();
-                const outputMaterial = machine.userData.outputType === 'plank' ? wood : concrete;
+                const outputMaterial = machine.userData.outputType === 'plank' ? wood : (machine.userData.outputType === 'fertilizer' ? leaf2 : concrete);
                 block(output, 0, 0, 0, .34, .16, .24, outputMaterial);
-                if (machine.userData.outputType === 'brick') {
+                if (machine.userData.outputType === 'fertilizer') { block(output, 0, .11, 0, .22, .08, .22, leaf2, false); } else if (machine.userData.outputType === 'brick') {
                   block(output, 0, .09, 0, .28, .025, .19, tomatoRed, false);
                 } else {
                   block(output, 0, .09, 0, .29, .025, .18, wheatGold, false);
@@ -1502,7 +1519,7 @@
                 output.position.set(-.48, .43, 0);
                 outputBelt.add(output);
                 outputBelt.userData.cargo.push({ mesh: output, type: machine.userData.outputType });
-                buildStatus.textContent = (machine.userData.machineKind === 'sawmill' ? 'Scierie' : 'Briqueterie') + ' : fabrication terminée, colis envoyé sur le tapis !';
+                buildStatus.textContent = ({sawmill:'Scierie',brickworks:'Briqueterie',composter:'Composteur'}[machine.userData.machineKind]) + ' : fabrication terminée, colis envoyé sur le tapis !';
               } else {
                 inventory[machine.userData.outputType] += 1;
                 updateInventory();
@@ -1565,6 +1582,15 @@
                 buildStatus.textContent = 'Serre : récolte prête, mais aucun tapis roulant libre à proximité.';
                 machine.userData.farmTimer = 0;
               }
+            }
+            if (machine.userData.farmMachine === 'fertilizer' && machine.userData.farmTimer >= 10) {
+              const nearbyWateredCrop = placedBlocks.some(crop => crop.userData.crop && crop.userData.watered &&
+                Math.hypot(crop.position.x-machine.position.x,crop.position.z-machine.position.z)<3);
+              if (nearbyWateredCrop && inventory.fertilizer > 0) {
+                inventory.fertilizer -= 1; updateInventory();
+                buildStatus.textContent = 'Épandeur : 1 engrais utilisé pour nourrir les cultures proches.';
+                machine.userData.farmTimer = 0;
+              } else if (!nearbyWateredCrop) machine.userData.farmTimer = 0;
             }
             if (machine.userData.farmMachine === 'harvester' && machine.userData.farmTimer >= 2.5) {
               const crop = placedBlocks.find(item => item.userData.crop && item.userData.growth >= 1 &&
@@ -1676,7 +1702,7 @@
                 buildStatus.textContent = 'Sortie du tapis : +1 table fabriquée !';
               } else if (selectedWorkshop && placedBlocks.includes(selectedWorkshop) &&
                 Math.hypot(selectedWorkshop.position.x - machine.position.x, selectedWorkshop.position.z - machine.position.z) < 2.4 &&
-                cargo.type === (selectedWorkshop.userData.productionMachine ? selectedWorkshop.userData.inputType : 'wood')) {
+                (selectedWorkshop.userData.productionMachine ? (selectedWorkshop.userData.inputType === 'crop' ? ['wheat','tomato','pumpkin','sugarcane','carrot'].includes(cargo.type) : cargo.type === selectedWorkshop.userData.inputType) : cargo.type === 'wood')) {
                 selectedWorkshop.userData.inputBelt = machine;
                 if (selectedWorkshop.userData.productionMachine) {
                   selectedWorkshop.userData.inputCount = (selectedWorkshop.userData.inputCount || 0) + 1;
