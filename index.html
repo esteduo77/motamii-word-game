@@ -55,6 +55,9 @@
       <button data-material="irrigation" class="material" type="button">Canal d’irrigation</button>
       <button data-material="watermill" class="material" type="button">Moulin à eau</button>
       <button data-material="conveyor" class="material" type="button">Tapis roulant</button>
+      <button data-material="pipe" class="material" type="button">Tuyau</button>
+      <button data-material="pump" class="material" type="button">Pompe à eau</button>
+      <button data-material="tank" class="material" type="button">Réservoir</button>
       <button data-material="furnace" class="material" type="button">Four</button>
       <button id="smeltMode" type="button">Fondre sable</button>
       <button data-material="tilled" class="material" type="button">Labourer</button>
@@ -126,6 +129,7 @@
     const wireMaterial = mat(0x303943), solarCell = mat(0x245a91), solarGrid = mat(0x8bc8e8);
     const turbineWhite = mat(0xe8edf0), turbineHub = mat(0xd2dce2);
     const channelStone = mat(0x89949c), beltRubber = mat(0x343b43), beltStripe = mat(0xc5d0d6), millWood = mat(0x95623b);
+    const pipeMetal = mat(0x899da8), pumpBlue = mat(0x397fa8), tankMetal = mat(0xb7c4cc);
 
     function block(parent, x, y, z, sx, sy, sz, material, cast = true) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
@@ -695,6 +699,46 @@
         belt.userData.slats = slats;
         placedBlocks.push(belt);
         buildStatus.textContent = 'Tapis roulant posé ! Les objets déposés dessus avanceront automatiquement.';
+      } else if (selectedMaterial === 'pipe') {
+        const pipe = new THREE.Group();
+        pipe.position.set(x, .2, z);
+        island.add(pipe);
+        block(pipe, 0, .30, 0, .72, .13, .13, pipeMetal);
+        for (const end of [-.30, .30]) block(pipe, end, .30, 0, .08, .20, .20, channelStone);
+        pipe.userData.playerPlaced = true;
+        pipe.userData.pipe = true;
+        placedBlocks.push(pipe);
+        buildStatus.textContent = 'Tuyau posé ! Aligne plusieurs tuyaux pour former une conduite.';
+      } else if (selectedMaterial === 'pump') {
+        const pump = new THREE.Group();
+        pump.position.set(x, .2, z);
+        island.add(pump);
+        block(pump, 0, .22, 0, .62, .44, .54, pumpBlue);
+        block(pump, 0, .50, 0, .30, .12, .30, tankMetal);
+        block(pump, .34, .48, 0, .28, .12, .12, pipeMetal);
+        const handle = block(pump, -.22, .58, 0, .10, .36, .10, tankMetal);
+        handle.rotation.z = -.35;
+        pump.userData.playerPlaced = true;
+        pump.userData.waterPump = true;
+        pump.userData.active = false;
+        placedBlocks.push(pump);
+        buildStatus.textContent = 'Pompe posée ! Place-la près d’un courant d’eau pour l’activer.';
+      } else if (selectedMaterial === 'tank') {
+        const tank = new THREE.Group();
+        tank.position.set(x, .2, z);
+        island.add(tank);
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .86, 8), tankMetal);
+        body.position.y = .53;
+        body.castShadow = true;
+        tank.add(body);
+        block(tank, 0, .98, 0, .28, .10, .28, pipeMetal);
+        block(tank, 0, .28, 0, .76, .12, .76, channelStone);
+        tank.userData.playerPlaced = true;
+        tank.userData.waterTank = true;
+        tank.userData.capacity = 10;
+        tank.userData.storedWater = 0;
+        placedBlocks.push(tank);
+        buildStatus.textContent = 'Réservoir posé ! Il pourra stocker l’eau lorsque le réseau sera relié.';
       } else if (selectedMaterial === 'chest') {
         const chest = new THREE.Group();
         chest.position.set(x, .2, z);
@@ -760,11 +804,19 @@
             Math.hypot(source.position.x - machine.position.x, source.position.z - machine.position.z) < 1.8);
           machine.userData.wheel.rotation.z += dt * (hasCurrent ? 1.8 : .12);
         }
+        if (machine.userData.waterPump) {
+          const hasCurrent = placedBlocks.some(source => source.userData.waterCurrent &&
+            Math.hypot(source.position.x - machine.position.x, source.position.z - machine.position.z) < 2.5);
+          machine.userData.active = hasCurrent;
+          machine.children[0].material = hasCurrent ? mat(0x42b6e8) : pumpBlue;
+        }
       }
       for (const crop of placedBlocks) {
         if (crop.userData.crop && !crop.userData.watered) {
           const irrigated = placedBlocks.some(channel => channel.userData.irrigation &&
-            Math.hypot(channel.position.x - crop.position.x, channel.position.z - crop.position.z) < 1.8);
+            Math.hypot(channel.position.x - crop.position.x, channel.position.z - crop.position.z) < 1.8 &&
+            placedBlocks.some(pump => pump.userData.waterPump && pump.userData.active &&
+              Math.hypot(pump.position.x - channel.position.x, pump.position.z - channel.position.z) < 2.5));
           if (irrigated) crop.userData.watered = true;
         }
         if (crop.userData.crop && crop.userData.watered && crop.userData.growth < 1) {
