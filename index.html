@@ -59,6 +59,7 @@
       <button data-material="workshop" class="material" type="button">Atelier automatique</button>
       <button data-material="sawmill" class="material" type="button">Scierie</button>
       <button data-material="brickworks" class="material" type="button">Briqueterie</button>
+      <button data-material="greenhouse" class="material" type="button">Serre automatisée</button>
       <button data-material="harvester" class="material" type="button">Moissonneuse</button>
       <button data-material="fertilizer" class="material" type="button">Épandeur d’engrais</button>
       <button data-material="sprinkler" class="material" type="button">Arroseur automatique</button>
@@ -911,6 +912,29 @@
         cameraUnit.userData.playerPlaced = true; cameraUnit.userData.buildingPart = 'camera';
         placedBlocks.push(cameraUnit);
         buildStatus.textContent = 'Caméra posée ! Relie-la au réseau électrique : sa tête balaiera doucement la zone. Aucun enregistrement vidéo réel.';
+      } else if (selectedMaterial === 'greenhouse') {
+        const greenhouse = new THREE.Group(); greenhouse.position.set(x, .2, z); island.add(greenhouse);
+        // Structure vitrée ouverte sur le dessus pour laisser voir les cultures.
+        block(greenhouse, 0, .08, 0, 3.05, .16, 3.05, soil);
+        for (const side of [-1, 1]) {
+          const wall = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.65, .055), clearPipeMaterial);
+          wall.position.set(0, .92, side * 1.48); greenhouse.add(wall);
+          const sideWall = new THREE.Mesh(new THREE.BoxGeometry(.055, 1.65, 2.9), clearPipeMaterial);
+          sideWall.position.set(side * 1.48, .92, 0); greenhouse.add(sideWall);
+          block(greenhouse, 0, 1.78, side * 1.48, 3.08, .10, .10, tankMetal);
+          block(greenhouse, side * 1.48, 1.78, 0, .10, .10, 3.08, tankMetal);
+        }
+        for (const [gx,gz] of [[-1.48,-1.48],[1.48,-1.48],[-1.48,1.48],[1.48,1.48]]) {
+          block(greenhouse, gx, .92, gz, .10, 1.85, .10, tankMetal);
+        }
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(3.0, .055, 3.0), clearPipeMaterial);
+        roof.position.set(0, 1.82, 0); greenhouse.add(roof);
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 8), new THREE.MeshStandardMaterial({ color: 0x52616a, emissive: 0x000000 }));
+        lamp.position.set(0, 1.62, 0); greenhouse.add(lamp);
+        greenhouse.userData.farmMachine = 'greenhouse'; greenhouse.userData.farmTimer = 0;
+        greenhouse.userData.workshopLight = lamp; greenhouse.userData.playerPlaced = true;
+        greenhouse.userData.buildingPart = 'greenhouse'; placedBlocks.push(greenhouse);
+        buildStatus.textContent = 'Serre posée ! Relie-la au courant et plante à l’intérieur : elle arrose, fait pousser et récolte automatiquement vers un tapis proche.';
       } else if (selectedMaterial === 'harvester' || selectedMaterial === 'fertilizer') {
         const farmMachine = new THREE.Group(); farmMachine.position.set(x, .2, z); island.add(farmMachine);
         const isHarvester = selectedMaterial === 'harvester';
@@ -1479,6 +1503,29 @@
           machine.userData.workshopLight.material.color.setHex(powered ? 0x8dffad : 0x52616a);
           if (powered) {
             machine.userData.farmTimer += dt;
+            if (machine.userData.farmMachine === 'greenhouse' && machine.userData.farmTimer >= 2.5) {
+              const crop = placedBlocks.find(item => item.userData.crop && item.userData.growth >= 1 &&
+                Math.hypot(item.position.x - machine.position.x, item.position.z - machine.position.z) < 1.35);
+              const outputBelt = placedBlocks.find(candidate => candidate.userData.conveyor &&
+                candidate.userData.cargo.length < 6 &&
+                Math.hypot(candidate.position.x - machine.position.x, candidate.position.z - machine.position.z) < 3.2);
+              if (crop && outputBelt) {
+                const type = crop.userData.cropType;
+                const cargo = new THREE.Group();
+                const cargoMaterial = buildMaterials[type] || cropGreen;
+                block(cargo, 0, 0, 0, .24, .20, .24, cargoMaterial);
+                block(cargo, 0, .105, 0, .18, .018, .18, wheatGold, false);
+                cargo.position.set(-.48, .43, 0);
+                outputBelt.add(cargo); outputBelt.userData.cargo.push({ mesh: cargo, type });
+                island.remove(crop); crop.traverse(part => { if (part.geometry) part.geometry.dispose(); });
+                placedBlocks.splice(placedBlocks.indexOf(crop), 1);
+                buildStatus.textContent = 'Serre : ' + (cropNames[type] || type) + ' récolté et envoyé sur le tapis roulant !';
+                machine.userData.farmTimer = 0;
+              } else if (crop && !outputBelt) {
+                buildStatus.textContent = 'Serre : récolte prête, mais aucun tapis roulant libre à proximité.';
+                machine.userData.farmTimer = 0;
+              }
+            }
             if (machine.userData.farmMachine === 'harvester' && machine.userData.farmTimer >= 2.5) {
               const crop = placedBlocks.find(item => item.userData.crop && item.userData.growth >= 1 &&
                 Math.hypot(item.position.x - machine.position.x, item.position.z - machine.position.z) < 2.5);
@@ -1646,6 +1693,12 @@
         }
       }
       for (const crop of placedBlocks) {
+        if (crop.userData.crop && !crop.userData.watered) {
+          const insidePoweredGreenhouse = placedBlocks.some(machine => machine.userData.farmMachine === 'greenhouse' &&
+            machine.userData.hasPower && Math.abs(crop.position.x - machine.position.x) < 1.35 &&
+            Math.abs(crop.position.z - machine.position.z) < 1.35);
+          if (insidePoweredGreenhouse) crop.userData.watered = true;
+        }
         if (crop.userData.crop && !crop.userData.watered) {
           const irrigated = placedBlocks.some(channel => channel.userData.irrigation && channel.userData.hasWater &&
             Math.hypot(channel.position.x - crop.position.x, channel.position.z - crop.position.z) < 1.8);
