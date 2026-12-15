@@ -59,6 +59,8 @@
       <button data-material="workshop" class="material" type="button">Atelier automatique</button>
       <button data-material="sawmill" class="material" type="button">Scierie</button>
       <button data-material="brickworks" class="material" type="button">Briqueterie</button>
+      <button data-material="sprinkler" class="material" type="button">Arroseur automatique</button>
+      <button data-material="camera" class="material" type="button">Caméra de surveillance</button>
       <button id="electricMode" type="button">Actionner interrupteur</button>
       <button data-material="solar" class="material" type="button">Panneau solaire</button>
       <button data-material="wind" class="material" type="button">Éolienne</button>
@@ -859,6 +861,32 @@
         fan.userData.playerPlaced = true; fan.userData.buildingPart = 'fan';
         placedBlocks.push(fan);
         buildStatus.textContent = 'Ventilateur posé ! Relie-le au réseau électrique pour le faire tourner.';
+      } else if (selectedMaterial === 'sprinkler') {
+        const sprinkler = new THREE.Group(); sprinkler.position.set(x, .2, z); island.add(sprinkler);
+        block(sprinkler, 0, .12, 0, .38, .20, .38, tankMetal);
+        block(sprinkler, 0, .48, 0, .12, .62, .12, tankMetal);
+        const head = new THREE.Group(); head.position.set(0, .82, 0); sprinkler.add(head);
+        block(head, 0, 0, 0, .34, .12, .18, solarCell);
+        for (const side of [-1, 1]) {
+          const spray = new THREE.Mesh(new THREE.SphereGeometry(.055, 8, 8), new THREE.MeshStandardMaterial({ color: 0x54cfff, emissive: 0x168ac0, emissiveIntensity: .6 }));
+          spray.position.set(side * .22, 0, 0); head.add(spray);
+        }
+        sprinkler.userData.electricSprinkler = true; sprinkler.userData.sprinklerHead = head;
+        sprinkler.userData.playerPlaced = true; sprinkler.userData.buildingPart = 'sprinkler';
+        placedBlocks.push(sprinkler);
+        buildStatus.textContent = 'Arroseur automatique posé ! Relie-le au courant et à un réseau d’eau pour arroser les cultures proches.';
+      } else if (selectedMaterial === 'camera') {
+        const cameraUnit = new THREE.Group(); cameraUnit.position.set(x, .2, z); island.add(cameraUnit);
+        block(cameraUnit, 0, .16, 0, .42, .24, .42, tankMetal);
+        block(cameraUnit, 0, .55, 0, .10, .62, .10, concrete);
+        const swivel = new THREE.Group(); swivel.position.set(0, .88, 0); cameraUnit.add(swivel);
+        block(swivel, 0, 0, .18, .42, .28, .48, tankMetal);
+        const lens = new THREE.Mesh(new THREE.SphereGeometry(.105, 12, 10), new THREE.MeshStandardMaterial({ color: 0x42c8ff, emissive: 0x126b99, emissiveIntensity: .8 }));
+        lens.position.set(0, 0, .43); swivel.add(lens);
+        cameraUnit.userData.securityCamera = true; cameraUnit.userData.cameraHead = swivel;
+        cameraUnit.userData.playerPlaced = true; cameraUnit.userData.buildingPart = 'camera';
+        placedBlocks.push(cameraUnit);
+        buildStatus.textContent = 'Caméra posée ! Relie-la au réseau électrique : sa tête balaiera doucement la zone. Aucun enregistrement vidéo réel.';
       } else if (selectedMaterial === 'autoDoor') {
         const door = new THREE.Group(); door.position.set(x, .2, z); island.add(door);
         block(door, -.52, .78, 0, .12, 1.56, .18, wood);
@@ -1251,7 +1279,7 @@
     // Réseau électrique : les batteries stockent l'énergie et peuvent alimenter le réseau sans production.
     let electricNetworkTimer = 0;
     function updateElectricNetwork(dt) {
-      const nodes = placedBlocks.filter(item => item.userData.electricSource || item.userData.electricWire || item.userData.electricSwitch || item.userData.electricLamp || item.userData.electricBattery || item.userData.electricFan || item.userData.electricDoor || item.userData.electricWorkshop || item.userData.productionMachine);
+      const nodes = placedBlocks.filter(item => item.userData.electricSource || item.userData.electricWire || item.userData.electricSwitch || item.userData.electricLamp || item.userData.electricBattery || item.userData.electricFan || item.userData.electricDoor || item.userData.electricWorkshop || item.userData.productionMachine || item.userData.electricSprinkler || item.userData.securityCamera);
       const near = (a, b) => Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z) <= .95;
       const canPass = node => !(node.userData.electricSwitch && node.userData.closed);
       const flood = seeds => {
@@ -1293,6 +1321,7 @@
           node.userData.glow.intensity = on ? 1.35 : 0;
         }
         if (node.userData.electricDoor) node.userData.doorTarget = node.userData.hasPower ? 1 : 0;
+        if (node.userData.electricSprinkler) node.userData.sprinklerHead.rotation.y += node.userData.hasPower ? .035 : 0;
         if (node.userData.switchLever) node.userData.switchLever.rotation.z = node.userData.closed ? -.55 : .55;
       }
     }
@@ -1398,6 +1427,9 @@
           } else {
             machine.userData.machineTimer = 0;
           }
+        }
+        if (machine.userData.securityCamera && machine.userData.cameraHead && machine.userData.hasPower) {
+          machine.userData.cameraHead.rotation.y = Math.sin(clock.elapsedTime * .8) * .85;
         }
         if (machine.userData.electricFan && machine.userData.fanRotor) {
           if (machine.userData.hasPower) machine.userData.fanRotor.rotation.y += dt * 12;
@@ -1515,6 +1547,22 @@
           const hasCurrent = placedBlocks.some(source => source.userData.waterCurrent &&
             Math.hypot(source.position.x - machine.position.x, source.position.z - machine.position.z) < 1.8);
           machine.userData.wheel.rotation.z += dt * (hasCurrent ? 1.8 : .12);
+        }
+      }
+      for (const sprinkler of placedBlocks) {
+        if (sprinkler.userData.electricSprinkler && sprinkler.userData.hasPower) {
+          const waterNearby = placedBlocks.some(source =>
+            (source.userData.pipe && source.userData.hasWater) ||
+            (source.userData.irrigation && source.userData.hasWater) ||
+            (source.userData.waterTank && source.userData.storedWater > 0) ||
+            (source.userData.waterCurrent && Math.hypot(source.position.x - sprinkler.position.x, source.position.z - sprinkler.position.z) < 1.8));
+          if (waterNearby) {
+            for (const crop of placedBlocks) {
+              if (crop.userData.crop && Math.hypot(crop.position.x - sprinkler.position.x, crop.position.z - sprinkler.position.z) < 2.8) {
+                crop.userData.watered = true;
+              }
+            }
+          }
         }
       }
       for (const crop of placedBlocks) {
