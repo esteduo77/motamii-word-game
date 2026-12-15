@@ -55,6 +55,7 @@
       <button data-material="battery" class="material" type="button">Batterie</button>
       <button data-material="fan" class="material" type="button">Ventilateur</button>
       <button data-material="autoDoor" class="material" type="button">Porte automatique</button>
+      <button data-material="workshop" class="material" type="button">Atelier automatique</button>
       <button id="electricMode" type="button">Actionner interrupteur</button>
       <button data-material="solar" class="material" type="button">Panneau solaire</button>
       <button data-material="wind" class="material" type="button">Éolienne</button>
@@ -693,6 +694,20 @@
         door.userData.playerPlaced = true; door.userData.buildingPart = 'autoDoor';
         placedBlocks.push(door);
         buildStatus.textContent = 'Porte automatique posée ! Elle s’ouvrira quand elle recevra du courant.';
+      } else if (selectedMaterial === 'workshop') {
+        const workshop = new THREE.Group(); workshop.position.set(x, .2, z); island.add(workshop);
+        block(workshop, 0, .28, 0, .82, .56, .72, tankMetal);
+        block(workshop, 0, .60, 0, .68, .12, .58, wood);
+        block(workshop, 0, .43, .38, .32, .22, .04, dark, false);
+        block(workshop, -.24, .73, -.18, .16, .14, .16, tomatoRed);
+        block(workshop, .24, .73, -.18, .16, .14, .16, turbineHub);
+        const statusLight = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 8), new THREE.MeshStandardMaterial({ color: 0x52616a, emissive: 0x000000 }));
+        statusLight.position.set(0, .78, .38); workshop.add(statusLight);
+        workshop.userData.electricWorkshop = true; workshop.userData.workshopTimer = 0;
+        workshop.userData.workshopLight = statusLight;
+        workshop.userData.playerPlaced = true; workshop.userData.buildingPart = 'workshop';
+        placedBlocks.push(workshop);
+        buildStatus.textContent = 'Atelier automatique posé ! Relie-le au courant et garde au moins 3 bois dans ton inventaire : il fabriquera des tables.';
       } else if (selectedMaterial === 'battery') {
         const battery = new THREE.Group(); battery.position.set(x, .2, z); island.add(battery);
         block(battery, 0, .34, 0, .48, .68, .42, tankMetal);
@@ -1000,7 +1015,7 @@
     // Réseau électrique : les batteries stockent l'énergie et peuvent alimenter le réseau sans production.
     let electricNetworkTimer = 0;
     function updateElectricNetwork(dt) {
-      const nodes = placedBlocks.filter(item => item.userData.electricSource || item.userData.electricWire || item.userData.electricSwitch || item.userData.electricLamp || item.userData.electricBattery || item.userData.electricFan || item.userData.electricDoor);
+      const nodes = placedBlocks.filter(item => item.userData.electricSource || item.userData.electricWire || item.userData.electricSwitch || item.userData.electricLamp || item.userData.electricBattery || item.userData.electricFan || item.userData.electricDoor || item.userData.electricWorkshop);
       const near = (a, b) => Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z) <= .95;
       const canPass = node => !(node.userData.electricSwitch && node.userData.closed);
       const flood = seeds => {
@@ -1074,6 +1089,23 @@
         waterNetworkTimer = 0;
       }
       for (const machine of placedBlocks) {
+        if (machine.userData.electricWorkshop) {
+          const powered = !!machine.userData.hasPower;
+          machine.userData.workshopLight.material.emissive.setHex(powered ? 0x42e878 : 0x000000);
+          machine.userData.workshopLight.material.color.setHex(powered ? 0x8dffad : 0x52616a);
+          if (powered && inventory.wood >= 3) {
+            machine.userData.workshopTimer += dt;
+            if (machine.userData.workshopTimer >= 8) {
+              machine.userData.workshopTimer -= 8;
+              inventory.wood -= 3;
+              crafted.table += 1;
+              updateInventory();
+              buildStatus.textContent = 'Atelier : une table a été fabriquée automatiquement !';
+            }
+          } else {
+            machine.userData.workshopTimer = 0;
+          }
+        }
         if (machine.userData.electricFan && machine.userData.fanRotor) {
           if (machine.userData.hasPower) machine.userData.fanRotor.rotation.y += dt * 12;
         }
