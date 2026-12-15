@@ -276,7 +276,7 @@
       const normal = new THREE.Vector3(Math.cos(latitude)*Math.cos(nearbyIslandLongitudes[index]),Math.sin(latitude),Math.cos(latitude)*Math.sin(nearbyIslandLongitudes[index])).normalize();
       islandGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
       const radius = 36.62;
-      islandGroup.position.copy(planetCenter).addScaledVector(normal,radius);
+      islandGroup.position.copy(normal).multiplyScalar(radius);
       currentGroup.add(islandGroup);
       nearbyOceanIslands.push({ group:islandGroup, latitude, longitude:nearbyIslandLongitudes[index], speed:[.018,.012,.024][index], name:nearbyIslandNames[index] });
     });
@@ -1711,7 +1711,7 @@
           Math.sin(oceanIsland.latitude),
           Math.cos(oceanIsland.latitude) * Math.sin(oceanIsland.longitude)
         ).normalize();
-        oceanIsland.group.position.copy(planetCenter).addScaledVector(normal,36.62);
+        oceanIsland.group.position.copy(normal).multiplyScalar(36.62);
         oceanIsland.group.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
       }
       dayNightElapsed = (dayNightElapsed + dt) % DAY_LENGTH_SECONDS;
