@@ -49,6 +49,8 @@
       <button data-material="window" class="material" type="button">Fenêtre</button>
       <button data-material="fence" class="material" type="button">Clôture en bois</button>
       <button data-material="barrier" class="material" type="button">Barrière</button>
+      <button data-material="wire" class="material" type="button">Câble électrique</button>
+      <button data-material="solar" class="material" type="button">Panneau solaire</button>
       <button data-material="furnace" class="material" type="button">Four</button>
       <button id="smeltMode" type="button">Fondre sable</button>
       <button data-material="tilled" class="material" type="button">Labourer</button>
@@ -117,6 +119,7 @@
     const tilled = mat(0x68452f), cropGreen = mat(0x4c9a43), cropLight = mat(0x79bd4c);
     const wheatGold = mat(0xd7b34b), tomatoRed = mat(0xd94135), pumpkinOrange = mat(0xe8872d);
     const carrotOrange = mat(0xf28a2e), leaf = mat(0x398b55), leaf2 = mat(0x58a94d), flower = mat(0xffd36b);
+    const wireMaterial = mat(0x303943), solarCell = mat(0x245a91), solarGrid = mat(0x8bc8e8);
 
     function block(parent, x, y, z, sx, sy, sz, material, cast = true) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
@@ -567,6 +570,39 @@
         barrier.userData.buildingPart = 'barrier';
         placedBlocks.push(barrier);
         buildStatus.textContent = 'Barrière posée ! Tu peux en placer plusieurs pour délimiter une zone.';
+      } else if (selectedMaterial === 'wire') {
+        const cable = new THREE.Group();
+        cable.position.set(x, .2, z);
+        island.add(cable);
+        // Câble droit posé entre deux petits isolateurs.
+        block(cable, 0, .34, 0, .72, .055, .055, wireMaterial, false);
+        block(cable, -.34, .24, 0, .12, .28, .12, concrete);
+        block(cable, .34, .24, 0, .12, .28, .12, concrete);
+        cable.userData.playerPlaced = true;
+        cable.userData.buildingPart = 'wire';
+        placedBlocks.push(cable);
+        buildStatus.textContent = 'Câble électrique posé ! Relie visuellement tes installations.';
+      } else if (selectedMaterial === 'solar') {
+        const panel = new THREE.Group();
+        panel.position.set(x, .2, z);
+        island.add(panel);
+        block(panel, -.28, .25, 0, .10, .5, .10, concrete);
+        block(panel, .28, .25, 0, .10, .5, .10, concrete);
+        const surface = block(panel, 0, .58, 0, .88, .08, .68, solarCell);
+        surface.rotation.x = -.22;
+        // Fines lignes qui donnent l'apparence de cellules photovoltaïques.
+        for (const gx of [-.22, 0, .22]) {
+          const line = block(panel, gx, .625, 0, .018, .012, .61, solarGrid, false);
+          line.rotation.x = -.22;
+        }
+        for (const gz of [-.16, 0, .16]) {
+          const line = block(panel, 0, .625, gz, .82, .012, .018, solarGrid, false);
+          line.rotation.x = -.22;
+        }
+        panel.userData.playerPlaced = true;
+        panel.userData.buildingPart = 'solar';
+        placedBlocks.push(panel);
+        buildStatus.textContent = 'Panneau solaire posé ! Pour le moment, il est décoratif : le réseau électrique viendra ensuite.';
       } else if (selectedMaterial === 'chest') {
         const chest = new THREE.Group();
         chest.position.set(x, .2, z);
