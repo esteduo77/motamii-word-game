@@ -51,6 +51,7 @@
       <button data-material="barrier" class="material" type="button">Barrière</button>
       <button data-material="wire" class="material" type="button">Câble électrique</button>
       <button data-material="solar" class="material" type="button">Panneau solaire</button>
+      <button data-material="wind" class="material" type="button">Éolienne</button>
       <button data-material="furnace" class="material" type="button">Four</button>
       <button id="smeltMode" type="button">Fondre sable</button>
       <button data-material="tilled" class="material" type="button">Labourer</button>
@@ -120,6 +121,7 @@
     const wheatGold = mat(0xd7b34b), tomatoRed = mat(0xd94135), pumpkinOrange = mat(0xe8872d);
     const carrotOrange = mat(0xf28a2e), leaf = mat(0x398b55), leaf2 = mat(0x58a94d), flower = mat(0xffd36b);
     const wireMaterial = mat(0x303943), solarCell = mat(0x245a91), solarGrid = mat(0x8bc8e8);
+    const turbineWhite = mat(0xe8edf0), turbineHub = mat(0xd2dce2);
 
     function block(parent, x, y, z, sx, sy, sz, material, cast = true) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
@@ -603,6 +605,26 @@
         panel.userData.buildingPart = 'solar';
         placedBlocks.push(panel);
         buildStatus.textContent = 'Panneau solaire posé ! Pour le moment, il est décoratif : le réseau électrique viendra ensuite.';
+      } else if (selectedMaterial === 'wind') {
+        const turbine = new THREE.Group();
+        turbine.position.set(x, .2, z);
+        island.add(turbine);
+        // Mât, nacelle et trois pales en blocs.
+        block(turbine, 0, .88, 0, .16, 1.76, .16, turbineWhite);
+        block(turbine, 0, 1.82, 0, .42, .22, .24, turbineWhite);
+        const rotor = new THREE.Group();
+        rotor.position.set(0, 1.82, .15);
+        turbine.add(rotor);
+        block(rotor, 0, 0, .09, .22, .22, .22, turbineHub);
+        for (let bladeIndex = 0; bladeIndex < 3; bladeIndex++) {
+          const angle = bladeIndex * Math.PI * 2 / 3;
+          const blade = block(rotor, Math.sin(angle) * .48, Math.cos(angle) * .48, .08, .12, .88, .10, turbineWhite);
+          blade.rotation.z = -angle;
+        }
+        turbine.userData.playerPlaced = true;
+        turbine.userData.buildingPart = 'wind';
+        placedBlocks.push(turbine);
+        buildStatus.textContent = 'Éolienne posée ! Elle est décorative pour le moment ; la production d’énergie sera ajoutée ensuite.';
       } else if (selectedMaterial === 'chest') {
         const chest = new THREE.Group();
         chest.position.set(x, .2, z);
