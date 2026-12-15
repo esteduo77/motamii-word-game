@@ -1426,8 +1426,12 @@
             if (cargo.mesh.position.x >= .48) {
               const exitPoint = machine.localToWorld(new THREE.Vector3(.68, .43, 0));
               const nextBelt = placedBlocks.find(candidate => candidate !== machine && candidate.userData.conveyor &&
-                candidate.userData.cargo.length < 6 &&
                 candidate.localToWorld(new THREE.Vector3(-.48, .43, 0)).distanceTo(exitPoint) < .78);
+              if (nextBelt && nextBelt.userData.cargo.length >= 6) {
+                cargo.mesh.position.x = .48;
+                buildStatus.textContent = 'Tapis suivant plein : la ressource attend à la sortie.';
+                continue;
+              }
               if (nextBelt) {
                 machine.remove(cargo.mesh);
                 cargo.mesh.position.set(-.48, .43, 0);
