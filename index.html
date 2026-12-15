@@ -266,7 +266,7 @@
     document.querySelectorAll('.material').forEach(button => {
       button.addEventListener('click', () => {
         selectedMaterial = button.dataset.material;
-        buildMode = true; removeMode = false; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = false; placeMode = false;
+        buildMode = true; removeMode = false; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = false; smeltMode = false; placeMode = false;
         buildStatus.textContent = 'Bloc sélectionné : ' + button.textContent;
         refreshBuildButtons();
       });
@@ -309,7 +309,7 @@
           return;
         }
         buildMode = true; removeMode = false; waterMode = false; harvestMode = false;
-        depositMode = false; withdrawMode = false; placeMode = true;
+        depositMode = false; withdrawMode = false; smeltMode = false; placeMode = true;
         buildStatus.textContent = `Touche l’île pour placer : ${recipeNames[selectedCraftedItem]}.`;
         refreshBuildButtons();
       });
