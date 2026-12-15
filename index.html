@@ -64,6 +64,7 @@
       <button data-material="watermill" class="material" type="button">Moulin à eau</button>
       <button data-material="conveyor" class="material" type="button">Tapis roulant</button>
       <button id="conveyorSelectMode" type="button">Choisir un tapis</button>
+      <button id="machineSelectMode" type="button">Choisir une machine</button>
       <select id="conveyorMaterial" aria-label="Matériau à transporter"><option value="wood">Bois</option><option value="sand">Sable</option><option value="glass">Verre</option><option value="wheat">Blé</option><option value="tomato">Tomate</option><option value="pumpkin">Citrouille</option><option value="sugarcane">Canne</option><option value="carrot">Carotte</option></select>
       <button id="conveyorSend" type="button">Envoyer à l’entrée</button>
             <button data-material="pipe" class="material" type="button">Tuyau</button>
@@ -283,12 +284,23 @@
     const conveyorSelectButton = document.getElementById('conveyorSelectMode');
     const conveyorMaterialSelect = document.getElementById('conveyorMaterial');
     const conveyorSendButton = document.getElementById('conveyorSend');
+    const machineSelectButton = document.getElementById('machineSelectMode');
     let selectedConveyor = null;
+    let selectedWorkshop = null;
     conveyorSelectButton.addEventListener('click', () => {
       buildMode = true; removeMode = waterMode = harvestMode = depositMode = withdrawMode = smeltMode = placeMode = false;
       electricMode = valveMode = false; conveyorSelectMode = !conveyorSelectMode;
       buildStatus.textContent = conveyorSelectMode ? 'Touche le tapis roulant à configurer, puis choisis une ressource et envoie-la.' : 'Sélection du tapis désactivée.';
       refreshBuildButtons();
+    });
+    machineSelectButton.addEventListener('click', () => {
+      buildMode = true; removeMode = waterMode = harvestMode = depositMode = withdrawMode = smeltMode = placeMode = false;
+      electricMode = valveMode = conveyorSelectMode = false;
+      machineSelectButton.classList.add('active');
+      buildStatus.textContent = 'Touche l’atelier automatique pour le relier au tapis.';
+      refreshBuildButtons();
+      machineSelectButton.classList.add('active');
+      machineSelectButton.dataset.choosing = 'true';
     });
     conveyorSendButton.addEventListener('click', () => {
       if (!selectedConveyor || !placedBlocks.includes(selectedConveyor)) {
@@ -460,6 +472,18 @@
         conveyorSelectMode = false;
         buildStatus.textContent = 'Tapis sélectionné ! Choisis une ressource puis appuie sur « Envoyer à l’entrée ».';
         refreshBuildButtons();
+        return;
+      }
+      if (machineSelectButton.dataset.choosing === 'true') {
+        const machineHits = raycaster.intersectObjects(placedBlocks, true);
+        if (!machineHits.length) { buildStatus.textContent = 'Touche l’atelier automatique.'; return; }
+        let machineTarget = machineHits[0].object;
+        while (machineTarget.parent && machineTarget.parent !== island) machineTarget = machineTarget.parent;
+        if (!machineTarget.userData.electricWorkshop) { buildStatus.textContent = 'Cette machine ne possède pas encore d’entrée de matériaux.'; return; }
+        selectedWorkshop = machineTarget;
+        machineSelectButton.dataset.choosing = 'false';
+        machineSelectButton.classList.remove('active');
+        buildStatus.textContent = 'Atelier sélectionné ! Choisis un tapis et envoie-lui du bois.';
         return;
       }
       if (valveMode) {
@@ -752,7 +776,7 @@
         block(workshop, .24, .73, -.18, .16, .14, .16, turbineHub);
         const statusLight = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 8), new THREE.MeshStandardMaterial({ color: 0x52616a, emissive: 0x000000 }));
         statusLight.position.set(0, .78, .38); workshop.add(statusLight);
-        workshop.userData.electricWorkshop = true; workshop.userData.workshopTimer = 0;
+        workshop.userData.electricWorkshop = true; workshop.userData.workshopTimer = 0; workshop.userData.inputWood = 0;
         workshop.userData.workshopLight = statusLight;
         workshop.userData.playerPlaced = true; workshop.userData.buildingPart = 'workshop';
         placedBlocks.push(workshop);
@@ -1148,14 +1172,29 @@
           const powered = !!machine.userData.hasPower;
           machine.userData.workshopLight.material.emissive.setHex(powered ? 0x42e878 : 0x000000);
           machine.userData.workshopLight.material.color.setHex(powered ? 0x8dffad : 0x52616a);
-          if (powered && inventory.wood >= 3) {
+          if (powered && machine.userData.inputWood >= 3) {
             machine.userData.workshopTimer += dt;
             if (machine.userData.workshopTimer >= 8) {
               machine.userData.workshopTimer -= 8;
-              inventory.wood -= 3;
-              crafted.table += 1;
-              updateInventory();
-              buildStatus.textContent = 'Atelier : une table a été fabriquée automatiquement !';
+              machine.userData.inputWood -= 3;
+              const outputBelt = placedBlocks.find(candidate => candidate.userData.conveyor &&
+                Math.hypot(candidate.position.x - machine.position.x, candidate.position.z - machine.position.z) < 2.4);
+              if (outputBelt) {
+                const output = new THREE.Group();
+                block(output, 0, 0, 0, .34, .12, .26, wood);
+                block(output, -.12, -.10, -.08, .08, .20, .08, wood);
+                block(output, .12, -.10, -.08, .08, .20, .08, wood);
+                block(output, -.12, -.10, .08, .08, .20, .08, wood);
+                block(output, .12, -.10, .08, .08, .20, .08, wood);
+                output.position.set(-.48, .43, 0);
+                outputBelt.add(output);
+                outputBelt.userData.cargo.push({ mesh: output, type: 'table' });
+                buildStatus.textContent = 'Atelier : table fabriquée et envoyée sur le tapis de sortie !';
+              } else {
+                crafted.table += 1;
+                updateInventory();
+                buildStatus.textContent = 'Atelier : une table a été fabriquée ! Aucun tapis de sortie à proximité.';
+              }
             }
           } else {
             machine.userData.workshopTimer = 0;
@@ -1200,10 +1239,20 @@
             if (cargo.mesh.position.x >= .48) {
               machine.remove(cargo.mesh);
               cargo.mesh.traverse(part => { if (part.geometry) part.geometry.dispose(); });
-              inventory[cargo.type] = (inventory[cargo.type] || 0) + 1;
+              if (cargo.type === 'table') {
+                crafted.table += 1;
+                buildStatus.textContent = 'Sortie du tapis : +1 table fabriquée !';
+              } else if (selectedWorkshop && placedBlocks.includes(selectedWorkshop) &&
+                Math.hypot(selectedWorkshop.position.x - machine.position.x, selectedWorkshop.position.z - machine.position.z) < 2.4 &&
+                cargo.type === 'wood') {
+                selectedWorkshop.userData.inputWood = (selectedWorkshop.userData.inputWood || 0) + 1;
+                buildStatus.textContent = 'Entrée machine : +1 bois (' + selectedWorkshop.userData.inputWood + ' / 3).';
+              } else {
+                inventory[cargo.type] = (inventory[cargo.type] || 0) + 1;
+                buildStatus.textContent = 'Sortie du tapis : +1 ' + (cropNames[cargo.type] || cargo.type) + ' dans ton inventaire !';
+              }
               machine.userData.cargo.splice(cargoIndex, 1);
               updateInventory();
-              buildStatus.textContent = 'Sortie du tapis : +1 ' + (cropNames[cargo.type] || cargo.type) + ' dans ton inventaire !';
             }
           }
         }
