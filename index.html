@@ -21,6 +21,7 @@
     #buildbar { pointer-events: auto; position: absolute; left: 50%; bottom: max(48px, calc(env(safe-area-inset-bottom) + 44px)); transform: translateX(-50%); display: flex; gap: 5px; max-width: min(94vw, 760px); overflow-x: auto; padding: 7px; border-radius: 16px; background: #ffffffd9; box-shadow: 0 3px 14px #31566b20; }
     #buildbar button { border: 1px solid #9ab5c2; border-radius: 10px; padding: 8px 10px; background: #fff; color: #23475a; font: 700 11px system-ui, sans-serif; touch-action: manipulation; }
     #buildbar button.active { background: #285d70; border-color: #285d70; color: white; }
+    #buildbar select { border: 1px solid #9ab5c2; border-radius: 10px; padding: 7px; color: #23475a; font: 700 11px system-ui, sans-serif; }
     #inventory { position: absolute; top: 76px; left: 16px; max-width: min(250px, 58vw); padding: 8px 10px; border-radius: 12px; background: #ffffffd9; box-shadow: 0 3px 14px #31566b20; font-size: 11px; line-height: 1.5; }
     #inventory strong { display: block; margin-bottom: 2px; }
     #craftedItems { display: block; margin-top: 3px; border-top: 1px solid #b9cbd2; padding-top: 3px; }
@@ -62,6 +63,9 @@
       <button data-material="irrigation" class="material" type="button">Canal d’irrigation</button>
       <button data-material="watermill" class="material" type="button">Moulin à eau</button>
       <button data-material="conveyor" class="material" type="button">Tapis roulant</button>
+      <button id="conveyorSelectMode" type="button">Choisir un tapis</button>
+      <select id="conveyorMaterial" aria-label="Matériau à transporter"><option value="wood">Bois</option><option value="sand">Sable</option><option value="glass">Verre</option><option value="wheat">Blé</option><option value="tomato">Tomate</option><option value="pumpkin">Citrouille</option><option value="sugarcane">Canne</option><option value="carrot">Carotte</option></select>
+      <button id="conveyorSend" type="button">Envoyer à l’entrée</button>
             <button data-material="pipe" class="material" type="button">Tuyau</button>
       <button data-material="pipeElbow" class="material" type="button">Coude</button>
       <button data-material="pipeT" class="material" type="button">Raccord en T</button>
@@ -242,7 +246,7 @@
     });
 
     // Construction tactile : les blocs créés restent attachés à l'île.
-    let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, smeltMode = false, placeMode = false, valveMode = false, electricMode = false, selectedMaterial = 'grass', selectedCraftedItem = null;
+    let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, smeltMode = false, placeMode = false, valveMode = false, electricMode = false, conveyorSelectMode = false, selectedMaterial = 'grass', selectedCraftedItem = null;
     const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes', wood: 'Bois', sand: 'Sable', glass: 'Verre' };
     const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, wood: 0, sand: 0, glass: 0 };
     const inventoryItems = document.getElementById('inventoryItems');
@@ -276,6 +280,37 @@
     const smeltButton = document.getElementById('smeltMode');
     const valveButton = document.getElementById('valveMode');
     const electricButton = document.getElementById('electricMode');
+    const conveyorSelectButton = document.getElementById('conveyorSelectMode');
+    const conveyorMaterialSelect = document.getElementById('conveyorMaterial');
+    const conveyorSendButton = document.getElementById('conveyorSend');
+    let selectedConveyor = null;
+    conveyorSelectButton.addEventListener('click', () => {
+      buildMode = true; removeMode = waterMode = harvestMode = depositMode = withdrawMode = smeltMode = placeMode = false;
+      electricMode = valveMode = false; conveyorSelectMode = !conveyorSelectMode;
+      buildStatus.textContent = conveyorSelectMode ? 'Touche le tapis roulant à configurer, puis choisis une ressource et envoie-la.' : 'Sélection du tapis désactivée.';
+      refreshBuildButtons();
+    });
+    conveyorSendButton.addEventListener('click', () => {
+      if (!selectedConveyor || !placedBlocks.includes(selectedConveyor)) {
+        buildStatus.textContent = 'Choisis d’abord un tapis roulant avec « Choisir un tapis ».';
+        return;
+      }
+      const type = conveyorMaterialSelect.value;
+      if (!Object.prototype.hasOwnProperty.call(inventory, type)) return;
+      if (inventory[type] < 1) {
+        buildStatus.textContent = 'Tu n’as pas cette ressource dans ton inventaire.';
+        return;
+      }
+      inventory[type] -= 1; updateInventory();
+      const cargo = new THREE.Group();
+      const cargoMaterial = buildMaterials[type] || wood;
+      block(cargo, 0, 0, 0, .24, .20, .24, cargoMaterial);
+      block(cargo, 0, .105, 0, .18, .018, .18, wheatGold, false);
+      cargo.position.set(-.48, .43, 0);
+      selectedConveyor.add(cargo);
+      selectedConveyor.userData.cargo.push({ mesh: cargo, type });
+      buildStatus.textContent = (cropNames[type] || type) + ' envoyé à l’entrée du tapis !';
+    });
     electricButton.addEventListener('click', () => {
       electricMode = !electricMode;
       valveMode = false;
@@ -295,6 +330,7 @@
       removeButton.classList.toggle('active', removeMode);
       waterButton.classList.toggle('active', waterMode);
       harvestButton.classList.toggle('active', harvestMode);
+      conveyorSelectButton.classList.toggle('active', conveyorSelectMode);
       smeltButton.classList.toggle('active', smeltMode);
       depositButton.classList.toggle('active', depositMode);
       withdrawButton.classList.toggle('active', withdrawMode);
@@ -315,6 +351,7 @@
     document.querySelectorAll('.material').forEach(button => {
       button.addEventListener('click', () => {
         selectedMaterial = button.dataset.material;
+        conveyorSelectMode = false;
         buildMode = true; removeMode = false; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = false; smeltMode = false; placeMode = false;
         buildStatus.textContent = 'Bloc sélectionné : ' + button.textContent;
         refreshBuildButtons();
@@ -411,6 +448,18 @@
         if (!electricTarget.userData.electricSwitch) { buildStatus.textContent = 'Cet objet n’est pas un interrupteur.'; return; }
         electricTarget.userData.closed = !electricTarget.userData.closed;
         buildStatus.textContent = electricTarget.userData.closed ? 'Interrupteur coupé : le courant est arrêté.' : 'Interrupteur activé : le courant peut circuler.';
+        return;
+      }
+      if (conveyorSelectMode) {
+        const conveyorHits = raycaster.intersectObjects(placedBlocks, true);
+        if (!conveyorHits.length) { buildStatus.textContent = 'Touche un tapis roulant pour le sélectionner.'; return; }
+        let conveyorTarget = conveyorHits[0].object;
+        while (conveyorTarget.parent && conveyorTarget.parent !== island) conveyorTarget = conveyorTarget.parent;
+        if (!conveyorTarget.userData.conveyor) { buildStatus.textContent = 'Cet objet n’est pas un tapis roulant.'; return; }
+        selectedConveyor = conveyorTarget;
+        conveyorSelectMode = false;
+        buildStatus.textContent = 'Tapis sélectionné ! Choisis une ressource puis appuie sur « Envoyer à l’entrée ».';
+        refreshBuildButtons();
         return;
       }
       if (valveMode) {
@@ -827,8 +876,14 @@
         belt.userData.playerPlaced = true;
         belt.userData.conveyor = true;
         belt.userData.slats = slats;
+        belt.userData.cargo = [];
+        // Trémie d’entrée à gauche et bac de sortie à droite.
+        block(belt, -.68, .40, 0, .22, .32, .62, tankMetal);
+        block(belt, .68, .40, 0, .22, .32, .62, concrete);
+        block(belt, -.68, .58, 0, .12, .035, .40, tomatoRed, false);
+        block(belt, .68, .58, 0, .12, .035, .40, cropGreen, false);
         placedBlocks.push(belt);
-        buildStatus.textContent = 'Tapis roulant posé ! Les objets déposés dessus avanceront automatiquement.';
+        buildStatus.textContent = 'Tapis posé : entrée rouge à gauche, sortie verte à droite. Choisis-le pour envoyer des ressources.';
       } else if (selectedMaterial === 'pipe') {
         const pipe = new THREE.Group();
         pipe.position.set(x, .2, z);
@@ -1134,12 +1189,21 @@
             if (slat.position.x > .56) slat.position.x = -.56;
           }
           for (const item of placedBlocks) {
-            if (item === machine || item.userData.conveyor || item.userData.waterCurrent || item.userData.irrigation || item.userData.watermill) continue;
+            if (item === machine || item.userData.conveyorCargo || item.userData.conveyor || item.userData.waterCurrent || item.userData.irrigation || item.userData.watermill) continue;
             const onBelt = Math.abs(item.position.z - machine.position.z) < .31 &&
               Math.abs(item.position.x - machine.position.x) < .64;
-            if (onBelt) {
-              item.position.x += dt * .8;
-              if (item.position.x > machine.position.x + .58) item.position.x = machine.position.x - .58;
+            if (onBelt) item.position.x += dt * .8;
+          }
+          for (let cargoIndex = machine.userData.cargo.length - 1; cargoIndex >= 0; cargoIndex--) {
+            const cargo = machine.userData.cargo[cargoIndex];
+            cargo.mesh.position.x += dt * .8;
+            if (cargo.mesh.position.x >= .48) {
+              machine.remove(cargo.mesh);
+              cargo.mesh.traverse(part => { if (part.geometry) part.geometry.dispose(); });
+              inventory[cargo.type] = (inventory[cargo.type] || 0) + 1;
+              machine.userData.cargo.splice(cargoIndex, 1);
+              updateInventory();
+              buildStatus.textContent = 'Sortie du tapis : +1 ' + (cropNames[cargo.type] || cargo.type) + ' dans ton inventaire !';
             }
           }
         }
