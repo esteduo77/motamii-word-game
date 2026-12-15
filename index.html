@@ -24,6 +24,9 @@
     #inventory { position: absolute; top: 76px; left: 16px; max-width: min(250px, 58vw); padding: 8px 10px; border-radius: 12px; background: #ffffffd9; box-shadow: 0 3px 14px #31566b20; font-size: 11px; line-height: 1.5; }
     #inventory strong { display: block; margin-bottom: 2px; }
     #craftedItems { display: block; margin-top: 3px; border-top: 1px solid #b9cbd2; padding-top: 3px; }
+    #energyTrack { height: 7px; margin-top: 5px; overflow: hidden; border-radius: 8px; background: #d7e1e5; }
+    #energyFill { height: 100%; width: 50%; border-radius: inherit; background: #e6ad3b; transition: width .2s; }
+    #energyLabel { display: block; margin-top: 2px; font-size: 10px; }
     #status { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: #ffffffad; padding: 6px 10px; border-radius: 20px; font-size: 10px; white-space: nowrap; }
     @media (pointer:fine) { #joystick, #jump { opacity: .72; } }
   </style>
@@ -52,11 +55,14 @@
       <button data-recipe="bread" class="recipe" type="button">Pain (3 blés)</button>
       <button data-recipe="sauce" class="recipe" type="button">Sauce (2 tomates)</button>
       <button data-recipe="soup" class="recipe" type="button">Soupe (1 carotte + 1 citrouille)</button>
+      <button data-consume="bread" class="consume" type="button">Utiliser pain</button>
+      <button data-consume="sauce" class="consume" type="button">Utiliser sauce</button>
+      <button data-consume="soup" class="consume" type="button">Utiliser soupe</button>
       <button id="waterMode" type="button">Arroser</button>
       <button id="harvestMode" type="button">Récolter</button>
       <button id="removeMode" type="button">Retirer</button>
     </div>
-    <div id="inventory"><strong>Inventaire</strong><span id="inventoryItems">Blé 0 · Tomates 0 · Citrouilles 0 · Canne 0 · Carottes 0</span><span id="craftedItems">Fabriqués : Pain 0 · Sauce 0 · Soupe 0</span></div>
+    <div id="inventory"><strong>Inventaire</strong><span id="inventoryItems">Blé 0 · Tomates 0 · Citrouilles 0 · Canne 0 · Carottes 0</span><span id="craftedItems">Fabriqués : Pain 0 · Sauce 0 · Soupe 0</span><div id="energyTrack"><div id="energyFill"></div></div><span id="energyLabel">Énergie : 50 / 100</span></div>
     <div id="joystick"><div id="stick"></div></div>
     <button id="jump" aria-label="Sauter">SAUT</button>
     <div id="status">Explore ta première île</div>
@@ -183,7 +189,10 @@
     const keys = {};
     addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; });
     addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
-    document.getElementById('jump').addEventListener('pointerdown', () => { if (player.position.y <= .21) vertical = 5.2; });
+    document.getElementById('jump').addEventListener('pointerdown', () => {
+      if (player.position.y <= .21 && energy >= 10) { vertical = 5.2; energy -= 10; updateEnergy(); }
+      else if (energy < 10) buildStatus.textContent = 'Pas assez d’énergie pour sauter : utilise un aliment fabriqué.';
+    });
 
     // Construction tactile : les blocs créés restent attachés à l'île.
     let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, selectedMaterial = 'grass';
@@ -195,6 +204,14 @@
     const craftedItems = document.getElementById('craftedItems');
     const crafted = { bread: 0, sauce: 0, soup: 0 };
     const recipeNames = { bread: 'Pain', sauce: 'Sauce', soup: 'Soupe' };
+    let energy = 50;
+    const energyFill = document.getElementById('energyFill');
+    const energyLabel = document.getElementById('energyLabel');
+    function updateEnergy() {
+      energy = THREE.MathUtils.clamp(energy, 0, 100);
+      energyFill.style.width = energy + '%';
+      energyLabel.textContent = `Énergie : ${Math.round(energy)} / 100`;
+    }
     function updateInventory() {
       inventoryItems.textContent = Object.keys(inventory).map(type => `${cropNames[type]} ${inventory[type]}`).join(' · ');
       craftedItems.textContent = 'Fabriqués : ' + Object.keys(crafted).map(type => `${recipeNames[type]} ${crafted[type]}`).join(' · ');
@@ -258,6 +275,19 @@
       buildMode = true; removeMode = false; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = true;
       buildStatus.textContent = 'Retirer du coffre : touche un coffre pour récupérer son contenu';
       refreshBuildButtons();
+    });
+
+    document.querySelectorAll('.consume').forEach(button => {
+      button.addEventListener('click', () => {
+        const item = button.dataset.consume;
+        if (crafted[item] < 1) { buildStatus.textContent = `Tu n’as pas de ${recipeNames[item].toLowerCase()} à utiliser.`; return; }
+        if (energy >= 100) { buildStatus.textContent = 'Ton énergie est déjà au maximum.'; return; }
+        const restore = { bread: 20, sauce: 15, soup: 35 }[item];
+        crafted[item] -= 1;
+        energy = Math.min(100, energy + restore);
+        updateInventory(); updateEnergy();
+        buildStatus.textContent = `${recipeNames[item]} utilisé : +${restore} énergie !`;
+      });
     });
 
     document.querySelectorAll('.recipe').forEach(button => {
@@ -413,7 +443,10 @@
       const dz = (Math.cos(yaw) * forward - Math.sin(yaw) * side) * speed * dt;
       player.position.x = THREE.MathUtils.clamp(player.position.x + dx, -6.7, 6.7);
       player.position.z = THREE.MathUtils.clamp(player.position.z + dz, -5.7, 5.7);
-      if (Math.abs(forward) + Math.abs(side) > .08) player.rotation.y = Math.atan2(dx, dz);
+      if (Math.abs(forward) + Math.abs(side) > .08) {
+        player.rotation.y = Math.atan2(dx, dz);
+        energy = Math.max(0, energy - dt * 1.2);
+      }
       vertical -= 12 * dt; player.position.y = Math.max(.2, player.position.y + vertical * dt);
       if (player.position.y <= .2) vertical = 0;
       island.position.y = Math.sin(clock.elapsedTime * .55) * .12;
@@ -438,6 +471,7 @@
       renderer.render(scene, camera);
     }
     updateInventory();
+    updateEnergy();
     animate();
 
     addEventListener('resize', () => {
