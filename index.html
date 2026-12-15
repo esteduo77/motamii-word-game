@@ -43,6 +43,8 @@
       <button data-material="pumpkin" class="material" type="button">Citrouille</button>
       <button data-material="sugarcane" class="material" type="button">Canne</button>
       <button data-material="carrot" class="material" type="button">Carotte</button>
+      <button id="waterMode" type="button">Arroser</button>
+      <button id="harvestMode" type="button">Récolter</button>
       <button id="removeMode" type="button">Retirer</button>
     </div>
     <div id="joystick"><div id="stick"></div></div>
@@ -174,7 +176,7 @@
     document.getElementById('jump').addEventListener('pointerdown', () => { if (player.position.y <= .21) vertical = 5.2; });
 
     // Construction tactile : les blocs créés restent attachés à l'île.
-    let buildMode = true, removeMode = false, selectedMaterial = 'grass';
+    let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, selectedMaterial = 'grass';
     const buildMaterials = { grass, soil, stone, water, wood, concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     const placedBlocks = [];
     const raycaster = new THREE.Raycaster();
@@ -182,31 +184,46 @@
     const buildStatus = document.getElementById('status');
     const buildButton = document.getElementById('buildMode');
     const removeButton = document.getElementById('removeMode');
+    const waterButton = document.getElementById('waterMode');
+    const harvestButton = document.getElementById('harvestMode');
     function refreshBuildButtons() {
       buildButton.classList.toggle('active', buildMode && !removeMode);
       removeButton.classList.toggle('active', removeMode);
+      waterButton.classList.toggle('active', waterMode);
+      harvestButton.classList.toggle('active', harvestMode);
       document.querySelectorAll('.material').forEach(button => {
         button.classList.toggle('active', button.dataset.material === selectedMaterial && buildMode && !removeMode);
       });
     }
     buildButton.addEventListener('click', () => {
-      buildMode = !buildMode; removeMode = false;
+      buildMode = !buildMode; removeMode = false; waterMode = false; harvestMode = false;
       buildStatus.textContent = buildMode ? 'Mode construction : touche l’île pour poser un bloc' : 'Mode exploration';
       refreshBuildButtons();
     });
     removeButton.addEventListener('click', () => {
-      buildMode = true; removeMode = true;
+      buildMode = true; removeMode = true; waterMode = false; harvestMode = false;
       buildStatus.textContent = 'Mode retrait : touche un bloc que tu as ajouté';
       refreshBuildButtons();
     });
     document.querySelectorAll('.material').forEach(button => {
       button.addEventListener('click', () => {
         selectedMaterial = button.dataset.material;
-        buildMode = true; removeMode = false;
+        buildMode = true; removeMode = false; waterMode = false; harvestMode = false;
         buildStatus.textContent = 'Bloc sélectionné : ' + button.textContent;
         refreshBuildButtons();
       });
     });
+    waterButton.addEventListener('click', () => {
+      buildMode = true; removeMode = false; waterMode = true; harvestMode = false;
+      buildStatus.textContent = 'Arrosage : touche une plantation';
+      refreshBuildButtons();
+    });
+    harvestButton.addEventListener('click', () => {
+      buildMode = true; removeMode = false; waterMode = false; harvestMode = true;
+      buildStatus.textContent = 'Récolte : touche une plante arrivée à maturité';
+      refreshBuildButtons();
+    });
+
     let tapStart = null;
     renderer.domElement.addEventListener('pointerdown', e => { tapStart = { x: e.clientX, y: e.clientY }; });
     renderer.domElement.addEventListener('pointerup', e => {
@@ -216,6 +233,23 @@
       const rect = renderer.domElement.getBoundingClientRect();
       pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(pointerNdc, camera);
+      if (waterMode || harvestMode) {
+        const hits = raycaster.intersectObjects(placedBlocks, true);
+        if (!hits.length) { buildStatus.textContent = 'Touche une plantation pour continuer'; return; }
+        let crop = hits[0].object;
+        while (crop.parent && crop.parent !== island) crop = crop.parent;
+        if (!crop.userData.crop) { buildStatus.textContent = 'Cette action concerne les plantations'; return; }
+        if (waterMode) {
+          crop.userData.watered = true;
+          buildStatus.textContent = 'Plantation arrosée ! Elle peut maintenant pousser.';
+        } else if (crop.userData.growth >= 1) {
+          island.remove(crop);
+          crop.traverse(part => { if (part.geometry) part.geometry.dispose(); });
+          placedBlocks.splice(placedBlocks.indexOf(crop), 1);
+          buildStatus.textContent = 'Récolte réussie !';
+        } else { buildStatus.textContent = 'Cette plante n’est pas encore mûre'; }
+        return;
+      }
       if (removeMode) {
         const hits = raycaster.intersectObjects(placedBlocks, true);
         if (hits.length) {
@@ -269,6 +303,11 @@
           block(crop, 0, .2, 0, .14, .3, .14, carrotOrange);
         }
         crop.userData.playerPlaced = true;
+        crop.userData.crop = true;
+        crop.userData.cropType = selectedMaterial;
+        crop.userData.growth = 0;
+        crop.userData.watered = false;
+        crop.scale.y = .35;
         placedBlocks.push(crop);
         buildStatus.textContent = 'Plantation ajoutée : ' + selectedMaterial;
       } else {
@@ -293,6 +332,13 @@
       vertical -= 12 * dt; player.position.y = Math.max(.2, player.position.y + vertical * dt);
       if (player.position.y <= .2) vertical = 0;
       island.position.y = Math.sin(clock.elapsedTime * .55) * .12;
+      for (const crop of placedBlocks) {
+        if (crop.userData.crop && crop.userData.watered && crop.userData.growth < 1) {
+          crop.userData.growth = Math.min(1, crop.userData.growth + dt / 12);
+          crop.scale.y = .35 + .65 * crop.userData.growth;
+          if (crop.userData.growth >= 1) buildStatus.textContent = 'Une plantation est mûre : tu peux la récolter !';
+        }
+      }
       clouds.forEach((c, i) => { c.position.x += dt * (.12 + i * .015); if (c.position.x > 18) c.position.x = -18; });
 
       const target = new THREE.Vector3(player.position.x, player.position.y + 1.15, player.position.z);
