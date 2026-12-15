@@ -50,6 +50,9 @@
       <button data-material="fence" class="material" type="button">Clôture en bois</button>
       <button data-material="barrier" class="material" type="button">Barrière</button>
       <button data-material="wire" class="material" type="button">Câble électrique</button>
+      <button data-material="switch" class="material" type="button">Interrupteur</button>
+      <button data-material="lamp" class="material" type="button">Lampe</button>
+      <button id="electricMode" type="button">Actionner interrupteur</button>
       <button data-material="solar" class="material" type="button">Panneau solaire</button>
       <button data-material="wind" class="material" type="button">Éolienne</button>
       <button data-material="irrigation" class="material" type="button">Canal d’irrigation</button>
@@ -235,7 +238,7 @@
     });
 
     // Construction tactile : les blocs créés restent attachés à l'île.
-    let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, smeltMode = false, placeMode = false, valveMode = false, selectedMaterial = 'grass', selectedCraftedItem = null;
+    let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, smeltMode = false, placeMode = false, valveMode = false, electricMode = false, selectedMaterial = 'grass', selectedCraftedItem = null;
     const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes', wood: 'Bois', sand: 'Sable', glass: 'Verre' };
     const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, wood: 0, sand: 0, glass: 0 };
     const inventoryItems = document.getElementById('inventoryItems');
@@ -268,6 +271,14 @@
     const harvestButton = document.getElementById('harvestMode');
     const smeltButton = document.getElementById('smeltMode');
     const valveButton = document.getElementById('valveMode');
+    const electricButton = document.getElementById('electricMode');
+    electricButton.addEventListener('click', () => {
+      electricMode = !electricMode;
+      valveMode = false;
+      buildMode = true; removeMode = waterMode = harvestMode = depositMode = withdrawMode = smeltMode = placeMode = false;
+      buildStatus.textContent = electricMode ? 'Interrupteur : touche un interrupteur pour couper ou rétablir le courant.' : 'Commande électrique désactivée.';
+      refreshBuildButtons();
+    });
     valveButton.addEventListener('click', () => {
       valveMode = !valveMode;
       buildMode = true; removeMode = waterMode = harvestMode = depositMode = withdrawMode = smeltMode = placeMode = false;
@@ -388,6 +399,16 @@
       const rect = renderer.domElement.getBoundingClientRect();
       pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(pointerNdc, camera);
+      if (electricMode) {
+        const electricHits = raycaster.intersectObjects(placedBlocks, true);
+        if (!electricHits.length) { buildStatus.textContent = 'Touche un interrupteur pour le commander.'; return; }
+        let electricTarget = electricHits[0].object;
+        while (electricTarget.parent && electricTarget.parent !== island) electricTarget = electricTarget.parent;
+        if (!electricTarget.userData.electricSwitch) { buildStatus.textContent = 'Cet objet n’est pas un interrupteur.'; return; }
+        electricTarget.userData.closed = !electricTarget.userData.closed;
+        buildStatus.textContent = electricTarget.userData.closed ? 'Interrupteur coupé : le courant est arrêté.' : 'Interrupteur activé : le courant peut circuler.';
+        return;
+      }
       if (valveMode) {
         const valveHits = raycaster.intersectObjects(placedBlocks, true);
         if (!valveHits.length) { buildStatus.textContent = 'Touche une vanne pour la commander.'; return; }
@@ -615,9 +636,31 @@
         block(cable, -.34, .24, 0, .12, .28, .12, concrete);
         block(cable, .34, .24, 0, .12, .28, .12, concrete);
         cable.userData.playerPlaced = true;
+        cable.userData.electricWire = true;
         cable.userData.buildingPart = 'wire';
         placedBlocks.push(cable);
         buildStatus.textContent = 'Câble électrique posé ! Relie visuellement tes installations.';
+      } else if (selectedMaterial === 'switch') {
+        const device = new THREE.Group(); device.position.set(x, .2, z); island.add(device);
+        block(device, 0, .20, 0, .42, .38, .32, concrete);
+        const lever = block(device, 0, .46, .04, .10, .22, .10, turbineHub);
+        device.userData.switchLever = lever;
+        device.userData.electricSwitch = true; device.userData.closed = false;
+        device.userData.playerPlaced = true; device.userData.buildingPart = 'switch';
+        placedBlocks.push(device);
+        buildStatus.textContent = 'Interrupteur posé ! Relie-le avec des câbles pour commander une lampe.';
+      } else if (selectedMaterial === 'lamp') {
+        const device = new THREE.Group(); device.position.set(x, .2, z); island.add(device);
+        block(device, 0, .08, 0, .48, .12, .48, concrete);
+        block(device, 0, .30, 0, .10, .36, .10, turbineWhite);
+        const bulbMaterial = new THREE.MeshStandardMaterial({ color: 0xfff0a8, emissive: 0xffc94d, emissiveIntensity: 0, roughness: .35 });
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(.20, 10, 8), bulbMaterial);
+        bulb.position.y = .58; device.add(bulb);
+        const glow = new THREE.PointLight(0xffdf83, 0, 3.2); glow.position.y = .62; device.add(glow);
+        device.userData.electricLamp = true; device.userData.bulb = bulb; device.userData.glow = glow;
+        device.userData.playerPlaced = true; device.userData.buildingPart = 'lamp';
+        placedBlocks.push(device);
+        buildStatus.textContent = 'Lampe posée ! Elle s’allumera lorsqu’elle sera reliée à une source électrique.';
       } else if (selectedMaterial === 'solar') {
         const panel = new THREE.Group();
         panel.position.set(x, .2, z);
@@ -636,6 +679,7 @@
           line.rotation.x = -.22;
         }
         panel.userData.playerPlaced = true;
+        panel.userData.electricSource = 'solar';
         panel.userData.buildingPart = 'solar';
         placedBlocks.push(panel);
         buildStatus.textContent = 'Panneau solaire posé ! Pour le moment, il est décoratif : le réseau électrique viendra ensuite.';
@@ -656,6 +700,7 @@
           blade.rotation.z = -angle;
         }
         turbine.userData.playerPlaced = true;
+        turbine.userData.electricSource = 'wind';
         turbine.userData.buildingPart = 'wind';
         placedBlocks.push(turbine);
         buildStatus.textContent = 'Éolienne posée ! Elle est décorative pour le moment ; la production d’énergie sera ajoutée ensuite.';
@@ -908,6 +953,38 @@
       }
     }
 
+    // Réseau électrique de jeu : panneaux/éoliennes -> câbles -> interrupteurs -> lampes.
+    let electricNetworkTimer = 0;
+    function updateElectricNetwork() {
+      const nodes = placedBlocks.filter(item => item.userData.electricSource || item.userData.electricWire || item.userData.electricSwitch || item.userData.electricLamp);
+      const near = (a, b) => Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z) <= .95;
+      const powered = new Set();
+      const queue = [];
+      for (const source of nodes.filter(item => item.userData.electricSource)) {
+        source.userData.generating = true;
+        powered.add(source); queue.push(source);
+      }
+      const canPass = node => !(node.userData.electricSwitch && node.userData.closed);
+      while (queue.length) {
+        const current = queue.shift();
+        if (!canPass(current)) continue;
+        for (const next of nodes) {
+          if (next === current || powered.has(next) || !near(current, next)) continue;
+          if (!canPass(next)) continue;
+          powered.add(next); queue.push(next);
+        }
+      }
+      for (const node of nodes) {
+        node.userData.hasPower = powered.has(node);
+        if (node.userData.electricLamp) {
+          const on = node.userData.hasPower;
+          node.userData.bulb.material.emissiveIntensity = on ? 1.8 : 0;
+          node.userData.glow.intensity = on ? 1.35 : 0;
+        }
+        if (node.userData.switchLever) node.userData.switchLever.rotation.z = node.userData.closed ? -.55 : .55;
+      }
+    }
+
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), .04);
@@ -926,6 +1003,11 @@
       if (player.position.y <= .2) vertical = 0;
       island.position.y = Math.sin(clock.elapsedTime * .55) * .12;
       waterNetworkTimer += dt;
+      electricNetworkTimer += dt;
+      if (electricNetworkTimer >= .25) {
+        updateElectricNetwork();
+        electricNetworkTimer = 0;
+      }
       if (waterNetworkTimer >= .3) {
         updateWaterNetwork(waterNetworkTimer);
         waterNetworkTimer = 0;
