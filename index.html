@@ -1209,7 +1209,9 @@
               machine.userData.workshopTimer -= 8;
               machine.userData.inputWood -= 3;
               const outputBelt = placedBlocks.find(candidate => candidate.userData.conveyor &&
-                Math.hypot(candidate.position.x - machine.position.x, candidate.position.z - machine.position.z) < 2.4);
+                candidate !== machine.userData.inputBelt &&
+                Math.hypot(candidate.position.x - machine.position.x, candidate.position.z - machine.position.z) < 2.4 &&
+                candidate.userData.cargo.length < 6);
               if (outputBelt) {
                 const output = new THREE.Group();
                 block(output, 0, 0, 0, .34, .12, .26, wood);
