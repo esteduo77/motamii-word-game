@@ -11,6 +11,12 @@ Motamii est un jeu social multijoueur en 3D construit autour d'une planète comp
 - **Jeu social** : amis, visites, activités et interactions entre joueurs et îles.
 - **Multi-plateforme** : PC, mobiles et consoles.
 
+## Direction artistique confirmée
+
+- **Style graphique** : 3D en blocs (univers voxel).
+- **Caméra** : troisième personne, permettant de voir le personnage dans le monde.
+- **Direction à affiner** : formes, palette de couleurs, proportions des personnages et niveau de détail seront définis avec le prototype.
+
 ## Ambition en matière d'échelle
 
 La vision à long terme vise jusqu'à **4 milliards de comptes inscrits** et étudie une capacité théorique pouvant aller jusqu'à **4 milliards de connexions simultanées**. Ce sont deux objectifs différents. Le second n'est ni une capacité disponible aujourd'hui ni une promesse : il nécessiterait une infrastructure mondiale massive, des années d'ingénierie, des tests et des moyens considérables.
@@ -19,18 +25,19 @@ Motamii sera développé progressivement : une petite expérience jouable, puis 
 
 ## Développement
 
-Le projet avance par étapes documentées. La première étape consiste à définir les fondations et les contraintes avant de créer le prototype 3D.
+Le projet avance par étapes documentées.
 
 1. Vision, périmètre et architecture initiale.
-2. Prototype 3D jouable sur une plateforme de développement.
-3. Première île : déplacement, caméra et environnement.
-4. Construction avec quelques blocs et objets.
-5. Sauvegarde et chargement d'une île.
-6. Première session multijoueur limitée.
-7. Régions, météo et cycle jour/nuit.
-8. Social, catalogue et outils de création.
-9. Adaptation mobile et consoles, puis optimisation.
-10. Tests de charge et déploiement progressif.
+2. Direction artistique et choix de caméra. **Choix confirmés : 3D en blocs et troisième personne.**
+3. Prototype 3D jouable sur une plateforme de développement.
+4. Première île : déplacement, caméra et environnement.
+5. Construction avec quelques blocs et objets.
+6. Sauvegarde et chargement d'une île.
+7. Première session multijoueur limitée.
+8. Régions, météo et cycle jour/nuit.
+9. Social, catalogue et outils de création.
+10. Adaptation mobile et consoles, puis optimisation.
+11. Tests de charge et déploiement progressif.
 
 ## Documentation
 
@@ -38,4 +45,4 @@ Le projet avance par étapes documentées. La première étape consiste à défi
 
 ## État actuel
 
-**Étape 1 — fondations :** en cours. Aucun moteur, fournisseur cloud ou protocole réseau n'est considéré comme définitivement choisi tant qu'un prototype et des essais techniques n'ont pas validé ces choix.
+**Étape 2 — direction artistique :** style voxel 3D et caméra troisième personne confirmés. Le moteur et la plateforme du premier prototype restent à choisir après validation des contraintes.
