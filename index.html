@@ -52,6 +52,9 @@
       <button data-material="wire" class="material" type="button">Câble électrique</button>
       <button data-material="solar" class="material" type="button">Panneau solaire</button>
       <button data-material="wind" class="material" type="button">Éolienne</button>
+      <button data-material="irrigation" class="material" type="button">Canal d’irrigation</button>
+      <button data-material="watermill" class="material" type="button">Moulin à eau</button>
+      <button data-material="conveyor" class="material" type="button">Tapis roulant</button>
       <button data-material="furnace" class="material" type="button">Four</button>
       <button id="smeltMode" type="button">Fondre sable</button>
       <button data-material="tilled" class="material" type="button">Labourer</button>
@@ -122,6 +125,7 @@
     const carrotOrange = mat(0xf28a2e), leaf = mat(0x398b55), leaf2 = mat(0x58a94d), flower = mat(0xffd36b);
     const wireMaterial = mat(0x303943), solarCell = mat(0x245a91), solarGrid = mat(0x8bc8e8);
     const turbineWhite = mat(0xe8edf0), turbineHub = mat(0xd2dce2);
+    const channelStone = mat(0x89949c), beltRubber = mat(0x343b43), beltStripe = mat(0xc5d0d6), millWood = mat(0x95623b);
 
     function block(parent, x, y, z, sx, sy, sz, material, cast = true) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
@@ -625,6 +629,72 @@
         turbine.userData.buildingPart = 'wind';
         placedBlocks.push(turbine);
         buildStatus.textContent = 'Éolienne posée ! Elle est décorative pour le moment ; la production d’énergie sera ajoutée ensuite.';
+      } else if (selectedMaterial === 'water') {
+        const current = new THREE.Group();
+        current.position.set(x, .2, z);
+        island.add(current);
+        block(current, 0, .28, 0, .64, .16, .64, water, false);
+        const flowMarks = [];
+        for (let markIndex = 0; markIndex < 3; markIndex++) {
+          const mark = block(current, -.22 + markIndex * .22, .37, 0, .10, .025, .28, glass, false);
+          flowMarks.push(mark);
+        }
+        current.userData.playerPlaced = true;
+        current.userData.waterCurrent = true;
+        current.userData.flowMarks = flowMarks;
+        placedBlocks.push(current);
+        buildStatus.textContent = 'Courant d’eau posé ! Les vaguelettes montrent le sens du courant.';
+      } else if (selectedMaterial === 'irrigation') {
+        const channel = new THREE.Group();
+        channel.position.set(x, .2, z);
+        island.add(channel);
+        block(channel, 0, .12, 0, .72, .20, .22, channelStone);
+        block(channel, 0, .235, 0, .60, .025, .13, water, false);
+        for (const side of [-.30, .30]) {
+          block(channel, side, .25, 0, .12, .28, .24, channelStone);
+        }
+        channel.userData.playerPlaced = true;
+        channel.userData.irrigation = true;
+        placedBlocks.push(channel);
+        buildStatus.textContent = 'Canal d’irrigation posé ! Les cultures proches seront arrosées automatiquement.';
+      } else if (selectedMaterial === 'watermill') {
+        const mill = new THREE.Group();
+        mill.position.set(x, .2, z);
+        island.add(mill);
+        block(mill, 0, .58, 0, .72, 1.16, .72, wood);
+        const wheel = new THREE.Group();
+        wheel.position.set(0, .72, .43);
+        mill.add(wheel);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(.48, .07, 6, 12), millWood);
+        wheel.add(rim);
+        block(wheel, 0, 0, 0, .12, .92, .12, millWood);
+        block(wheel, 0, 0, 0, .92, .12, .12, millWood);
+        for (let spokeIndex = 0; spokeIndex < 8; spokeIndex++) {
+          const angle = spokeIndex * Math.PI / 4;
+          const paddle = block(wheel, Math.sin(angle) * .36, Math.cos(angle) * .36, 0, .14, .22, .08, millWood);
+          paddle.rotation.z = -angle;
+        }
+        mill.userData.playerPlaced = true;
+        mill.userData.watermill = true;
+        mill.userData.wheel = wheel;
+        placedBlocks.push(mill);
+        buildStatus.textContent = 'Moulin à eau posé ! Place-le près d’un courant pour faire tourner sa roue.';
+      } else if (selectedMaterial === 'conveyor') {
+        const belt = new THREE.Group();
+        belt.position.set(x, .2, z);
+        island.add(belt);
+        block(belt, 0, .13, 0, 1.30, .26, .62, channelStone);
+        block(belt, 0, .285, 0, 1.18, .045, .48, beltRubber, false);
+        const slats = [];
+        for (let slatIndex = 0; slatIndex < 6; slatIndex++) {
+          const slat = block(belt, -.50 + slatIndex * .20, .313, 0, .035, .018, .44, beltStripe, false);
+          slats.push(slat);
+        }
+        belt.userData.playerPlaced = true;
+        belt.userData.conveyor = true;
+        belt.userData.slats = slats;
+        placedBlocks.push(belt);
+        buildStatus.textContent = 'Tapis roulant posé ! Les objets déposés dessus avanceront automatiquement.';
       } else if (selectedMaterial === 'chest') {
         const chest = new THREE.Group();
         chest.position.set(x, .2, z);
@@ -663,7 +733,40 @@
       vertical -= 12 * dt; player.position.y = Math.max(.2, player.position.y + vertical * dt);
       if (player.position.y <= .2) vertical = 0;
       island.position.y = Math.sin(clock.elapsedTime * .55) * .12;
+      for (const machine of placedBlocks) {
+        if (machine.userData.waterCurrent && machine.userData.flowMarks) {
+          for (const mark of machine.userData.flowMarks) {
+            mark.position.x += dt * .42;
+            if (mark.position.x > .34) mark.position.x = -.34;
+          }
+        }
+        if (machine.userData.conveyor && machine.userData.slats) {
+          for (const slat of machine.userData.slats) {
+            slat.position.x += dt * .55;
+            if (slat.position.x > .56) slat.position.x = -.56;
+          }
+          for (const item of placedBlocks) {
+            if (item === machine || item.userData.conveyor || item.userData.waterCurrent || item.userData.irrigation || item.userData.watermill) continue;
+            const onBelt = Math.abs(item.position.z - machine.position.z) < .31 &&
+              Math.abs(item.position.x - machine.position.x) < .64;
+            if (onBelt) {
+              item.position.x += dt * .8;
+              if (item.position.x > machine.position.x + .58) item.position.x = machine.position.x - .58;
+            }
+          }
+        }
+        if (machine.userData.watermill && machine.userData.wheel) {
+          const hasCurrent = placedBlocks.some(source => source.userData.waterCurrent &&
+            Math.hypot(source.position.x - machine.position.x, source.position.z - machine.position.z) < 1.8);
+          machine.userData.wheel.rotation.z += dt * (hasCurrent ? 1.8 : .12);
+        }
+      }
       for (const crop of placedBlocks) {
+        if (crop.userData.crop && !crop.userData.watered) {
+          const irrigated = placedBlocks.some(channel => channel.userData.irrigation &&
+            Math.hypot(channel.position.x - crop.position.x, channel.position.z - crop.position.z) < 1.8);
+          if (irrigated) crop.userData.watered = true;
+        }
         if (crop.userData.crop && crop.userData.watered && crop.userData.growth < 1) {
           crop.userData.growth = Math.min(1, crop.userData.growth + dt / 12);
           crop.scale.y = .35 + .65 * crop.userData.growth;
