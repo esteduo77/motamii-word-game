@@ -18,6 +18,9 @@
     #joystick { pointer-events: auto; position: absolute; left: max(22px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom)); width: 116px; height: 116px; border-radius: 50%; background: #ffffff70; border: 2px solid #ffffffb8; box-shadow: inset 0 0 0 1px #47738a20; touch-action: none; }
     #stick { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: #ffffffdf; border: 2px solid #54839a; box-shadow: 0 3px 9px #294c5b35; }
     #jump { pointer-events: auto; position: absolute; right: max(25px, env(safe-area-inset-right)); bottom: max(38px, env(safe-area-inset-bottom)); width: 76px; height: 76px; border: 2px solid #ffffff; border-radius: 50%; background: #ffffffc9; color: #23536a; font-weight: 800; font-size: 13px; touch-action: none; box-shadow: 0 4px 14px #294c5b25; }
+    #buildbar { pointer-events: auto; position: absolute; left: 50%; bottom: max(48px, calc(env(safe-area-inset-bottom) + 44px)); transform: translateX(-50%); display: flex; gap: 5px; padding: 7px; border-radius: 16px; background: #ffffffd9; box-shadow: 0 3px 14px #31566b20; }
+    #buildbar button { border: 1px solid #9ab5c2; border-radius: 10px; padding: 8px 10px; background: #fff; color: #23475a; font: 700 11px system-ui, sans-serif; touch-action: manipulation; }
+    #buildbar button.active { background: #285d70; border-color: #285d70; color: white; }
     #status { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: #ffffffad; padding: 6px 10px; border-radius: 20px; font-size: 10px; white-space: nowrap; }
     @media (pointer:fine) { #joystick, #jump { opacity: .72; } }
   </style>
@@ -26,6 +29,13 @@
   <div id="hud">
     <div id="brand"><strong>MOTAMII</strong><span>Prototype • Île flottante</span></div>
     <div id="help">Fais glisser le doigt pour regarder autour.<br>Utilise le joystick pour avancer.</div>
+    <div id="buildbar" aria-label="Outils de construction">
+      <button id="buildMode" class="active" type="button">Construire</button>
+      <button data-material="grass" class="material active" type="button">Herbe</button>
+      <button data-material="soil" class="material" type="button">Terre</button>
+      <button data-material="stone" class="material" type="button">Pierre</button>
+      <button id="removeMode" type="button">Retirer</button>
+    </div>
     <div id="joystick"><div id="stick"></div></div>
     <button id="jump" aria-label="Sauter">SAUT</button>
     <div id="status">Explore ta première île</div>
@@ -150,6 +160,75 @@
     addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; });
     addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
     document.getElementById('jump').addEventListener('pointerdown', () => { if (player.position.y <= .21) vertical = 5.2; });
+
+    // Construction tactile : les blocs créés restent attachés à l'île.
+    let buildMode = true, removeMode = false, selectedMaterial = 'grass';
+    const buildMaterials = { grass, soil, stone };
+    const placedBlocks = [];
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    const buildStatus = document.getElementById('status');
+    const buildButton = document.getElementById('buildMode');
+    const removeButton = document.getElementById('removeMode');
+    function refreshBuildButtons() {
+      buildButton.classList.toggle('active', buildMode && !removeMode);
+      removeButton.classList.toggle('active', removeMode);
+      document.querySelectorAll('.material').forEach(button => {
+        button.classList.toggle('active', button.dataset.material === selectedMaterial && buildMode && !removeMode);
+      });
+    }
+    buildButton.addEventListener('click', () => {
+      buildMode = !buildMode; removeMode = false;
+      buildStatus.textContent = buildMode ? 'Mode construction : touche l’île pour poser un bloc' : 'Mode exploration';
+      refreshBuildButtons();
+    });
+    removeButton.addEventListener('click', () => {
+      buildMode = true; removeMode = true;
+      buildStatus.textContent = 'Mode retrait : touche un bloc que tu as ajouté';
+      refreshBuildButtons();
+    });
+    document.querySelectorAll('.material').forEach(button => {
+      button.addEventListener('click', () => {
+        selectedMaterial = button.dataset.material;
+        buildMode = true; removeMode = false;
+        buildStatus.textContent = 'Bloc sélectionné : ' + button.textContent;
+        refreshBuildButtons();
+      });
+    });
+    let tapStart = null;
+    renderer.domElement.addEventListener('pointerdown', e => { tapStart = { x: e.clientX, y: e.clientY }; });
+    renderer.domElement.addEventListener('pointerup', e => {
+      if (!tapStart || Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 9) { tapStart = null; return; }
+      tapStart = null;
+      if (!buildMode) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(pointerNdc, camera);
+      if (removeMode) {
+        const hits = raycaster.intersectObjects(placedBlocks, false);
+        if (hits.length) {
+          const target = hits[0].object;
+          island.remove(target);
+          target.geometry.dispose();
+          placedBlocks.splice(placedBlocks.indexOf(target), 1);
+          buildStatus.textContent = 'Bloc retiré !';
+        }
+        return;
+      }
+      const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(island.position.y + .2));
+      const hit = new THREE.Vector3();
+      if (!raycaster.ray.intersectPlane(ground, hit)) return;
+      const x = Math.round(hit.x / .65) * .65;
+      const z = Math.round(hit.z / .65) * .65;
+      if (Math.abs(x) > 7.0 || Math.abs(z) > 6.0) {
+        buildStatus.textContent = 'Choisis un emplacement sur l’île';
+        return;
+      }
+      const cube = block(island, x, .51, z, .62, .62, .62, buildMaterials[selectedMaterial]);
+      cube.userData.playerPlaced = true;
+      placedBlocks.push(cube);
+      buildStatus.textContent = 'Bloc ajouté : ' + selectedMaterial;
+    });
 
     function animate() {
       requestAnimationFrame(animate);
