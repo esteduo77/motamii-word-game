@@ -356,6 +356,10 @@
         buildStatus.textContent = 'Choisis d’abord un tapis roulant avec « Choisir un tapis ».';
         return;
       }
+      if (selectedConveyor.userData.cargo.length >= 6) {
+        buildStatus.textContent = 'Tapis plein (6/6) : attends qu’un objet sorte avant d’en ajouter.';
+        return;
+      }
       const type = conveyorMaterialSelect.value;
       if (!Object.prototype.hasOwnProperty.call(inventory, type)) return;
       if (inventory[type] < 1) {
@@ -370,7 +374,7 @@
       cargo.position.set(-.48, .43, 0);
       selectedConveyor.add(cargo);
       selectedConveyor.userData.cargo.push({ mesh: cargo, type });
-      buildStatus.textContent = (cropNames[type] || type) + ' envoyé à l’entrée du tapis !';
+      buildStatus.textContent = (cropNames[type] || type) + ' envoyé à l’entrée du tapis (' + selectedConveyor.userData.cargo.length + '/6).';
     });
     document.getElementById('chestSend').addEventListener('click', () => {
       if (!selectedChest || !placedBlocks.includes(selectedChest)) {
