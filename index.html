@@ -33,6 +33,7 @@
     #worldPanel strong { display:block; margin-bottom:4px; }
     #regionSelect { width:100%; margin:3px 0 5px; padding:6px; border:1px solid #9ab5c2; border-radius:8px; background:white; color:#23475a; font:700 11px system-ui,sans-serif; }
     #weatherInfo { display:block; padding-top:4px; border-top:1px solid #b9cbd2; }
+    #spaceViewButton { width:100%; margin-top:7px; padding:7px 6px; border:0; border-radius:8px; background:#244b70; color:white; font:700 11px system-ui,sans-serif; cursor:pointer; }
     @media (max-width:560px) { #worldPanel { top:76px; right:10px; width:155px; } #help { top:190px; } }
     @media (pointer:fine) { #joystick, #jump { opacity: .72; } }
   </style>
@@ -51,6 +52,7 @@
       </select>
       <span id="weatherInfo">Météo : 🌤️ temps clair</span>
       <span id="dayNightInfo">☀️ Jour · 12:00</span>
+      <button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
     </div>
     <div id="help">Fais glisser le doigt pour regarder autour.<br>Utilise le joystick pour avancer.</div>
     <div id="buildbar" aria-label="Outils de construction">
@@ -147,7 +149,7 @@
     scene.background = new THREE.Color(0x9bd9ef);
     scene.fog = new THREE.Fog(0x9bd9ef, 22, 65);
 
-    const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 120);
+    const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 500);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
     renderer.setSize(innerWidth, innerHeight);
@@ -189,6 +191,33 @@
     planet.rotation.y = .35;
     planet.receiveShadow = true;
     scene.add(planet);
+
+    // Décor spatial : étoiles lointaines, lune en orbite et soleil visible.
+    const planetCenter = new THREE.Vector3(0, -38, 0);
+    const starPositions = new Float32Array(1800 * 3);
+    for (let i = 0; i < 1800; i++) {
+      const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2;
+      const radius = 205 + Math.random() * 35, side = Math.sqrt(1 - u * u);
+      starPositions[i * 3] = Math.cos(a) * side * radius;
+      starPositions[i * 3 + 1] = u * radius - 38;
+      starPositions[i * 3 + 2] = Math.sin(a) * side * radius;
+    }
+    const starGeometry = new THREE.BufferGeometry();
+    starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({ color:0xffffff, size:1.05, sizeAttenuation:false, transparent:true, opacity:.9 }));
+    scene.add(stars);
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(4.2, 32, 24), new THREE.MeshStandardMaterial({ color:0xd9e1eb, roughness:1, emissive:0x263044 }));
+    scene.add(moon);
+    const sunVisual = new THREE.Mesh(new THREE.SphereGeometry(5.2, 24, 16), new THREE.MeshBasicMaterial({ color:0xffe6a1 }));
+    scene.add(sunVisual);
+    let spaceView = false;
+    const spaceViewButton = document.getElementById('spaceViewButton');
+    spaceViewButton.addEventListener('click', () => {
+      spaceView = !spaceView;
+      spaceViewButton.textContent = spaceView ? '🏝️ Retour sur l’île' : '🌌 Vue planète entière';
+      scene.fog = spaceView ? null : new THREE.Fog(0x9bd9ef, 22, 65);
+      if (spaceView) { yaw = .55; pitch = .22; }
+    });
 
     const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 1 });
     const grass = mat(0x69b85b), grassLight = mat(0x86ca65), soil = mat(0x8c633f);
@@ -1540,6 +1569,13 @@
       dayNightElapsed = (dayNightElapsed + dt) % DAY_LENGTH_SECONDS;
       const sunHeight = Math.sin(dayAngle);
       const daylight = THREE.MathUtils.smoothstep(sunHeight, -.18, .28);
+      const sunDirection = new THREE.Vector3(Math.cos(dayAngle), sunHeight * .82, Math.sin(dayAngle) * .55).normalize();
+      sunVisual.position.copy(planetCenter).addScaledVector(sunDirection, 105);
+      moon.position.set(planetCenter.x + Math.cos(dayAngle * .5 + 2.2) * 62, planetCenter.y + Math.sin(dayAngle * .5 + 2.2) * 18, planetCenter.z + Math.sin(dayAngle * .5 + 2.2) * 62);
+      moon.rotation.y += dt * .08;
+      stars.material.opacity = .35 + (1 - daylight) * .65;
+      sunVisual.visible = true;
+      moon.visible = true;
       const isDay = sunHeight > -.05;
       sun.position.set(Math.cos(dayAngle) * 32, 4 + sunHeight * 28, 12);
       sun.intensity = (.12 + daylight * 2.08) * (sun.userData.weatherDimmer || 1);
@@ -1908,11 +1944,11 @@
       }
       particlePositions.needsUpdate = true;
 
-      const target = new THREE.Vector3(player.position.x, player.position.y + 1.15, player.position.z);
-      const distance = 6.8, horizontal = Math.cos(pitch) * distance;
+      const target = spaceView ? planetCenter : new THREE.Vector3(player.position.x, player.position.y + 1.15, player.position.z);
+      const distance = spaceView ? 112 : 6.8, horizontal = Math.cos(pitch) * distance;
       const desired = new THREE.Vector3(
         target.x - Math.sin(yaw) * horizontal,
-        target.y + Math.sin(pitch) * distance + 2.0,
+        target.y + Math.sin(pitch) * distance + (spaceView ? 0 : 2.0),
         target.z - Math.cos(yaw) * horizontal
       );
       camera.position.lerp(desired, 1 - Math.pow(.001, dt));
