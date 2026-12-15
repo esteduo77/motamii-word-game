@@ -58,6 +58,9 @@
       <button data-consume="bread" class="consume" type="button">Utiliser pain</button>
       <button data-consume="sauce" class="consume" type="button">Utiliser sauce</button>
       <button data-consume="soup" class="consume" type="button">Utiliser soupe</button>
+      <button data-place="bread" class="placeItem" type="button">Placer pain</button>
+      <button data-place="sauce" class="placeItem" type="button">Placer sauce</button>
+      <button data-place="soup" class="placeItem" type="button">Placer soupe</button>
       <button id="waterMode" type="button">Arroser</button>
       <button id="harvestMode" type="button">Récolter</button>
       <button id="removeMode" type="button">Retirer</button>
@@ -195,7 +198,7 @@
     });
 
     // Construction tactile : les blocs créés restent attachés à l'île.
-    let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, selectedMaterial = 'grass';
+    let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, placeMode = false, selectedMaterial = 'grass', selectedCraftedItem = null;
     const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes' };
     const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0 };
     const inventoryItems = document.getElementById('inventoryItems');
@@ -237,44 +240,58 @@
       });
     }
     buildButton.addEventListener('click', () => {
-      buildMode = !buildMode; removeMode = false; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = false;
+      buildMode = !buildMode; removeMode = false; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = false; placeMode = false;
       buildStatus.textContent = buildMode ? 'Mode construction : touche l’île pour poser un bloc' : 'Mode exploration';
       refreshBuildButtons();
     });
     removeButton.addEventListener('click', () => {
-      buildMode = true; removeMode = true; waterMode = false; harvestMode = false; depositMode = false;
+      buildMode = true; removeMode = true; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = false; placeMode = false;
       buildStatus.textContent = 'Mode retrait : touche un bloc que tu as ajouté';
       refreshBuildButtons();
     });
     document.querySelectorAll('.material').forEach(button => {
       button.addEventListener('click', () => {
         selectedMaterial = button.dataset.material;
-        buildMode = true; removeMode = false; waterMode = false; harvestMode = false; depositMode = false;
+        buildMode = true; removeMode = false; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = false; placeMode = false;
         buildStatus.textContent = 'Bloc sélectionné : ' + button.textContent;
         refreshBuildButtons();
       });
     });
     waterButton.addEventListener('click', () => {
-      buildMode = true; removeMode = false; waterMode = true; harvestMode = false; depositMode = false;
+      buildMode = true; removeMode = false; waterMode = true; harvestMode = false; depositMode = false; withdrawMode = false; placeMode = false;
       buildStatus.textContent = 'Arrosage : touche une plantation';
       refreshBuildButtons();
     });
     harvestButton.addEventListener('click', () => {
-      buildMode = true; removeMode = false; waterMode = false; harvestMode = true; depositMode = false;
+      buildMode = true; removeMode = false; waterMode = false; harvestMode = true; depositMode = false; withdrawMode = false; placeMode = false;
       buildStatus.textContent = 'Récolte : touche une plante arrivée à maturité';
       refreshBuildButtons();
     });
 
     depositButton.addEventListener('click', () => {
-      buildMode = true; removeMode = false; waterMode = false; harvestMode = false; depositMode = true;
+      buildMode = true; removeMode = false; waterMode = false; harvestMode = false; depositMode = true; withdrawMode = false; placeMode = false;
       buildStatus.textContent = 'Déposer : touche un coffre pour y ranger toutes tes récoltes';
       refreshBuildButtons();
     });
 
     withdrawButton.addEventListener('click', () => {
-      buildMode = true; removeMode = false; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = true;
+      buildMode = true; removeMode = false; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = true; placeMode = false;
       buildStatus.textContent = 'Retirer du coffre : touche un coffre pour récupérer son contenu';
       refreshBuildButtons();
+    });
+
+    document.querySelectorAll('.placeItem').forEach(button => {
+      button.addEventListener('click', () => {
+        selectedCraftedItem = button.dataset.place;
+        if (crafted[selectedCraftedItem] < 1) {
+          buildStatus.textContent = `Tu n’as pas de ${recipeNames[selectedCraftedItem].toLowerCase()} à placer.`;
+          return;
+        }
+        buildMode = true; removeMode = false; waterMode = false; harvestMode = false;
+        depositMode = false; withdrawMode = false; placeMode = true;
+        buildStatus.textContent = `Touche l’île pour placer : ${recipeNames[selectedCraftedItem]}.`;
+        refreshBuildButtons();
+      });
     });
 
     document.querySelectorAll('.consume').forEach(button => {
@@ -376,6 +393,35 @@
       const z = Math.round(hit.z / .65) * .65;
       if (Math.abs(x) > 7.0 || Math.abs(z) > 6.0) {
         buildStatus.textContent = 'Choisis un emplacement sur l’île';
+        return;
+      }
+      if (placeMode && selectedCraftedItem) {
+        if (crafted[selectedCraftedItem] < 1) {
+          buildStatus.textContent = 'Tu n’as plus cet objet dans ton inventaire.';
+          return;
+        }
+        const item = new THREE.Group();
+        item.position.set(x, .2, z);
+        island.add(item);
+        if (selectedCraftedItem === 'bread') {
+          block(item, 0, .18, 0, .52, .28, .34, mat(0xb97838));
+          block(item, 0, .34, 0, .34, .08, .24, mat(0xe4b96c));
+        } else if (selectedCraftedItem === 'sauce') {
+          const jar = new THREE.Mesh(new THREE.CylinderGeometry(.16, .19, .38, 6), mat(0xc94335));
+          jar.position.y = .22; jar.castShadow = true; item.add(jar);
+          block(item, 0, .44, 0, .18, .08, .18, wood);
+        } else {
+          const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.25, .16, .18, 8), mat(0x668fa5));
+          bowl.position.y = .12; bowl.castShadow = true; item.add(bowl);
+          block(item, 0, .24, 0, .28, .08, .28, pumpkinOrange, false);
+          block(item, -.08, .3, .04, .08, .08, .08, carrotOrange, false);
+        }
+        item.userData.playerPlaced = true;
+        item.userData.craftedDisplay = selectedCraftedItem;
+        placedBlocks.push(item);
+        crafted[selectedCraftedItem] -= 1;
+        updateInventory();
+        buildStatus.textContent = `${recipeNames[selectedCraftedItem]} placé sur ton île !`;
         return;
       }
       if (selectedMaterial === 'tilled') {
