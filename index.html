@@ -34,6 +34,10 @@
     #regionSelect { width:100%; margin:3px 0 5px; padding:6px; border:1px solid #9ab5c2; border-radius:8px; background:white; color:#23475a; font:700 11px system-ui,sans-serif; }
     #weatherInfo { display:block; padding-top:4px; border-top:1px solid #b9cbd2; }
     #spaceViewButton { width:100%; margin-top:7px; padding:7px 6px; border:0; border-radius:8px; background:#244b70; color:white; font:700 11px system-ui,sans-serif; cursor:pointer; }
+    #spaceZoomPanel { padding-top:7px; }
+    #spaceZoomPanel[hidden] { display:none; }
+    #spaceZoomPanel label, #spaceZoomValue { display:block; font-size:10px; }
+    #spaceZoom { width:100%; margin:5px 0; accent-color:#244b70; }
     @media (max-width:560px) { #worldPanel { top:76px; right:10px; width:155px; } #help { top:190px; } }
     @media (pointer:fine) { #joystick, #jump { opacity: .72; } }
   </style>
@@ -53,6 +57,7 @@
       <span id="weatherInfo">Météo : 🌤️ temps clair</span>
       <span id="dayNightInfo">☀️ Jour · 12:00</span>
       <button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
+      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="65" max="185" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span></div>
     </div>
     <div id="help">Fais glisser le doigt pour regarder autour.<br>Utilise le joystick pour avancer.</div>
     <div id="buildbar" aria-label="Outils de construction">
@@ -210,11 +215,19 @@
     scene.add(moon);
     const sunVisual = new THREE.Mesh(new THREE.SphereGeometry(5.2, 24, 16), new THREE.MeshBasicMaterial({ color:0xffe6a1 }));
     scene.add(sunVisual);
-    let spaceView = false;
+    let spaceView = false, spaceCameraDistance = 112;
     const spaceViewButton = document.getElementById('spaceViewButton');
+    const spaceZoomPanel = document.getElementById('spaceZoomPanel');
+    const spaceZoom = document.getElementById('spaceZoom');
+    const spaceZoomValue = document.getElementById('spaceZoomValue');
+    spaceZoom.addEventListener('input', () => {
+      spaceCameraDistance = Number(spaceZoom.value);
+      spaceZoomValue.textContent = 'Distance : ' + spaceZoom.value;
+    });
     spaceViewButton.addEventListener('click', () => {
       spaceView = !spaceView;
       spaceViewButton.textContent = spaceView ? '🏝️ Retour sur l’île' : '🌌 Vue planète entière';
+      spaceZoomPanel.hidden = !spaceView;
       scene.fog = spaceView ? null : new THREE.Fog(0x9bd9ef, 22, 65);
       if (spaceView) { yaw = .55; pitch = .22; }
     });
@@ -1947,7 +1960,7 @@
       particlePositions.needsUpdate = true;
 
       const target = spaceView ? planetCenter : new THREE.Vector3(player.position.x, player.position.y + 1.15, player.position.z);
-      const distance = spaceView ? 112 : 6.8, horizontal = Math.cos(pitch) * distance;
+      const distance = spaceView ? spaceCameraDistance : 6.8, horizontal = Math.cos(pitch) * distance;
       const desired = new THREE.Vector3(
         target.x - Math.sin(yaw) * horizontal,
         target.y + Math.sin(pitch) * distance + (spaceView ? 0 : 2.0),
