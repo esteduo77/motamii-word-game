@@ -18,7 +18,7 @@
     #joystick { pointer-events: auto; position: absolute; left: max(22px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom)); width: 116px; height: 116px; border-radius: 50%; background: #ffffff70; border: 2px solid #ffffffb8; box-shadow: inset 0 0 0 1px #47738a20; touch-action: none; }
     #stick { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: #ffffffdf; border: 2px solid #54839a; box-shadow: 0 3px 9px #294c5b35; }
     #jump { pointer-events: auto; position: absolute; right: max(25px, env(safe-area-inset-right)); bottom: max(38px, env(safe-area-inset-bottom)); width: 76px; height: 76px; border: 2px solid #ffffff; border-radius: 50%; background: #ffffffc9; color: #23536a; font-weight: 800; font-size: 13px; touch-action: none; box-shadow: 0 4px 14px #294c5b25; }
-    #buildbar { pointer-events: auto; position: absolute; left: 50%; bottom: max(48px, calc(env(safe-area-inset-bottom) + 44px)); transform: translateX(-50%); display: flex; gap: 5px; padding: 7px; border-radius: 16px; background: #ffffffd9; box-shadow: 0 3px 14px #31566b20; }
+    #buildbar { pointer-events: auto; position: absolute; left: 50%; bottom: max(48px, calc(env(safe-area-inset-bottom) + 44px)); transform: translateX(-50%); display: flex; gap: 5px; max-width: min(94vw, 760px); overflow-x: auto; padding: 7px; border-radius: 16px; background: #ffffffd9; box-shadow: 0 3px 14px #31566b20; }
     #buildbar button { border: 1px solid #9ab5c2; border-radius: 10px; padding: 8px 10px; background: #fff; color: #23475a; font: 700 11px system-ui, sans-serif; touch-action: manipulation; }
     #buildbar button.active { background: #285d70; border-color: #285d70; color: white; }
     #status { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: #ffffffad; padding: 6px 10px; border-radius: 20px; font-size: 10px; white-space: nowrap; }
@@ -37,6 +37,12 @@
       <button data-material="water" class="material" type="button">Eau</button>
       <button data-material="wood" class="material" type="button">Bois</button>
       <button data-material="concrete" class="material" type="button">Béton</button>
+      <button data-material="tilled" class="material" type="button">Labourer</button>
+      <button data-material="wheat" class="material" type="button">Blé</button>
+      <button data-material="tomato" class="material" type="button">Tomate</button>
+      <button data-material="pumpkin" class="material" type="button">Citrouille</button>
+      <button data-material="sugarcane" class="material" type="button">Canne</button>
+      <button data-material="carrot" class="material" type="button">Carotte</button>
       <button id="removeMode" type="button">Retirer</button>
     </div>
     <div id="joystick"><div id="stick"></div></div>
@@ -71,7 +77,9 @@
     const grass = mat(0x69b85b), grassLight = mat(0x86ca65), soil = mat(0x8c633f);
     const stone = mat(0x777f8b), water = mat(0x56b9d1), wood = mat(0x9b6840);
     const concrete = mat(0xaeb6bd);
-    const leaf = mat(0x398b55), leaf2 = mat(0x58a94d), flower = mat(0xffd36b);
+    const tilled = mat(0x68452f), cropGreen = mat(0x4c9a43), cropLight = mat(0x79bd4c);
+    const wheatGold = mat(0xd7b34b), tomatoRed = mat(0xd94135), pumpkinOrange = mat(0xe8872d);
+    const carrotOrange = mat(0xf28a2e), leaf = mat(0x398b55), leaf2 = mat(0x58a94d), flower = mat(0xffd36b);
 
     function block(parent, x, y, z, sx, sy, sz, material, cast = true) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
@@ -167,7 +175,7 @@
 
     // Construction tactile : les blocs créés restent attachés à l'île.
     let buildMode = true, removeMode = false, selectedMaterial = 'grass';
-    const buildMaterials = { grass, soil, stone, water, wood, concrete };
+    const buildMaterials = { grass, soil, stone, water, wood, concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     const placedBlocks = [];
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
@@ -209,13 +217,18 @@
       pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(pointerNdc, camera);
       if (removeMode) {
-        const hits = raycaster.intersectObjects(placedBlocks, false);
+        const hits = raycaster.intersectObjects(placedBlocks, true);
         if (hits.length) {
-          const target = hits[0].object;
-          island.remove(target);
-          target.geometry.dispose();
-          placedBlocks.splice(placedBlocks.indexOf(target), 1);
-          buildStatus.textContent = 'Bloc retiré !';
+          let target = hits[0].object;
+          while (target.parent && target.parent !== island) target = target.parent;
+          const index = placedBlocks.indexOf(target);
+          if (index !== -1) {
+            island.remove(target);
+            target.traverse?.(part => { if (part.geometry) part.geometry.dispose(); });
+            if (target.geometry) target.geometry.dispose();
+            placedBlocks.splice(index, 1);
+            buildStatus.textContent = 'Bloc ou plantation retiré !';
+          }
         }
         return;
       }
@@ -228,10 +241,42 @@
         buildStatus.textContent = 'Choisis un emplacement sur l’île';
         return;
       }
-      const cube = block(island, x, .51, z, .62, .62, .62, buildMaterials[selectedMaterial]);
-      cube.userData.playerPlaced = true;
-      placedBlocks.push(cube);
-      buildStatus.textContent = 'Bloc ajouté : ' + selectedMaterial;
+      if (selectedMaterial === 'tilled') {
+        const plot = block(island, x, .27, z, .62, .12, .62, tilled);
+        plot.userData.playerPlaced = true;
+        placedBlocks.push(plot);
+        buildStatus.textContent = 'Parcelle labourée !';
+      } else if (['wheat', 'tomato', 'pumpkin', 'sugarcane', 'carrot'].includes(selectedMaterial)) {
+        const crop = new THREE.Group();
+        crop.position.set(x, 0, z);
+        island.add(crop);
+        if (selectedMaterial === 'wheat') {
+          block(crop, 0, .48, 0, .09, .62, .09, cropGreen);
+          block(crop, 0, .83, 0, .16, .3, .16, wheatGold);
+        } else if (selectedMaterial === 'tomato') {
+          block(crop, 0, .43, 0, .42, .48, .42, cropGreen);
+          for (const [tx,tz] of [[-.12,-.12],[.12,.1],[-.08,.14]]) block(crop, tx, .48, tz, .13, .13, .13, tomatoRed);
+        } else if (selectedMaterial === 'pumpkin') {
+          block(crop, 0, .35, 0, .48, .38, .48, pumpkinOrange);
+          block(crop, 0, .58, 0, .09, .12, .09, cropGreen);
+        } else if (selectedMaterial === 'sugarcane') {
+          for (const [sx,sz] of [[-.13,0],[.12,.08],[0,-.12]]) {
+            block(crop, sx, .65, sz, .1, 1.05, .1, cropGreen);
+            block(crop, sx, .55, sz, .17, .08, .17, cropLight);
+          }
+        } else if (selectedMaterial === 'carrot') {
+          block(crop, 0, .38, 0, .38, .32, .38, cropGreen);
+          block(crop, 0, .2, 0, .14, .3, .14, carrotOrange);
+        }
+        crop.userData.playerPlaced = true;
+        placedBlocks.push(crop);
+        buildStatus.textContent = 'Plantation ajoutée : ' + selectedMaterial;
+      } else {
+        const cube = block(island, x, .51, z, .62, .62, .62, buildMaterials[selectedMaterial]);
+        cube.userData.playerPlaced = true;
+        placedBlocks.push(cube);
+        buildStatus.textContent = 'Bloc ajouté : ' + selectedMaterial;
+      }
     });
 
     function animate() {
