@@ -23,6 +23,7 @@
     #buildbar button.active { background: #285d70; border-color: #285d70; color: white; }
     #inventory { position: absolute; top: 76px; left: 16px; max-width: min(250px, 58vw); padding: 8px 10px; border-radius: 12px; background: #ffffffd9; box-shadow: 0 3px 14px #31566b20; font-size: 11px; line-height: 1.5; }
     #inventory strong { display: block; margin-bottom: 2px; }
+    #craftedItems { display: block; margin-top: 3px; border-top: 1px solid #b9cbd2; padding-top: 3px; }
     #status { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: #ffffffad; padding: 6px 10px; border-radius: 20px; font-size: 10px; white-space: nowrap; }
     @media (pointer:fine) { #joystick, #jump { opacity: .72; } }
   </style>
@@ -47,11 +48,15 @@
       <button data-material="carrot" class="material" type="button">Carotte</button>
       <button data-material="chest" class="material" type="button">Coffre</button>
       <button id="depositMode" type="button">Déposer</button>
+      <button id="withdrawMode" type="button">Retirer du coffre</button>
+      <button data-recipe="bread" class="recipe" type="button">Pain (3 blés)</button>
+      <button data-recipe="sauce" class="recipe" type="button">Sauce (2 tomates)</button>
+      <button data-recipe="soup" class="recipe" type="button">Soupe (1 carotte + 1 citrouille)</button>
       <button id="waterMode" type="button">Arroser</button>
       <button id="harvestMode" type="button">Récolter</button>
       <button id="removeMode" type="button">Retirer</button>
     </div>
-    <div id="inventory"><strong>Inventaire</strong><span id="inventoryItems">Blé 0 · Tomates 0 · Citrouilles 0 · Canne 0 · Carottes 0</span></div>
+    <div id="inventory"><strong>Inventaire</strong><span id="inventoryItems">Blé 0 · Tomates 0 · Citrouilles 0 · Canne 0 · Carottes 0</span><span id="craftedItems">Fabriqués : Pain 0 · Sauce 0 · Soupe 0</span></div>
     <div id="joystick"><div id="stick"></div></div>
     <button id="jump" aria-label="Sauter">SAUT</button>
     <div id="status">Explore ta première île</div>
@@ -181,13 +186,18 @@
     document.getElementById('jump').addEventListener('pointerdown', () => { if (player.position.y <= .21) vertical = 5.2; });
 
     // Construction tactile : les blocs créés restent attachés à l'île.
-    let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, selectedMaterial = 'grass';
+    let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, selectedMaterial = 'grass';
     const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes' };
     const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0 };
     const inventoryItems = document.getElementById('inventoryItems');
     const depositButton = document.getElementById('depositMode');
+    const withdrawButton = document.getElementById('withdrawMode');
+    const craftedItems = document.getElementById('craftedItems');
+    const crafted = { bread: 0, sauce: 0, soup: 0 };
+    const recipeNames = { bread: 'Pain', sauce: 'Sauce', soup: 'Soupe' };
     function updateInventory() {
       inventoryItems.textContent = Object.keys(inventory).map(type => `${cropNames[type]} ${inventory[type]}`).join(' · ');
+      craftedItems.textContent = 'Fabriqués : ' + Object.keys(crafted).map(type => `${recipeNames[type]} ${crafted[type]}`).join(' · ');
     }
     const buildMaterials = { grass, soil, stone, water, wood, concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     const placedBlocks = [];
@@ -204,12 +214,13 @@
       waterButton.classList.toggle('active', waterMode);
       harvestButton.classList.toggle('active', harvestMode);
       depositButton.classList.toggle('active', depositMode);
+      withdrawButton.classList.toggle('active', withdrawMode);
       document.querySelectorAll('.material').forEach(button => {
         button.classList.toggle('active', button.dataset.material === selectedMaterial && buildMode && !removeMode);
       });
     }
     buildButton.addEventListener('click', () => {
-      buildMode = !buildMode; removeMode = false; waterMode = false; harvestMode = false; depositMode = false;
+      buildMode = !buildMode; removeMode = false; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = false;
       buildStatus.textContent = buildMode ? 'Mode construction : touche l’île pour poser un bloc' : 'Mode exploration';
       refreshBuildButtons();
     });
@@ -243,6 +254,29 @@
       refreshBuildButtons();
     });
 
+    withdrawButton.addEventListener('click', () => {
+      buildMode = true; removeMode = false; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = true;
+      buildStatus.textContent = 'Retirer du coffre : touche un coffre pour récupérer son contenu';
+      refreshBuildButtons();
+    });
+
+    document.querySelectorAll('.recipe').forEach(button => {
+      button.addEventListener('click', () => {
+        const recipe = button.dataset.recipe;
+        const costs = { bread: { wheat: 3 }, sauce: { tomato: 2 }, soup: { carrot: 1, pumpkin: 1 } };
+        const cost = costs[recipe];
+        const missing = Object.entries(cost).filter(([type, amount]) => inventory[type] < amount);
+        if (missing.length) {
+          buildStatus.textContent = 'Ressources insuffisantes pour fabriquer : ' + recipeNames[recipe];
+          return;
+        }
+        for (const [type, amount] of Object.entries(cost)) inventory[type] -= amount;
+        crafted[recipe] += 1;
+        updateInventory();
+        buildStatus.textContent = recipeNames[recipe] + ' fabriqué !';
+      });
+    });
+
     let tapStart = null;
     renderer.domElement.addEventListener('pointerdown', e => { tapStart = { x: e.clientX, y: e.clientY }; });
     renderer.domElement.addEventListener('pointerup', e => {
@@ -252,16 +286,22 @@
       const rect = renderer.domElement.getBoundingClientRect();
       pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(pointerNdc, camera);
-      if (depositMode) {
+      if (depositMode || withdrawMode) {
         const hits = raycaster.intersectObjects(placedBlocks, true);
         if (!hits.length) { buildStatus.textContent = 'Touche un coffre pour déposer tes ressources'; return; }
         let target = hits[0].object;
         while (target.parent && target.parent !== island) target = target.parent;
         if (!target.userData.chest) { buildStatus.textContent = 'Ce n’est pas un coffre'; return; }
         let total = 0;
-        for (const type of Object.keys(inventory)) { target.userData.storage[type] += inventory[type]; total += inventory[type]; inventory[type] = 0; }
-        updateInventory();
-        buildStatus.textContent = total ? `${total} ressource(s) déposée(s) dans le coffre !` : 'Ton inventaire est vide';
+        if (depositMode) {
+          for (const type of Object.keys(inventory)) { target.userData.storage[type] += inventory[type]; total += inventory[type]; inventory[type] = 0; }
+          updateInventory();
+          buildStatus.textContent = total ? `${total} ressource(s) déposée(s) dans le coffre !` : 'Ton inventaire est vide';
+        } else {
+          for (const type of Object.keys(inventory)) { total += target.userData.storage[type]; inventory[type] += target.userData.storage[type]; target.userData.storage[type] = 0; }
+          updateInventory();
+          buildStatus.textContent = total ? `${total} ressource(s) récupérée(s) !` : 'Ce coffre est vide';
+        }
         return;
       }
       if (waterMode || harvestMode) {
