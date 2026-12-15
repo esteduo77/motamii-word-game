@@ -34,6 +34,9 @@
       <button data-material="grass" class="material active" type="button">Herbe</button>
       <button data-material="soil" class="material" type="button">Terre</button>
       <button data-material="stone" class="material" type="button">Pierre</button>
+      <button data-material="water" class="material" type="button">Eau</button>
+      <button data-material="wood" class="material" type="button">Bois</button>
+      <button data-material="concrete" class="material" type="button">Béton</button>
       <button id="removeMode" type="button">Retirer</button>
     </div>
     <div id="joystick"><div id="stick"></div></div>
@@ -67,6 +70,7 @@
     const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 1 });
     const grass = mat(0x69b85b), grassLight = mat(0x86ca65), soil = mat(0x8c633f);
     const stone = mat(0x777f8b), water = mat(0x56b9d1), wood = mat(0x9b6840);
+    const concrete = mat(0xaeb6bd);
     const leaf = mat(0x398b55), leaf2 = mat(0x58a94d), flower = mat(0xffd36b);
 
     function block(parent, x, y, z, sx, sy, sz, material, cast = true) {
@@ -163,7 +167,7 @@
 
     // Construction tactile : les blocs créés restent attachés à l'île.
     let buildMode = true, removeMode = false, selectedMaterial = 'grass';
-    const buildMaterials = { grass, soil, stone };
+    const buildMaterials = { grass, soil, stone, water, wood, concrete };
     const placedBlocks = [];
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
