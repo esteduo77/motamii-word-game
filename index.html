@@ -21,6 +21,8 @@
     #buildbar { pointer-events: auto; position: absolute; left: 50%; bottom: max(48px, calc(env(safe-area-inset-bottom) + 44px)); transform: translateX(-50%); display: flex; gap: 5px; max-width: min(94vw, 760px); overflow-x: auto; padding: 7px; border-radius: 16px; background: #ffffffd9; box-shadow: 0 3px 14px #31566b20; }
     #buildbar button { border: 1px solid #9ab5c2; border-radius: 10px; padding: 8px 10px; background: #fff; color: #23475a; font: 700 11px system-ui, sans-serif; touch-action: manipulation; }
     #buildbar button.active { background: #285d70; border-color: #285d70; color: white; }
+    #inventory { position: absolute; top: 76px; left: 16px; max-width: min(250px, 58vw); padding: 8px 10px; border-radius: 12px; background: #ffffffd9; box-shadow: 0 3px 14px #31566b20; font-size: 11px; line-height: 1.5; }
+    #inventory strong { display: block; margin-bottom: 2px; }
     #status { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: #ffffffad; padding: 6px 10px; border-radius: 20px; font-size: 10px; white-space: nowrap; }
     @media (pointer:fine) { #joystick, #jump { opacity: .72; } }
   </style>
@@ -43,10 +45,13 @@
       <button data-material="pumpkin" class="material" type="button">Citrouille</button>
       <button data-material="sugarcane" class="material" type="button">Canne</button>
       <button data-material="carrot" class="material" type="button">Carotte</button>
+      <button data-material="chest" class="material" type="button">Coffre</button>
+      <button id="depositMode" type="button">Déposer</button>
       <button id="waterMode" type="button">Arroser</button>
       <button id="harvestMode" type="button">Récolter</button>
       <button id="removeMode" type="button">Retirer</button>
     </div>
+    <div id="inventory"><strong>Inventaire</strong><span id="inventoryItems">Blé 0 · Tomates 0 · Citrouilles 0 · Canne 0 · Carottes 0</span></div>
     <div id="joystick"><div id="stick"></div></div>
     <button id="jump" aria-label="Sauter">SAUT</button>
     <div id="status">Explore ta première île</div>
@@ -176,7 +181,14 @@
     document.getElementById('jump').addEventListener('pointerdown', () => { if (player.position.y <= .21) vertical = 5.2; });
 
     // Construction tactile : les blocs créés restent attachés à l'île.
-    let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, selectedMaterial = 'grass';
+    let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, selectedMaterial = 'grass';
+    const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes' };
+    const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0 };
+    const inventoryItems = document.getElementById('inventoryItems');
+    const depositButton = document.getElementById('depositMode');
+    function updateInventory() {
+      inventoryItems.textContent = Object.keys(inventory).map(type => `${cropNames[type]} ${inventory[type]}`).join(' · ');
+    }
     const buildMaterials = { grass, soil, stone, water, wood, concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     const placedBlocks = [];
     const raycaster = new THREE.Raycaster();
@@ -191,36 +203,43 @@
       removeButton.classList.toggle('active', removeMode);
       waterButton.classList.toggle('active', waterMode);
       harvestButton.classList.toggle('active', harvestMode);
+      depositButton.classList.toggle('active', depositMode);
       document.querySelectorAll('.material').forEach(button => {
         button.classList.toggle('active', button.dataset.material === selectedMaterial && buildMode && !removeMode);
       });
     }
     buildButton.addEventListener('click', () => {
-      buildMode = !buildMode; removeMode = false; waterMode = false; harvestMode = false;
+      buildMode = !buildMode; removeMode = false; waterMode = false; harvestMode = false; depositMode = false;
       buildStatus.textContent = buildMode ? 'Mode construction : touche l’île pour poser un bloc' : 'Mode exploration';
       refreshBuildButtons();
     });
     removeButton.addEventListener('click', () => {
-      buildMode = true; removeMode = true; waterMode = false; harvestMode = false;
+      buildMode = true; removeMode = true; waterMode = false; harvestMode = false; depositMode = false;
       buildStatus.textContent = 'Mode retrait : touche un bloc que tu as ajouté';
       refreshBuildButtons();
     });
     document.querySelectorAll('.material').forEach(button => {
       button.addEventListener('click', () => {
         selectedMaterial = button.dataset.material;
-        buildMode = true; removeMode = false; waterMode = false; harvestMode = false;
+        buildMode = true; removeMode = false; waterMode = false; harvestMode = false; depositMode = false;
         buildStatus.textContent = 'Bloc sélectionné : ' + button.textContent;
         refreshBuildButtons();
       });
     });
     waterButton.addEventListener('click', () => {
-      buildMode = true; removeMode = false; waterMode = true; harvestMode = false;
+      buildMode = true; removeMode = false; waterMode = true; harvestMode = false; depositMode = false;
       buildStatus.textContent = 'Arrosage : touche une plantation';
       refreshBuildButtons();
     });
     harvestButton.addEventListener('click', () => {
-      buildMode = true; removeMode = false; waterMode = false; harvestMode = true;
+      buildMode = true; removeMode = false; waterMode = false; harvestMode = true; depositMode = false;
       buildStatus.textContent = 'Récolte : touche une plante arrivée à maturité';
+      refreshBuildButtons();
+    });
+
+    depositButton.addEventListener('click', () => {
+      buildMode = true; removeMode = false; waterMode = false; harvestMode = false; depositMode = true;
+      buildStatus.textContent = 'Déposer : touche un coffre pour y ranger toutes tes récoltes';
       refreshBuildButtons();
     });
 
@@ -233,6 +252,18 @@
       const rect = renderer.domElement.getBoundingClientRect();
       pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(pointerNdc, camera);
+      if (depositMode) {
+        const hits = raycaster.intersectObjects(placedBlocks, true);
+        if (!hits.length) { buildStatus.textContent = 'Touche un coffre pour déposer tes ressources'; return; }
+        let target = hits[0].object;
+        while (target.parent && target.parent !== island) target = target.parent;
+        if (!target.userData.chest) { buildStatus.textContent = 'Ce n’est pas un coffre'; return; }
+        let total = 0;
+        for (const type of Object.keys(inventory)) { target.userData.storage[type] += inventory[type]; total += inventory[type]; inventory[type] = 0; }
+        updateInventory();
+        buildStatus.textContent = total ? `${total} ressource(s) déposée(s) dans le coffre !` : 'Ton inventaire est vide';
+        return;
+      }
       if (waterMode || harvestMode) {
         const hits = raycaster.intersectObjects(placedBlocks, true);
         if (!hits.length) { buildStatus.textContent = 'Touche une plantation pour continuer'; return; }
@@ -243,10 +274,12 @@
           crop.userData.watered = true;
           buildStatus.textContent = 'Plantation arrosée ! Elle peut maintenant pousser.';
         } else if (crop.userData.growth >= 1) {
+          inventory[crop.userData.cropType] = (inventory[crop.userData.cropType] || 0) + 1;
+          updateInventory();
           island.remove(crop);
           crop.traverse(part => { if (part.geometry) part.geometry.dispose(); });
           placedBlocks.splice(placedBlocks.indexOf(crop), 1);
-          buildStatus.textContent = 'Récolte réussie !';
+          buildStatus.textContent = `Récolte réussie : +1 ${cropNames[crop.userData.cropType] || 'ressource'} !`;
         } else { buildStatus.textContent = 'Cette plante n’est pas encore mûre'; }
         return;
       }
@@ -310,6 +343,18 @@
         crop.scale.y = .35;
         placedBlocks.push(crop);
         buildStatus.textContent = 'Plantation ajoutée : ' + selectedMaterial;
+      } else if (selectedMaterial === 'chest') {
+        const chest = new THREE.Group();
+        chest.position.set(x, .2, z);
+        island.add(chest);
+        block(chest, 0, .28, 0, .58, .48, .48, wood);
+        block(chest, 0, .54, 0, .62, .12, .52, concrete);
+        block(chest, 0, .3, .255, .1, .14, .035, wheatGold);
+        chest.userData.playerPlaced = true;
+        chest.userData.chest = true;
+        chest.userData.storage = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0 };
+        placedBlocks.push(chest);
+        buildStatus.textContent = 'Coffre posé ! Choisis « Déposer » puis touche-le.';
       } else {
         const cube = block(island, x, .51, z, .62, .62, .62, buildMaterials[selectedMaterial]);
         cube.userData.playerPlaced = true;
@@ -352,6 +397,7 @@
       camera.lookAt(target);
       renderer.render(scene, camera);
     }
+    updateInventory();
     animate();
 
     addEventListener('resize', () => {
