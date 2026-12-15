@@ -47,6 +47,8 @@
       <button data-material="glass" class="material" type="button">Verre</button>
       <button data-material="door" class="material" type="button">Porte en bois</button>
       <button data-material="window" class="material" type="button">Fenêtre</button>
+      <button data-material="fence" class="material" type="button">Clôture en bois</button>
+      <button data-material="barrier" class="material" type="button">Barrière</button>
       <button data-material="furnace" class="material" type="button">Four</button>
       <button id="smeltMode" type="button">Fondre sable</button>
       <button data-material="tilled" class="material" type="button">Labourer</button>
@@ -539,6 +541,32 @@
         windowBlock.userData.buildingPart = 'window';
         placedBlocks.push(windowBlock);
         buildStatus.textContent = 'Fenêtre posée avec une vitre en verre !';
+      } else if (selectedMaterial === 'fence') {
+        const fence = new THREE.Group();
+        fence.position.set(x, .2, z);
+        island.add(fence);
+        // Deux poteaux et deux traverses : chaque élément est un bloc distinct.
+        block(fence, -.27, .48, 0, .12, .96, .12, wood);
+        block(fence, .27, .48, 0, .12, .96, .12, wood);
+        block(fence, 0, .68, 0, .44, .12, .10, wood);
+        block(fence, 0, .32, 0, .44, .12, .10, wood);
+        fence.userData.playerPlaced = true;
+        fence.userData.buildingPart = 'fence';
+        placedBlocks.push(fence);
+        buildStatus.textContent = 'Clôture posée ! Ajoute-en d’autres côte à côte.';
+      } else if (selectedMaterial === 'barrier') {
+        const barrier = new THREE.Group();
+        barrier.position.set(x, .2, z);
+        island.add(barrier);
+        block(barrier, -.25, .24, 0, .14, .48, .14, concrete);
+        block(barrier, .25, .24, 0, .14, .48, .14, concrete);
+        block(barrier, 0, .52, 0, .62, .12, .12, tomatoRed);
+        block(barrier, -.18, .52, .067, .12, .13, .025, glass, false);
+        block(barrier, .18, .52, .067, .12, .13, .025, glass, false);
+        barrier.userData.playerPlaced = true;
+        barrier.userData.buildingPart = 'barrier';
+        placedBlocks.push(barrier);
+        buildStatus.textContent = 'Barrière posée ! Tu peux en placer plusieurs pour délimiter une zone.';
       } else if (selectedMaterial === 'chest') {
         const chest = new THREE.Group();
         chest.position.set(x, .2, z);
