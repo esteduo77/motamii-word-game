@@ -68,8 +68,9 @@
       <button id="conveyorSelectMode" type="button">Choisir un tapis</button>
       <button id="machineSelectMode" type="button">Choisir une machine</button>
       <button id="chestSelectMode" type="button">Choisir un coffre de sortie</button>
-      <select id="conveyorMaterial" aria-label="Matériau à transporter"><option value="wood">Bois</option><option value="sand">Sable</option><option value="plank">Planche</option><option value="brick">Brique</option><option value="glass">Verre</option><option value="wheat">Blé</option><option value="tomato">Tomate</option><option value="pumpkin">Citrouille</option><option value="sugarcane">Canne</option><option value="carrot">Carotte</option></select>
+      <select id="conveyorMaterial" aria-label="Matériau à transporter"><option value="wood">Bois</option><option value="sand">Sable</option><option value="plank">Planche</option><option value="brick">Brique</option><option value="glass">Verre</option><option value="wheat">Blé</option><option value="tomato">Tomate</option><option value="pumpkin">Citrouille</option><option value="sugarcane">Canne</option><option value="carrot">Carotte</option><option value="table">Table</option></select>
       <button id="conveyorSend" type="button">Envoyer à l’entrée</button>
+      <button id="chestSend" type="button">Envoyer depuis le coffre</button>
             <button data-material="pipe" class="material" type="button">Tuyau</button>
       <button data-material="pipeElbow" class="material" type="button">Coude</button>
       <button data-material="pipeT" class="material" type="button">Raccord en T</button>
@@ -337,6 +338,40 @@
       selectedConveyor.add(cargo);
       selectedConveyor.userData.cargo.push({ mesh: cargo, type });
       buildStatus.textContent = (cropNames[type] || type) + ' envoyé à l’entrée du tapis !';
+    });
+    document.getElementById('chestSend').addEventListener('click', () => {
+      if (!selectedChest || !placedBlocks.includes(selectedChest)) {
+        buildStatus.textContent = 'Choisis d’abord un coffre de sortie.';
+        return;
+      }
+      if (!selectedConveyor || !placedBlocks.includes(selectedConveyor)) {
+        buildStatus.textContent = 'Choisis d’abord un tapis roulant.';
+        return;
+      }
+      const type = conveyorMaterialSelect.value;
+      const storage = selectedChest.userData.storage;
+      if (!Object.prototype.hasOwnProperty.call(storage, type) || storage[type] < 1) {
+        buildStatus.textContent = 'Le coffre ne contient pas cette ressource.';
+        return;
+      }
+      if (selectedConveyor.userData.cargo.length >= 6) {
+        buildStatus.textContent = 'Le tapis est plein : attends que des objets avancent.';
+        return;
+      }
+      storage[type] -= 1;
+      const cargo = new THREE.Group();
+      const cargoMaterial = type === 'table' ? wood : (buildMaterials[type] || wood);
+      if (type === 'table') {
+        block(cargo, 0, 0, 0, .34, .12, .26, wood);
+        for (const [tx, tz] of [[-.12,-.08],[.12,-.08],[-.12,.08],[.12,.08]]) block(cargo, tx, -.10, tz, .08, .20, .08, wood);
+      } else {
+        block(cargo, 0, 0, 0, .24, .20, .24, cargoMaterial);
+        block(cargo, 0, .105, 0, .18, .018, .18, wheatGold, false);
+      }
+      cargo.position.set(-.48, .43, 0);
+      selectedConveyor.add(cargo);
+      selectedConveyor.userData.cargo.push({ mesh: cargo, type });
+      buildStatus.textContent = (cropNames[type] || 'Table') + ' envoyé du coffre vers le tapis !';
     });
     electricButton.addEventListener('click', () => {
       electricMode = !electricMode;
