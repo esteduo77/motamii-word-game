@@ -39,10 +39,16 @@ Le projet avance par étapes documentées.
 10. Adaptation mobile et consoles, puis optimisation.
 11. Tests de charge et déploiement progressif.
 
+## Premier prototype iPad
+
+Une première scène 3D jouable est disponible dans `index.html` : île flottante en blocs, personnage à la troisième personne, caméra orientable au toucher, joystick virtuel et bouton de saut. Le prototype utilise Three.js chargé depuis un CDN et vise Safari sur iPad. Il s'agit d'une démonstration locale côté navigateur : aucun compte, sauvegarde en ligne ou mode multijoueur n'est encore intégré.
+
+Pour l'essayer, ouvre le dépôt sur GitHub et lance la page via un hébergement statique compatible (par exemple GitHub Pages, après activation dans les paramètres du dépôt). Une connexion Internet est nécessaire pour charger Three.js.
+
 ## Documentation
 
 - [Architecture initiale](docs/ARCHITECTURE.md)
 
 ## État actuel
 
-**Étape 2 — direction artistique :** style voxel 3D et caméra troisième personne confirmés. Le moteur et la plateforme du premier prototype restent à choisir après validation des contraintes.
+**Étape 3 — premier prototype web :** première scène 3D créée dans `index.html`, pensée pour Safari sur iPad. À tester sur l'appareil et à optimiser avant d'ajouter de nouvelles fonctions.
