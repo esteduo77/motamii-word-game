@@ -1037,6 +1037,16 @@
         belt.userData.cargo = [];
         belt.userData.paused = false;
         belt.userData.speed = 1;
+        // Six voyants indiquent le remplissage du tapis (un voyant par emplacement).
+        const cargoIndicators = [];
+        for (let indicatorIndex = 0; indicatorIndex < 6; indicatorIndex++) {
+          const indicatorMaterial = new THREE.MeshStandardMaterial({
+            color: 0x64727a, emissive: 0x101820, roughness: .5
+          });
+          const indicator = block(belt, -.35 + indicatorIndex * .14, .405, .365, .075, .075, .045, indicatorMaterial, false);
+          cargoIndicators.push(indicator);
+        }
+        belt.userData.cargoIndicators = cargoIndicators;
         // Trémie d’entrée à gauche et bac de sortie à droite.
         block(belt, -.68, .40, 0, .22, .32, .62, tankMetal);
         block(belt, .68, .40, 0, .22, .32, .62, concrete);
@@ -1397,6 +1407,15 @@
           machine.userData.valveWheel.rotation.y = machine.userData.open ? 0 : Math.PI / 2;
         }
         if (machine.userData.conveyor && machine.userData.slats) {
+          const cargoCount = machine.userData.cargo.length;
+          machine.userData.cargoIndicators?.forEach((indicator, index) => {
+            const occupied = index < cargoCount;
+            const full = cargoCount >= 6;
+            const color = machine.userData.paused ? 0xe7b84b : (occupied ? (full ? 0xe34d45 : 0x45cf83) : 0x64727a);
+            indicator.material.color.setHex(color);
+            indicator.material.emissive.setHex(occupied || machine.userData.paused ? color : 0x101820);
+            indicator.material.emissiveIntensity = occupied || machine.userData.paused ? .45 : .08;
+          });
           if (!machine.userData.paused) {
           for (const slat of machine.userData.slats) {
             slat.position.x += dt * .55 * (machine.userData.speed || 1);
