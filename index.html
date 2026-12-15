@@ -504,7 +504,7 @@
         crop.scale.y = .35;
         placedBlocks.push(crop);
         buildStatus.textContent = 'Plantation ajoutée : ' + selectedMaterial;
-      } else if (selectedMaterial === 'chest') {      } else if (selectedMaterial === 'furnace') {
+      } else if (selectedMaterial === 'furnace') {
         const furnace = new THREE.Group();
         furnace.position.set(x, .2, z);
         island.add(furnace);
@@ -514,7 +514,7 @@
         furnace.userData.playerPlaced = true; furnace.userData.furnace = true;
         placedBlocks.push(furnace);
         buildStatus.textContent = 'Four posé ! Récupère du sable, puis utilise « Fondre sable ».';
-
+      } else if (selectedMaterial === 'chest') {
         const chest = new THREE.Group();
         chest.position.set(x, .2, z);
         island.add(chest);
