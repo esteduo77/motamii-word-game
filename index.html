@@ -130,6 +130,9 @@
     const turbineWhite = mat(0xe8edf0), turbineHub = mat(0xd2dce2);
     const channelStone = mat(0x89949c), beltRubber = mat(0x343b43), beltStripe = mat(0xc5d0d6), millWood = mat(0x95623b);
     const pipeMetal = mat(0x899da8), pumpBlue = mat(0x397fa8), tankMetal = mat(0xb7c4cc);
+    const clearPipeMaterial = new THREE.MeshStandardMaterial({ color: 0xb9efff, transparent: true, opacity: 0.28, roughness: 0.12, metalness: 0.08, depthWrite: false });
+    const pipeWaterMaterial = new THREE.MeshStandardMaterial({ color: 0x159bd0, transparent: true, opacity: 0.88, roughness: 0.24 });
+    const pipeFlowMaterial = new THREE.MeshStandardMaterial({ color: 0xb8f4ff, transparent: true, opacity: 0.9, roughness: 0.18 });
     const pumpActiveMaterial = mat(0x42b6e8);
 
     function block(parent, x, y, z, sx, sy, sz, material, cast = true) {
@@ -704,12 +707,30 @@
         const pipe = new THREE.Group();
         pipe.position.set(x, .2, z);
         island.add(pipe);
-        block(pipe, 0, .30, 0, .72, .13, .13, pipeMetal);
-        for (const end of [-.30, .30]) block(pipe, end, .30, 0, .08, .20, .20, channelStone);
+        // Enveloppe translucide et eau visible à l’intérieur.
+        const shell = new THREE.Mesh(new THREE.BoxGeometry(.72, .20, .20), clearPipeMaterial);
+        shell.position.set(0, .30, 0);
+        pipe.add(shell);
+        const innerWater = new THREE.Mesh(new THREE.BoxGeometry(.66, .095, .145), pipeWaterMaterial);
+        innerWater.position.set(0, .275, 0);
+        pipe.add(innerWater);
+        for (const end of [-.32, .32]) {
+          const ring = new THREE.Mesh(new THREE.BoxGeometry(.08, .22, .22), pipeMetal);
+          ring.position.set(end, .30, 0);
+          pipe.add(ring);
+        }
+        const flowMarks = [];
+        for (let markIndex = 0; markIndex < 3; markIndex++) {
+          const mark = new THREE.Mesh(new THREE.BoxGeometry(.055, .025, .15), pipeFlowMaterial);
+          mark.position.set(-.25 + markIndex * .25, .335, 0);
+          pipe.add(mark);
+          flowMarks.push(mark);
+        }
         pipe.userData.playerPlaced = true;
         pipe.userData.pipe = true;
+        pipe.userData.flowMarks = flowMarks;
         placedBlocks.push(pipe);
-        buildStatus.textContent = 'Tuyau posé ! Aligne plusieurs tuyaux pour former une conduite.';
+        buildStatus.textContent = 'Tuyau transparent posé : tu peux voir l’eau à l’intérieur !';
       } else if (selectedMaterial === 'pump') {
         const pump = new THREE.Group();
         pump.position.set(x, .2, z);
@@ -783,6 +804,12 @@
           for (const mark of machine.userData.flowMarks) {
             mark.position.x += dt * .42;
             if (mark.position.x > .34) mark.position.x = -.34;
+          }
+        }
+        if (machine.userData.pipe && machine.userData.flowMarks) {
+          for (const mark of machine.userData.flowMarks) {
+            mark.position.x += dt * .38;
+            if (mark.position.x > .27) mark.position.x = -.27;
           }
         }
         if (machine.userData.conveyor && machine.userData.slats) {
