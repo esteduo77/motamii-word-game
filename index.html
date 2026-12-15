@@ -56,6 +56,7 @@
       </select>
       <span id="weatherInfo">Météo : 🌤️ temps clair</span>
       <span id="dayNightInfo">☀️ Jour · 12:00</span>
+      <span id="currentInfo">🌊 Courants marins : 3 grands flux océaniques</span>
       <button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
       <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="65" max="185" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button></div>
     </div>
@@ -196,7 +197,9 @@
     planet.rotation.y = .35;
     planet.receiveShadow = true;
     scene.add(planet);
-    // Océan global : les îles des joueurs flottent à la surface de cette mer.
+    // Centre de la planète et océan global.
+    const planetCenter = new THREE.Vector3(0, -38, 0);
+    // Les îles des joueurs flottent à la surface de cette mer.
     const ocean = new THREE.Mesh(
       new THREE.SphereGeometry(36.45, 96, 64),
       new THREE.MeshStandardMaterial({ color:0x167da8, roughness:.34, metalness:.08, emissive:0x062b45, emissiveIntensity:.18 })
@@ -205,8 +208,46 @@
     ocean.rotation.y = planet.rotation.y;
     scene.add(ocean);
 
+    // Trois grands courants marins suivent la courbure de l'océan.
+    // Les rubans et leurs marqueurs restent à la surface, jamais en orbite.
+    const currentGroup = new THREE.Group();
+    const oceanCurrentTracks = [];
+    const currentMarkerGeometry = new THREE.SphereGeometry(.24, 10, 8);
+    const currentMarkerMaterials = [
+      new THREE.MeshBasicMaterial({ color:0x9ff5ff }),
+      new THREE.MeshBasicMaterial({ color:0x54d9ff }),
+      new THREE.MeshBasicMaterial({ color:0xc2fbff })
+    ];
+    [-.62, 0, .62].forEach((latitude, index) => {
+      const points = [];
+      const radius = 36.53;
+      for (let step = 0; step <= 160; step++) {
+        const longitude = (step / 160) * Math.PI * 2;
+        points.push(new THREE.Vector3(
+          Math.cos(latitude) * Math.cos(longitude) * radius,
+          Math.sin(latitude) * radius,
+          Math.cos(latitude) * Math.sin(longitude) * radius
+        ));
+      }
+      const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+      const ribbon = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 160, .075, 5, false),
+        new THREE.MeshBasicMaterial({ color:[0x42c9f4,0x168fd0,0x72e4ed][index], transparent:true, opacity:.72 })
+      );
+      currentGroup.add(ribbon);
+      const markers = [];
+      for (let n = 0; n < 5; n++) {
+        const marker = new THREE.Mesh(currentMarkerGeometry, currentMarkerMaterials[index]);
+        currentGroup.add(marker);
+        markers.push(marker);
+      }
+      oceanCurrentTracks.push({ latitude, markers, speed:[.018,.012,.024][index], offset:index*.21 });
+    });
+    currentGroup.position.copy(planetCenter);
+    currentGroup.rotation.y = planet.rotation.y;
+    scene.add(currentGroup);
+
     // Décor spatial : étoiles lointaines, lune en orbite et soleil visible.
-    const planetCenter = new THREE.Vector3(0, -38, 0);
     const starPositions = new Float32Array(1800 * 3);
     for (let i = 0; i < 1800; i++) {
       const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2;
@@ -1599,6 +1640,20 @@
       const dayAngle = (dayNightElapsed / DAY_LENGTH_SECONDS) * Math.PI * 2;
       planet.rotation.y += dt * (Math.PI * 2 / DAY_LENGTH_SECONDS);
       ocean.rotation.y = planet.rotation.y;
+      currentGroup.rotation.y = planet.rotation.y;
+      // Les marqueurs avancent le long des courants pour rendre leur sens visible.
+      for (const track of oceanCurrentTracks) {
+        track.markers.forEach((marker, index) => {
+          const longitude = ((clock.elapsedTime * track.speed + track.offset + index / track.markers.length) % 1) * Math.PI * 2;
+          const latitude = track.latitude;
+          const radius = 36.72;
+          marker.position.set(
+            Math.cos(latitude) * Math.cos(longitude) * radius,
+            Math.sin(latitude) * radius,
+            Math.cos(latitude) * Math.sin(longitude) * radius
+          );
+        });
+      }
       dayNightElapsed = (dayNightElapsed + dt) % DAY_LENGTH_SECONDS;
       const sunHeight = Math.sin(dayAngle);
       const daylight = THREE.MathUtils.smoothstep(sunHeight, -.18, .28);
