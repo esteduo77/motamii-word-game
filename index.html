@@ -35,6 +35,8 @@
     #weatherInfo { display:block; padding-top:4px; border-top:1px solid #b9cbd2; }
     #spaceViewButton { width:100%; margin-top:7px; padding:7px 6px; border:0; border-radius:8px; background:#244b70; color:white; font:700 11px system-ui,sans-serif; cursor:pointer; }
     #spaceZoomPanel { padding-top:7px; }
+    #currentRouteButton { width:100%; margin-top:5px; padding:7px 6px; border:0; border-radius:8px; background:#167b91; color:white; font:700 11px system-ui,sans-serif; cursor:pointer; }
+    #navigationInfo { display:block; padding-top:4px; font-size:10px; }
     #spaceZoomPanel[hidden] { display:none; }
     #spaceZoomPanel label, #spaceZoomValue { display:block; font-size:10px; }
     #spaceZoom { width:100%; margin:5px 0; accent-color:#244b70; }
@@ -57,6 +59,14 @@
       <span id="weatherInfo">Météo : 🌤️ temps clair</span>
       <span id="dayNightInfo">☀️ Jour · 12:00</span>
       <span id="currentInfo">🌊 Courants marins : 3 grands flux océaniques</span>
+      <label for="islandDestination">Destination maritime</label>
+      <select id="islandDestination">
+        <option value="0">Île des Vents</option>
+        <option value="1">Île Corail</option>
+        <option value="2">Île des Brumes</option>
+      </select>
+      <button id="currentRouteButton" type="button">🧭 Suivre le courant</button>
+      <span id="navigationInfo">Navigation : sélectionne une île sur l'océan.</span>
       <button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
       <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="65" max="185" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button></div>
     </div>
@@ -246,6 +256,46 @@
     currentGroup.position.copy(planetCenter);
     currentGroup.rotation.y = planet.rotation.y;
     scene.add(currentGroup);
+
+    // Îles voisines de démonstration : elles reposent sur la surface de l'océan.
+    // Leur déplacement suit le courant marin associé, sans orbite autour de la planète.
+    const nearbyOceanIslands = [];
+    const nearbyIslandNames = ['Île des Vents', 'Île Corail', 'Île des Brumes'];
+    const nearbyIslandLatitudes = [-.62, 0, .62];
+    const nearbyIslandLongitudes = [.35, 2.45, 4.65];
+    nearbyIslandLatitudes.forEach((latitude, index) => {
+      const islandGroup = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2.5, .48, 1.9), new THREE.MeshStandardMaterial({ color:0x79543b, roughness:1 }));
+      base.position.y = -.12; islandGroup.add(base);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(2.65, .16, 2.05), new THREE.MeshStandardMaterial({ color:0x65b95b, roughness:1 }));
+      top.position.y = .19; islandGroup.add(top);
+      const treeTrunk = new THREE.Mesh(new THREE.BoxGeometry(.13,.55,.13), new THREE.MeshStandardMaterial({color:0x80502e}));
+      treeTrunk.position.set(.15,.53,0); islandGroup.add(treeTrunk);
+      const treeTop = new THREE.Mesh(new THREE.BoxGeometry(.65,.5,.65), new THREE.MeshStandardMaterial({color:0x268b52}));
+      treeTop.position.set(.15,.99,0); islandGroup.add(treeTop);
+      const normal = new THREE.Vector3(Math.cos(latitude)*Math.cos(nearbyIslandLongitudes[index]),Math.sin(latitude),Math.cos(latitude)*Math.sin(nearbyIslandLongitudes[index])).normalize();
+      islandGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
+      const radius = 36.62;
+      islandGroup.position.copy(planetCenter).addScaledVector(normal,radius);
+      currentGroup.add(islandGroup);
+      nearbyOceanIslands.push({ group:islandGroup, latitude, longitude:nearbyIslandLongitudes[index], speed:[.018,.012,.024][index], name:nearbyIslandNames[index] });
+    });
+    const islandDestination = document.getElementById('islandDestination');
+    const currentRouteButton = document.getElementById('currentRouteButton');
+    const navigationInfo = document.getElementById('navigationInfo');
+    let routeMode = 'follow';
+    currentRouteButton.addEventListener('click', () => {
+      routeMode = routeMode === 'follow' ? 'cross' : 'follow';
+      currentRouteButton.textContent = routeMode === 'follow' ? '🧭 Suivre le courant' : '↗️ Traverser le courant';
+      const target = nearbyOceanIslands[Number(islandDestination.value)] || nearbyOceanIslands[0];
+      navigationInfo.textContent = routeMode === 'follow'
+        ? 'Route vers ' + target.name + ' : navigation dans le sens du courant.'
+        : 'Route vers ' + target.name + ' : traversée du courant, trajectoire plus directe.';
+    });
+    islandDestination.addEventListener('change', () => {
+      const target = nearbyOceanIslands[Number(islandDestination.value)] || nearbyOceanIslands[0];
+      navigationInfo.textContent = 'Destination : ' + target.name + ' · île dérivant sur la mer.';
+    });
 
     // Décor spatial : étoiles lointaines, lune en orbite et soleil visible.
     const starPositions = new Float32Array(1800 * 3);
@@ -1653,6 +1703,16 @@
             Math.cos(latitude) * Math.sin(longitude) * radius
           );
         });
+      }
+      for (const oceanIsland of nearbyOceanIslands) {
+        oceanIsland.longitude = (oceanIsland.longitude + dt * oceanIsland.speed) % (Math.PI * 2);
+        const normal = new THREE.Vector3(
+          Math.cos(oceanIsland.latitude) * Math.cos(oceanIsland.longitude),
+          Math.sin(oceanIsland.latitude),
+          Math.cos(oceanIsland.latitude) * Math.sin(oceanIsland.longitude)
+        ).normalize();
+        oceanIsland.group.position.copy(planetCenter).addScaledVector(normal,36.62);
+        oceanIsland.group.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
       }
       dayNightElapsed = (dayNightElapsed + dt) % DAY_LENGTH_SECONDS;
       const sunHeight = Math.sin(dayAngle);
