@@ -70,6 +70,7 @@
       <button id="chestSelectMode" type="button">Associer un coffre au matériau</button>
       <select id="conveyorMaterial" aria-label="Matériau à transporter"><option value="wood">Bois</option><option value="sand">Sable</option><option value="plank">Planche</option><option value="brick">Brique</option><option value="glass">Verre</option><option value="wheat">Blé</option><option value="tomato">Tomate</option><option value="pumpkin">Citrouille</option><option value="sugarcane">Canne</option><option value="carrot">Carotte</option><option value="table">Table</option></select>
       <button id="conveyorSend" type="button">Envoyer à l’entrée</button>
+      <button id="conveyorPause" type="button">Démarrer / arrêter le tapis</button>
       <button id="chestSend" type="button">Envoyer depuis le coffre</button>
             <button data-material="pipe" class="material" type="button">Tuyau</button>
       <button data-material="pipeElbow" class="material" type="button">Coude</button>
@@ -318,6 +319,16 @@
       buildStatus.textContent = 'Touche le coffre qui doit recevoir les objets au bout du tapis.';
       refreshBuildButtons();
       chestSelectButton.classList.add('active');
+    });
+    document.getElementById('conveyorPause').addEventListener('click', () => {
+      if (!selectedConveyor || !placedBlocks.includes(selectedConveyor)) {
+        buildStatus.textContent = 'Choisis d’abord un tapis roulant.';
+        return;
+      }
+      selectedConveyor.userData.paused = !selectedConveyor.userData.paused;
+      buildStatus.textContent = selectedConveyor.userData.paused
+        ? 'Tapis arrêté : les objets restent en place.'
+        : 'Tapis redémarré : le transport reprend.';
     });
     conveyorSendButton.addEventListener('click', () => {
       if (!selectedConveyor || !placedBlocks.includes(selectedConveyor)) {
@@ -999,6 +1010,7 @@
         belt.userData.conveyor = true;
         belt.userData.slats = slats;
         belt.userData.cargo = [];
+        belt.userData.paused = false;
         // Trémie d’entrée à gauche et bac de sortie à droite.
         block(belt, -.68, .40, 0, .22, .32, .62, tankMetal);
         block(belt, .68, .40, 0, .22, .32, .62, concrete);
@@ -1359,6 +1371,7 @@
           machine.userData.valveWheel.rotation.y = machine.userData.open ? 0 : Math.PI / 2;
         }
         if (machine.userData.conveyor && machine.userData.slats) {
+          if (!machine.userData.paused) {
           for (const slat of machine.userData.slats) {
             slat.position.x += dt * .55;
             if (slat.position.x > .56) slat.position.x = -.56;
@@ -1416,6 +1429,7 @@
               machine.userData.cargo.splice(cargoIndex, 1);
               updateInventory();
             }
+          }
           }
         }
         if (machine.userData.watermill && machine.userData.wheel) {
