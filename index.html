@@ -50,6 +50,7 @@
         <option value="west">Ouest — sec</option>
       </select>
       <span id="weatherInfo">Météo : 🌤️ temps clair</span>
+      <span id="dayNightInfo">☀️ Jour · 12:00</span>
     </div>
     <div id="help">Fais glisser le doigt pour regarder autour.<br>Utilise le joystick pour avancer.</div>
     <div id="buildbar" aria-label="Outils de construction">
@@ -154,7 +155,8 @@
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     document.body.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xe5f8ff, 0x68845b, 2.0));
+    const skyLight = new THREE.HemisphereLight(0xe5f8ff, 0x68845b, 2.0);
+    scene.add(skyLight);
     const sun = new THREE.DirectionalLight(0xfff1cf, 2.2);
     sun.position.set(-8, 15, 7);
     sun.castShadow = true;
@@ -284,7 +286,10 @@
       east: { name:'Est tempéré', sequence:['clair','pluie','nuageux'], temperature:'10 à 22 °C' },
       west: { name:'Ouest sec', sequence:['vent','clair','nuageux'], temperature:'18 à 32 °C' }
     };
-    let activeRegion = 'east', weatherIndex = 2, weatherElapsed = 0;
+    let activeRegion = 'east', weatherIndex = 0, weatherElapsed = 0;
+    const dayNightInfo = document.getElementById('dayNightInfo');
+    const DAY_LENGTH_SECONDS = 24 * 60; // Un cycle complet dure 24 minutes réelles.
+    let dayNightElapsed = DAY_LENGTH_SECONDS * .25; // Commence à midi.
     function setClimateRegion(region) {
       activeRegion = climateRegions[region] ? region : 'east';
       weatherIndex = 0; weatherElapsed = 0;
@@ -299,7 +304,7 @@
       weatherMaterial.size = weather === 'neige' ? .11 : .075;
       weatherParticles.visible = weather === 'pluie' || weather === 'neige' || weather === 'vent';
       weatherMaterial.opacity = weather === 'vent' ? .42 : .8;
-      sun.intensity = weather === 'nuageux' || weather === 'pluie' || weather === 'neige' ? 1.15 : 2.2;
+      sun.userData.weatherDimmer = weather === 'nuageux' || weather === 'pluie' || weather === 'neige' ? .62 : 1;
       scene.fog.color.setHex(weather === 'neige' ? 0xd9e8ef : weather === 'vent' ? 0xd9c89f : 0x9bd9ef);
       scene.background.setHex(weather === 'neige' ? 0xb9d2df : weather === 'vent' ? 0xd8c69e : 0x9bd9ef);
     }
@@ -1529,6 +1534,25 @@
       vertical -= 12 * dt; player.position.y = Math.max(.2, player.position.y + vertical * dt);
       if (player.position.y <= .2) vertical = 0;
       island.position.y = Math.sin(clock.elapsedTime * .55) * .12;
+      // Rotation continue de la planète et cycle jour/nuit synchronisé.
+      const dayAngle = (dayNightElapsed / DAY_LENGTH_SECONDS) * Math.PI * 2;
+      planet.rotation.y += dt * (Math.PI * 2 / DAY_LENGTH_SECONDS);
+      dayNightElapsed = (dayNightElapsed + dt) % DAY_LENGTH_SECONDS;
+      const sunHeight = Math.sin(dayAngle);
+      const daylight = THREE.MathUtils.smoothstep(sunHeight, -.18, .28);
+      const isDay = sunHeight > -.05;
+      sun.position.set(Math.cos(dayAngle) * 32, 4 + sunHeight * 28, 12);
+      sun.intensity = (.12 + daylight * 2.08) * (sun.userData.weatherDimmer || 1);
+      skyLight.intensity = .22 + daylight * 1.78;
+      skyLight.color.setHex(daylight < .18 ? 0x7186b5 : 0xe5f8ff);
+      sun.color.setHex(daylight < .18 ? 0x9aa9df : 0xffe6bd);
+      const skyColor = new THREE.Color(0x101a38).lerp(new THREE.Color(0x9bd9ef), daylight);
+      scene.background.copy(skyColor);
+      scene.fog.color.copy(skyColor);
+      const minutes = Math.floor((dayNightElapsed / DAY_LENGTH_SECONDS) * 24 * 60);
+      const hh = String(Math.floor(minutes / 60)).padStart(2, '0');
+      const mm = String(minutes % 60).padStart(2, '0');
+      dayNightInfo.textContent = (isDay ? '☀️ Jour · ' : '🌙 Nuit · ') + hh + ':' + mm;
       waterNetworkTimer += dt;
       electricNetworkTimer += dt;
       if (electricNetworkTimer >= .25) {
