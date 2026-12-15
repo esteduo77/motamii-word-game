@@ -72,6 +72,7 @@
       <button id="conveyorSend" type="button">Envoyer à l’entrée</button>
       <button id="conveyorPause" type="button">Démarrer / arrêter le tapis</button>
       <button id="conveyorRotate" type="button">Tourner le tapis (90°)</button>
+      <button id="conveyorSpeed" type="button">Changer la vitesse</button>
       <button id="chestSend" type="button">Envoyer depuis le coffre</button>
             <button data-material="pipe" class="material" type="button">Tuyau</button>
       <button data-material="pipeElbow" class="material" type="button">Coude</button>
@@ -338,6 +339,17 @@
       }
       selectedConveyor.rotation.y += Math.PI / 2;
       buildStatus.textContent = 'Tapis tourné de 90° : sa sortie suit maintenant la nouvelle direction.';
+    });
+    document.getElementById('conveyorSpeed').addEventListener('click', () => {
+      if (!selectedConveyor || !placedBlocks.includes(selectedConveyor)) {
+        buildStatus.textContent = 'Choisis d’abord un tapis roulant.';
+        return;
+      }
+      const speeds = [0.5, 1, 1.5];
+      const current = speeds.indexOf(selectedConveyor.userData.speed || 1);
+      selectedConveyor.userData.speed = speeds[(current + 1) % speeds.length];
+      const labels = {0.5: 'lente', 1: 'normale', 1.5: 'rapide'};
+      buildStatus.textContent = 'Vitesse du tapis réglée sur : ' + labels[selectedConveyor.userData.speed] + '.';
     });
     conveyorSendButton.addEventListener('click', () => {
       if (!selectedConveyor || !placedBlocks.includes(selectedConveyor)) {
@@ -1020,6 +1032,7 @@
         belt.userData.slats = slats;
         belt.userData.cargo = [];
         belt.userData.paused = false;
+        belt.userData.speed = 1;
         // Trémie d’entrée à gauche et bac de sortie à droite.
         block(belt, -.68, .40, 0, .22, .32, .62, tankMetal);
         block(belt, .68, .40, 0, .22, .32, .62, concrete);
@@ -1382,7 +1395,7 @@
         if (machine.userData.conveyor && machine.userData.slats) {
           if (!machine.userData.paused) {
           for (const slat of machine.userData.slats) {
-            slat.position.x += dt * .55;
+            slat.position.x += dt * .55 * (machine.userData.speed || 1);
             if (slat.position.x > .56) slat.position.x = -.56;
           }
           for (const item of placedBlocks) {
@@ -1396,13 +1409,13 @@
               const beltForward = machine.localToWorld(new THREE.Vector3(1, 0, 0)).sub(beltOrigin).normalize();
               const parent = item.parent;
               const startLocal = parent.worldToLocal(itemWorld.clone());
-              const endLocal = parent.worldToLocal(itemWorld.clone().add(beltForward.multiplyScalar(dt * .8)));
+              const endLocal = parent.worldToLocal(itemWorld.clone().add(beltForward.multiplyScalar(dt * .8 * (machine.userData.speed || 1))));
               item.position.add(endLocal.sub(startLocal));
             }
           }
           for (let cargoIndex = machine.userData.cargo.length - 1; cargoIndex >= 0; cargoIndex--) {
             const cargo = machine.userData.cargo[cargoIndex];
-            cargo.mesh.position.x += dt * .8;
+            cargo.mesh.position.x += dt * .8 * (machine.userData.speed || 1);
             if (cargo.mesh.position.x >= .48) {
               const exitPoint = machine.localToWorld(new THREE.Vector3(.68, .43, 0));
               const nextBelt = placedBlocks.find(candidate => candidate !== machine && candidate.userData.conveyor &&
