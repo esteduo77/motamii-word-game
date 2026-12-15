@@ -55,7 +55,10 @@
       <button data-material="irrigation" class="material" type="button">Canal d’irrigation</button>
       <button data-material="watermill" class="material" type="button">Moulin à eau</button>
       <button data-material="conveyor" class="material" type="button">Tapis roulant</button>
-      <button data-material="pipe" class="material" type="button">Tuyau</button>
+            <button data-material="pipe" class="material" type="button">Tuyau</button>
+      <button data-material="pipeElbow" class="material" type="button">Coude</button>
+      <button data-material="pipeT" class="material" type="button">Raccord en T</button>
+      <button data-material="valve" class="material" type="button">Vanne</button>
       <button data-material="pump" class="material" type="button">Pompe à eau</button>
       <button data-material="tank" class="material" type="button">Réservoir</button>
       <button data-material="furnace" class="material" type="button">Four</button>
@@ -731,6 +734,54 @@
         pipe.userData.flowMarks = flowMarks;
         placedBlocks.push(pipe);
         buildStatus.textContent = 'Tuyau transparent posé : tu peux voir l’eau à l’intérieur !';
+      } else if (['pipeElbow', 'pipeT', 'valve'].includes(selectedMaterial)) {
+        const fitting = new THREE.Group();
+        fitting.position.set(x, .2, z);
+        island.add(fitting);
+        const horizontalPipe = (px, pz, length, alongZ = false) => {
+          const shell = new THREE.Mesh(new THREE.CylinderGeometry(.105, .105, length, 8), clearPipeMaterial);
+          shell.rotation.z = alongZ ? 0 : Math.PI / 2;
+          if (alongZ) shell.rotation.x = Math.PI / 2;
+          shell.position.set(px, .30, pz);
+          fitting.add(shell);
+          const inner = new THREE.Mesh(new THREE.CylinderGeometry(.065, .065, length * .92, 8), pipeWaterMaterial);
+          inner.rotation.copy(shell.rotation);
+          inner.position.copy(shell.position);
+          fitting.add(inner);
+        };
+        if (selectedMaterial === 'pipeElbow') {
+          horizontalPipe(-.16, 0, .40, false);
+          horizontalPipe(0, .16, .40, true);
+          const bend = new THREE.Mesh(new THREE.SphereGeometry(.105, 8, 6), clearPipeMaterial);
+          bend.position.set(0, .30, 0); fitting.add(bend);
+          const waterBend = new THREE.Mesh(new THREE.SphereGeometry(.065, 8, 6), pipeWaterMaterial);
+          waterBend.position.copy(bend.position); fitting.add(waterBend);
+          fitting.userData.pipeElbow = true;
+        } else if (selectedMaterial === 'pipeT') {
+          horizontalPipe(0, 0, .62, false);
+          horizontalPipe(0, .16, .40, true);
+          const center = new THREE.Mesh(new THREE.SphereGeometry(.105, 8, 6), clearPipeMaterial);
+          center.position.set(0, .30, 0); fitting.add(center);
+          const centerWater = new THREE.Mesh(new THREE.SphereGeometry(.065, 8, 6), pipeWaterMaterial);
+          centerWater.position.copy(center.position); fitting.add(centerWater);
+          fitting.userData.pipeT = true;
+        } else {
+          horizontalPipe(0, 0, .72, false);
+          const wheel = new THREE.Mesh(new THREE.BoxGeometry(.12, .36, .12), pumpActiveMaterial);
+          wheel.position.set(0, .55, 0); fitting.add(wheel);
+          fitting.userData.valveWheel = wheel;
+          fitting.userData.valve = true;
+          fitting.userData.open = true;
+        }
+        fitting.userData.playerPlaced = true;
+        fitting.userData.pipe = true;
+        fitting.userData.flowMarks = [];
+        placedBlocks.push(fitting);
+        buildStatus.textContent = selectedMaterial === 'pipeElbow'
+          ? 'Coude transparent posé ! Il tourne le réseau à 90°.'
+          : selectedMaterial === 'pipeT'
+            ? 'Raccord en T posé ! Il permet de créer une dérivation.'
+            : 'Vanne posée et ouverte : touche-la avec le mode Construire pour la fermer ou la rouvrir.';
       } else if (selectedMaterial === 'pump') {
         const pump = new THREE.Group();
         pump.position.set(x, .2, z);
@@ -810,6 +861,8 @@
         const current = queue.shift();
         for (const next of nodes) {
           if (next === current || powered.has(next) || !near(current, next)) continue;
+          if (current.userData.valve && !current.userData.open) continue;
+          if (next.userData.valve && !next.userData.open) continue;
           powered.add(next);
           queue.push(next);
         }
@@ -870,6 +923,9 @@
             mark.position.x += dt * .38;
             if (mark.position.x > .27) mark.position.x = -.27;
           }
+        }
+        if (machine.userData.valveWheel) {
+          machine.userData.valveWheel.rotation.y = machine.userData.open ? 0 : Math.PI / 2;
         }
         if (machine.userData.conveyor && machine.userData.slats) {
           for (const slat of machine.userData.slats) {
