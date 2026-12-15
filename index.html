@@ -130,6 +130,7 @@
     const turbineWhite = mat(0xe8edf0), turbineHub = mat(0xd2dce2);
     const channelStone = mat(0x89949c), beltRubber = mat(0x343b43), beltStripe = mat(0xc5d0d6), millWood = mat(0x95623b);
     const pipeMetal = mat(0x899da8), pumpBlue = mat(0x397fa8), tankMetal = mat(0xb7c4cc);
+    const pumpActiveMaterial = mat(0x42b6e8);
 
     function block(parent, x, y, z, sx, sy, sz, material, cast = true) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
@@ -808,7 +809,7 @@
           const hasCurrent = placedBlocks.some(source => source.userData.waterCurrent &&
             Math.hypot(source.position.x - machine.position.x, source.position.z - machine.position.z) < 2.5);
           machine.userData.active = hasCurrent;
-          machine.children[0].material = hasCurrent ? mat(0x42b6e8) : pumpBlue;
+          machine.children[0].material = hasCurrent ? pumpActiveMaterial : pumpBlue;
         }
       }
       for (const crop of placedBlocks) {
