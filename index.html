@@ -755,6 +755,13 @@
         tank.add(body);
         block(tank, 0, .98, 0, .28, .10, .28, pipeMetal);
         block(tank, 0, .28, 0, .76, .12, .76, channelStone);
+        const waterGauge = new THREE.Mesh(
+          new THREE.CylinderGeometry(.285, .285, .01, 8),
+          pipeWaterMaterial
+        );
+        waterGauge.position.y = .12;
+        tank.add(waterGauge);
+        tank.userData.waterGauge = waterGauge;
         tank.userData.playerPlaced = true;
         tank.userData.waterTank = true;
         tank.userData.capacity = 10;
@@ -782,6 +789,53 @@
       }
     });
 
+    // Réseau d’eau simplifié : pompe -> tuyaux adjacents -> réservoirs/canaux.
+    let waterNetworkTimer = 0;
+    function updateWaterNetwork(dt) {
+      const nodes = placedBlocks.filter(item =>
+        item.userData.waterPump || item.userData.pipe || item.userData.waterTank || item.userData.irrigation
+      );
+      const currents = placedBlocks.filter(item => item.userData.waterCurrent);
+      const near = (a, b, limit = .92) =>
+        Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z) <= limit;
+      const powered = new Set();
+      const queue = [];
+      for (const pump of nodes.filter(item => item.userData.waterPump)) {
+        const supplied = currents.some(current => near(pump, current, 1.0));
+        pump.userData.active = supplied;
+        pump.children[0].material = supplied ? pumpActiveMaterial : pumpBlue;
+        if (supplied) { powered.add(pump); queue.push(pump); }
+      }
+      while (queue.length) {
+        const current = queue.shift();
+        for (const next of nodes) {
+          if (next === current || powered.has(next) || !near(current, next)) continue;
+          powered.add(next);
+          queue.push(next);
+        }
+      }
+      for (const node of nodes) {
+        if (node.userData.waterTank) {
+          const filling = powered.has(node) && node.userData.storedWater < node.userData.capacity;
+          if (filling) node.userData.storedWater = Math.min(node.userData.capacity, node.userData.storedWater + dt * .8);
+          const amount = node.userData.storedWater / node.userData.capacity;
+          if (node.userData.waterGauge) {
+            node.userData.waterGauge.scale.y = Math.max(.01, amount * 55);
+            node.userData.waterGauge.position.y = .12 + amount * .40;
+          }
+        }
+        if (node.userData.pipe) {
+          node.userData.hasWater = powered.has(node);
+          node.userData.flowMarks?.forEach(mark => { mark.visible = node.userData.hasWater; });
+        }
+        if (node.userData.irrigation) {
+          const tankSupply = nodes.some(tank => tank.userData.waterTank &&
+            tank.userData.storedWater > 0 && near(node, tank));
+          node.userData.hasWater = powered.has(node) || tankSupply;
+        }
+      }
+    }
+
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), .04);
@@ -799,6 +853,11 @@
       vertical -= 12 * dt; player.position.y = Math.max(.2, player.position.y + vertical * dt);
       if (player.position.y <= .2) vertical = 0;
       island.position.y = Math.sin(clock.elapsedTime * .55) * .12;
+      waterNetworkTimer += dt;
+      if (waterNetworkTimer >= .3) {
+        updateWaterNetwork(waterNetworkTimer);
+        waterNetworkTimer = 0;
+      }
       for (const machine of placedBlocks) {
         if (machine.userData.waterCurrent && machine.userData.flowMarks) {
           for (const mark of machine.userData.flowMarks) {
@@ -832,19 +891,11 @@
             Math.hypot(source.position.x - machine.position.x, source.position.z - machine.position.z) < 1.8);
           machine.userData.wheel.rotation.z += dt * (hasCurrent ? 1.8 : .12);
         }
-        if (machine.userData.waterPump) {
-          const hasCurrent = placedBlocks.some(source => source.userData.waterCurrent &&
-            Math.hypot(source.position.x - machine.position.x, source.position.z - machine.position.z) < 2.5);
-          machine.userData.active = hasCurrent;
-          machine.children[0].material = hasCurrent ? pumpActiveMaterial : pumpBlue;
-        }
       }
       for (const crop of placedBlocks) {
         if (crop.userData.crop && !crop.userData.watered) {
-          const irrigated = placedBlocks.some(channel => channel.userData.irrigation &&
-            Math.hypot(channel.position.x - crop.position.x, channel.position.z - crop.position.z) < 1.8 &&
-            placedBlocks.some(pump => pump.userData.waterPump && pump.userData.active &&
-              Math.hypot(pump.position.x - channel.position.x, pump.position.z - channel.position.z) < 2.5));
+          const irrigated = placedBlocks.some(channel => channel.userData.irrigation && channel.userData.hasWater &&
+            Math.hypot(channel.position.x - crop.position.x, channel.position.z - crop.position.z) < 1.8);
           if (irrigated) crop.userData.watered = true;
         }
         if (crop.userData.crop && crop.userData.watered && crop.userData.growth < 1) {
