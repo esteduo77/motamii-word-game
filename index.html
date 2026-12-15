@@ -71,6 +71,7 @@
       <select id="conveyorMaterial" aria-label="Matériau à transporter"><option value="wood">Bois</option><option value="sand">Sable</option><option value="plank">Planche</option><option value="brick">Brique</option><option value="glass">Verre</option><option value="wheat">Blé</option><option value="tomato">Tomate</option><option value="pumpkin">Citrouille</option><option value="sugarcane">Canne</option><option value="carrot">Carotte</option><option value="table">Table</option></select>
       <button id="conveyorSend" type="button">Envoyer à l’entrée</button>
       <button id="conveyorPause" type="button">Démarrer / arrêter le tapis</button>
+      <button id="conveyorRotate" type="button">Tourner le tapis (90°)</button>
       <button id="chestSend" type="button">Envoyer depuis le coffre</button>
             <button data-material="pipe" class="material" type="button">Tuyau</button>
       <button data-material="pipeElbow" class="material" type="button">Coude</button>
@@ -329,6 +330,14 @@
       buildStatus.textContent = selectedConveyor.userData.paused
         ? 'Tapis arrêté : les objets restent en place.'
         : 'Tapis redémarré : le transport reprend.';
+    });
+    document.getElementById('conveyorRotate').addEventListener('click', () => {
+      if (!selectedConveyor || !placedBlocks.includes(selectedConveyor)) {
+        buildStatus.textContent = 'Choisis d’abord un tapis roulant.';
+        return;
+      }
+      selectedConveyor.rotation.y += Math.PI / 2;
+      buildStatus.textContent = 'Tapis tourné de 90° : sa sortie suit maintenant la nouvelle direction.';
     });
     conveyorSendButton.addEventListener('click', () => {
       if (!selectedConveyor || !placedBlocks.includes(selectedConveyor)) {
@@ -1378,9 +1387,18 @@
           }
           for (const item of placedBlocks) {
             if (item === machine || item.userData.conveyorCargo || item.userData.conveyor || item.userData.waterCurrent || item.userData.irrigation || item.userData.watermill) continue;
-            const onBelt = Math.abs(item.position.z - machine.position.z) < .31 &&
-              Math.abs(item.position.x - machine.position.x) < .64;
-            if (onBelt) item.position.x += dt * .8;
+            const itemWorld = item.getWorldPosition(new THREE.Vector3());
+            const itemOnBeltLocal = machine.worldToLocal(itemWorld.clone());
+            const onBelt = Math.abs(itemOnBeltLocal.z) < .31 &&
+              Math.abs(itemOnBeltLocal.x) < .64;
+            if (onBelt) {
+              const beltOrigin = machine.getWorldPosition(new THREE.Vector3());
+              const beltForward = machine.localToWorld(new THREE.Vector3(1, 0, 0)).sub(beltOrigin).normalize();
+              const parent = item.parent;
+              const startLocal = parent.worldToLocal(itemWorld.clone());
+              const endLocal = parent.worldToLocal(itemWorld.clone().add(beltForward.multiplyScalar(dt * .8)));
+              item.position.add(endLocal.sub(startLocal));
+            }
           }
           for (let cargoIndex = machine.userData.cargo.length - 1; cargoIndex >= 0; cargoIndex--) {
             const cargo = machine.userData.cargo[cargoIndex];
