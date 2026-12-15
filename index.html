@@ -45,6 +45,8 @@
       <button data-material="concrete" class="material" type="button">Béton</button>
       <button data-material="sand" class="material" type="button">Sable</button>
       <button data-material="glass" class="material" type="button">Verre</button>
+      <button data-material="door" class="material" type="button">Porte en bois</button>
+      <button data-material="window" class="material" type="button">Fenêtre</button>
       <button data-material="furnace" class="material" type="button">Four</button>
       <button id="smeltMode" type="button">Fondre sable</button>
       <button data-material="tilled" class="material" type="button">Labourer</button>
@@ -232,6 +234,7 @@
       craftedItems.textContent = 'Fabriqués : ' + Object.keys(crafted).map(type => `${recipeNames[type]} ${crafted[type]}`).join(' · ');
     }
     const buildMaterials = { grass, soil, stone, water, wood, concrete, sand, glass, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
+    // Les portes et fenêtres sont assemblées avec des pièces en blocs.
     const placedBlocks = [];
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
@@ -514,6 +517,28 @@
         furnace.userData.playerPlaced = true; furnace.userData.furnace = true;
         placedBlocks.push(furnace);
         buildStatus.textContent = 'Four posé ! Récupère du sable, puis utilise « Fondre sable ».';
+      } else if (selectedMaterial === 'door') {
+        const door = new THREE.Group();
+        door.position.set(x, .2, z);
+        island.add(door);
+        block(door, 0, .62, 0, .56, 1.18, .12, wood);
+        block(door, .19, .62, .068, .045, .12, .025, wheatGold, false);
+        door.userData.playerPlaced = true;
+        door.userData.buildingPart = 'door';
+        placedBlocks.push(door);
+        buildStatus.textContent = 'Porte en bois posée ! Tu peux construire les murs autour.';
+      } else if (selectedMaterial === 'window') {
+        const windowBlock = new THREE.Group();
+        windowBlock.position.set(x, .2, z);
+        island.add(windowBlock);
+        block(windowBlock, 0, .51, 0, .62, .62, .10, wood);
+        block(windowBlock, 0, .51, .058, .48, .48, .035, glass, false);
+        block(windowBlock, 0, .51, .08, .045, .48, .025, wood, false);
+        block(windowBlock, 0, .51, .08, .48, .045, .025, wood, false);
+        windowBlock.userData.playerPlaced = true;
+        windowBlock.userData.buildingPart = 'window';
+        placedBlocks.push(windowBlock);
+        buildStatus.textContent = 'Fenêtre posée avec une vitre en verre !';
       } else if (selectedMaterial === 'chest') {
         const chest = new THREE.Group();
         chest.position.set(x, .2, z);
