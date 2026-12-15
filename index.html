@@ -59,6 +59,8 @@
       <button data-material="workshop" class="material" type="button">Atelier automatique</button>
       <button data-material="sawmill" class="material" type="button">Scierie</button>
       <button data-material="brickworks" class="material" type="button">Briqueterie</button>
+      <button data-material="harvester" class="material" type="button">Moissonneuse</button>
+      <button data-material="fertilizer" class="material" type="button">Épandeur d’engrais</button>
       <button data-material="sprinkler" class="material" type="button">Arroseur automatique</button>
       <button data-material="camera" class="material" type="button">Caméra de surveillance</button>
       <button id="electricMode" type="button">Actionner interrupteur</button>
@@ -219,6 +221,28 @@
 
     let yaw = 0, pitch = .22, moveX = 0, moveY = 0, vertical = 0;
     const clock = new THREE.Clock();
+    let alarmAudio = null;
+    function unlockAlarmAudio() {
+      if (!alarmAudio) {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtor) alarmAudio = new AudioCtor();
+      }
+      if (alarmAudio && alarmAudio.state === 'suspended') alarmAudio.resume().catch(() => {});
+    }
+    function playCameraAlarm() {
+      if (!alarmAudio || alarmAudio.state !== 'running') return;
+      const oscillator = alarmAudio.createOscillator();
+      const gain = alarmAudio.createGain();
+      oscillator.type = 'sine'; oscillator.frequency.setValueAtTime(880, alarmAudio.currentTime);
+      oscillator.frequency.setValueAtTime(660, alarmAudio.currentTime + .12);
+      gain.gain.setValueAtTime(.0001, alarmAudio.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.16, alarmAudio.currentTime + .015);
+      gain.gain.exponentialRampToValueAtTime(.0001, alarmAudio.currentTime + .28);
+      oscillator.connect(gain); gain.connect(alarmAudio.destination);
+      oscillator.start(); oscillator.stop(alarmAudio.currentTime + .30);
+    }
+    addEventListener('pointerdown', unlockAlarmAudio, { passive: true });
+    addEventListener('keydown', unlockAlarmAudio);
     const joystick = document.getElementById('joystick');
     const stick = document.getElementById('stick');
     let joyPointer = null;
@@ -887,6 +911,27 @@
         cameraUnit.userData.playerPlaced = true; cameraUnit.userData.buildingPart = 'camera';
         placedBlocks.push(cameraUnit);
         buildStatus.textContent = 'Caméra posée ! Relie-la au réseau électrique : sa tête balaiera doucement la zone. Aucun enregistrement vidéo réel.';
+      } else if (selectedMaterial === 'harvester' || selectedMaterial === 'fertilizer') {
+        const farmMachine = new THREE.Group(); farmMachine.position.set(x, .2, z); island.add(farmMachine);
+        const isHarvester = selectedMaterial === 'harvester';
+        block(farmMachine, 0, .48, 0, 1.05, .72, .82, isHarvester ? wheatGold : leaf2);
+        block(farmMachine, 0, .90, -.12, .62, .28, .52, tankMetal);
+        block(farmMachine, 0, .56, .48, isHarvester ? 1.25 : .72, .18, .16, isHarvester ? tankMetal : soil);
+        for (const side of [-1, 1]) {
+          for (const zWheel of [-.28, .30]) {
+            const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.20, .20, .13, 10), dark);
+            wheel.rotation.z = Math.PI / 2; wheel.position.set(side * .52, .22, zWheel); farmMachine.add(wheel);
+          }
+        }
+        const statusLamp = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 8), new THREE.MeshStandardMaterial({ color: 0x52616a, emissive: 0x000000 }));
+        statusLamp.position.set(0, 1.08, .24); farmMachine.add(statusLamp);
+        farmMachine.userData.farmMachine = isHarvester ? 'harvester' : 'fertilizer';
+        farmMachine.userData.farmTimer = 0; farmMachine.userData.workshopLight = statusLamp;
+        farmMachine.userData.playerPlaced = true; farmMachine.userData.buildingPart = selectedMaterial;
+        placedBlocks.push(farmMachine);
+        buildStatus.textContent = isHarvester
+          ? 'Moissonneuse posée ! Relie-la au réseau électrique : elle récolte les cultures mûres proches automatiquement.'
+          : 'Épandeur posé ! Relie-le au courant : il accélère la croissance des cultures arrosées proches.';
       } else if (selectedMaterial === 'autoDoor') {
         const door = new THREE.Group(); door.position.set(x, .2, z); island.add(door);
         block(door, -.52, .78, 0, .12, 1.56, .18, wood);
@@ -1279,7 +1324,7 @@
     // Réseau électrique : les batteries stockent l'énergie et peuvent alimenter le réseau sans production.
     let electricNetworkTimer = 0;
     function updateElectricNetwork(dt) {
-      const nodes = placedBlocks.filter(item => item.userData.electricSource || item.userData.electricWire || item.userData.electricSwitch || item.userData.electricLamp || item.userData.electricBattery || item.userData.electricFan || item.userData.electricDoor || item.userData.electricWorkshop || item.userData.productionMachine || item.userData.electricSprinkler || item.userData.securityCamera);
+      const nodes = placedBlocks.filter(item => item.userData.electricSource || item.userData.electricWire || item.userData.electricSwitch || item.userData.electricLamp || item.userData.electricBattery || item.userData.electricFan || item.userData.electricDoor || item.userData.electricWorkshop || item.userData.productionMachine || item.userData.electricSprinkler || item.userData.securityCamera || item.userData.farmMachine);
       const near = (a, b) => Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z) <= .95;
       const canPass = node => !(node.userData.electricSwitch && node.userData.closed);
       const flood = seeds => {
@@ -1428,6 +1473,26 @@
             machine.userData.machineTimer = 0;
           }
         }
+        if (machine.userData.farmMachine) {
+          const powered = !!machine.userData.hasPower;
+          machine.userData.workshopLight.material.emissive.setHex(powered ? 0x42e878 : 0x000000);
+          machine.userData.workshopLight.material.color.setHex(powered ? 0x8dffad : 0x52616a);
+          if (powered) {
+            machine.userData.farmTimer += dt;
+            if (machine.userData.farmMachine === 'harvester' && machine.userData.farmTimer >= 2.5) {
+              const crop = placedBlocks.find(item => item.userData.crop && item.userData.growth >= 1 &&
+                Math.hypot(item.position.x - machine.position.x, item.position.z - machine.position.z) < 2.5);
+              if (crop) {
+                const type = crop.userData.cropType;
+                inventory[type] = (inventory[type] || 0) + 1;
+                island.remove(crop); crop.traverse(part => { if (part.geometry) part.geometry.dispose(); });
+                placedBlocks.splice(placedBlocks.indexOf(crop), 1); updateInventory();
+                buildStatus.textContent = 'Moissonneuse : +1 ' + (cropNames[type] || type) + ' récolté automatiquement !';
+                machine.userData.farmTimer = 0;
+              }
+            }
+          }
+        }
         if (machine.userData.securityCamera && machine.userData.cameraHead && machine.userData.hasPower) {
           machine.userData.cameraHead.rotation.y = Math.sin(clock.elapsedTime * .8) * .85;
         }
@@ -1557,7 +1622,22 @@
             (source.userData.waterTank && source.userData.storedWater > 0) ||
             (source.userData.waterCurrent && Math.hypot(source.position.x - sprinkler.position.x, source.position.z - sprinkler.position.z) < 1.8));
           if (waterNearby) {
-            for (const crop of placedBlocks) {
+            for (const cameraUnit of placedBlocks) {
+        if (!cameraUnit.userData.securityCamera || !cameraUnit.userData.hasPower || !cameraUnit.userData.cameraHead) continue;
+        const cameraPosition = cameraUnit.getWorldPosition(new THREE.Vector3());
+        const playerPosition = player.getWorldPosition(new THREE.Vector3());
+        const offset = new THREE.Vector3(playerPosition.x - cameraPosition.x, 0, playerPosition.z - cameraPosition.z);
+        const distance = offset.length();
+        const facing = cameraUnit.userData.cameraHead.localToWorld(new THREE.Vector3(0, 0, 1))
+          .sub(cameraUnit.userData.cameraHead.getWorldPosition(new THREE.Vector3())).setY(0).normalize();
+        const inFront = distance < 5 && distance > .15 && facing.dot(offset.normalize()) > .62;
+        if (inFront && !cameraUnit.userData.playerDetected) {
+          playCameraAlarm();
+          buildStatus.textContent = 'Alerte caméra : un joueur passe devant la caméra !';
+        }
+        cameraUnit.userData.playerDetected = inFront;
+      }
+      for (const crop of placedBlocks) {
               if (crop.userData.crop && Math.hypot(crop.position.x - sprinkler.position.x, crop.position.z - sprinkler.position.z) < 2.8) {
                 crop.userData.watered = true;
               }
@@ -1570,6 +1650,11 @@
           const irrigated = placedBlocks.some(channel => channel.userData.irrigation && channel.userData.hasWater &&
             Math.hypot(channel.position.x - crop.position.x, channel.position.z - crop.position.z) < 1.8);
           if (irrigated) crop.userData.watered = true;
+        }
+        if (crop.userData.crop && crop.userData.watered && crop.userData.growth < 1) {
+          const fertilized = placedBlocks.some(machine => machine.userData.farmMachine === 'fertilizer' &&
+            machine.userData.hasPower && Math.hypot(machine.position.x - crop.position.x, machine.position.z - crop.position.z) < 3);
+          crop.userData.growth = Math.min(1, crop.userData.growth + (fertilized ? dt / 4 : 0));
         }
         if (crop.userData.crop && crop.userData.watered && crop.userData.growth < 1) {
           crop.userData.growth = Math.min(1, crop.userData.growth + dt / 12);
