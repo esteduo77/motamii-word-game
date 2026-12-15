@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#9bd9ef">
+  <title>Motamii — Prototype 3D</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #9bd9ef; touch-action: none; }
+    canvas { display: block; width: 100%; height: 100%; }
+    #hud { position: fixed; inset: 0; pointer-events: none; color: #17364a; }
+    #brand { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 16px; padding: 9px 13px; border-radius: 14px; background: #ffffffc9; box-shadow: 0 3px 14px #31566b20; }
+    #brand strong { display: block; font-size: 15px; letter-spacing: .04em; }
+    #brand span { font-size: 11px; opacity: .8; }
+    #help { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; max-width: 190px; text-align: right; padding: 9px 12px; border-radius: 14px; background: #ffffffb8; font-size: 11px; line-height: 1.4; }
+    #joystick { pointer-events: auto; position: absolute; left: max(22px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom)); width: 116px; height: 116px; border-radius: 50%; background: #ffffff70; border: 2px solid #ffffffb8; box-shadow: inset 0 0 0 1px #47738a20; touch-action: none; }
+    #stick { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: #ffffffdf; border: 2px solid #54839a; box-shadow: 0 3px 9px #294c5b35; }
+    #jump { pointer-events: auto; position: absolute; right: max(25px, env(safe-area-inset-right)); bottom: max(38px, env(safe-area-inset-bottom)); width: 76px; height: 76px; border: 2px solid #ffffff; border-radius: 50%; background: #ffffffc9; color: #23536a; font-weight: 800; font-size: 13px; touch-action: none; box-shadow: 0 4px 14px #294c5b25; }
+    #status { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: #ffffffad; padding: 6px 10px; border-radius: 20px; font-size: 10px; white-space: nowrap; }
+    @media (pointer:fine) { #joystick, #jump { opacity: .72; } }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div id="brand"><strong>MOTAMII</strong><span>Prototype • Île flottante</span></div>
+    <div id="help">Fais glisser le doigt pour regarder autour.<br>Utilise le joystick pour avancer.</div>
+    <div id="joystick"><div id="stick"></div></div>
+    <button id="jump" aria-label="Sauter">SAUT</button>
+    <div id="status">Explore ta première île</div>
+  </div>
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x9bd9ef);
+    scene.fog = new THREE.Fog(0x9bd9ef, 22, 65);
+
+    const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 120);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xe5f8ff, 0x68845b, 2.0));
+    const sun = new THREE.DirectionalLight(0xfff1cf, 2.2);
+    sun.position.set(-8, 15, 7);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.left = -18; sun.shadow.camera.right = 18;
+    sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -18;
+    scene.add(sun);
+
+    const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 1 });
+    const grass = mat(0x69b85b), grassLight = mat(0x86ca65), soil = mat(0x8c633f);
+    const stone = mat(0x777f8b), water = mat(0x56b9d1), wood = mat(0x9b6840);
+    const leaf = mat(0x398b55), leaf2 = mat(0x58a94d), flower = mat(0xffd36b);
+
+    function block(parent, x, y, z, sx, sy, sz, material, cast = true) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
+      mesh.position.set(x, y, z); mesh.castShadow = cast; mesh.receiveShadow = true;
+      parent.add(mesh); return mesh;
+    }
+
+    // Île flottante en couches de blocs.
+    const island = new THREE.Group(); scene.add(island);
+    block(island, 0, -0.55, 0, 15, 1.2, 13, soil);
+    block(island, 0, 0.08, 0, 15.4, 0.22, 13.4, grass);
+    for (let i = 0; i < 13; i++) {
+      const x = (Math.random() - .5) * 13.8, z = (Math.random() - .5) * 11.8;
+      if (Math.abs(x) > 6.1 || Math.abs(z) > 5.3) continue;
+      block(island, x, .22, z, .65, .12, .65, Math.random() > .5 ? grassLight : grass, false);
+    }
+    // Petites pierres sous l'île.
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2;
+      block(island, Math.cos(a) * 5.2, -1.35 - Math.random() * .5, Math.sin(a) * 4.4, .8, .7, .8, stone);
+    }
+
+    // Arbres cubiques et fleurs.
+    function tree(x, z, scale = 1) {
+      const g = new THREE.Group(); g.position.set(x, .2, z); island.add(g);
+      block(g, 0, .65 * scale, 0, .28 * scale, 1.3 * scale, .28 * scale, wood);
+      block(g, 0, 1.55 * scale, 0, 1.35 * scale, 1.05 * scale, 1.35 * scale, leaf);
+      block(g, 0, 2.15 * scale, 0, .88 * scale, .75 * scale, .88 * scale, leaf2);
+    }
+    tree(-4.8, -3.4, .9); tree(4.7, 3.4, 1.05); tree(5.1, -3.7, .75);
+    for (const [x,z] of [[-5,1],[-3,4],[3,-4],[5,0],[-1,4],[2,4]]) {
+      block(island, x, .38, z, .18, .34, .18, leaf, false);
+      block(island, x, .58, z, .28, .18, .28, flower, false);
+    }
+
+    // Un petit personnage voxel.
+    const player = new THREE.Group(); scene.add(player);
+    const skin = mat(0xf0bd91), shirt = mat(0x5c75d6), pants = mat(0x34445e), dark = mat(0x263344);
+    block(player, 0, .92, 0, .62, .72, .38, shirt);
+    block(player, 0, 1.48, 0, .48, .48, .45, skin);
+    block(player, 0, 1.76, 0, .5, .12, .48, dark);
+    block(player, -.16, .43, 0, .22, .58, .25, pants);
+    block(player, .16, .43, 0, .22, .58, .25, pants);
+    block(player, -.39, .95, 0, .2, .62, .22, skin);
+    block(player, .39, .95, 0, .2, .62, .22, skin);
+    player.position.set(0, .2, 2);
+
+    // Quelques nuages cubiques décoratifs.
+    const clouds = [];
+    for (let i = 0; i < 5; i++) {
+      const c = new THREE.Group();
+      const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
+      block(c, 0, 0, 0, 2.4, .55, .8, cloudMat, false);
+      block(c, -.65, .25, 0, 1.1, .5, .8, cloudMat, false);
+      c.position.set(-13 + i * 7, 7 + (i % 2), -9 - (i % 3) * 4);
+      scene.add(c); clouds.push(c);
+    }
+
+    let yaw = 0, pitch = .22, moveX = 0, moveY = 0, vertical = 0;
+    const clock = new THREE.Clock();
+    const joystick = document.getElementById('joystick');
+    const stick = document.getElementById('stick');
+    let joyPointer = null;
+    function setJoy(e) {
+      const r = joystick.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2);
+      const dy = e.clientY - (r.top + r.height / 2);
+      const max = 37, len = Math.hypot(dx, dy), k = len > max ? max / len : 1;
+      moveX = dx * k / max; moveY = dy * k / max;
+      stick.style.transform = `translate(${dx*k}px, ${dy*k}px)`;
+    }
+    joystick.addEventListener('pointerdown', e => { joyPointer = e.pointerId; joystick.setPointerCapture(e.pointerId); setJoy(e); });
+    joystick.addEventListener('pointermove', e => { if (e.pointerId === joyPointer) setJoy(e); });
+    function endJoy(e) { if (e.pointerId === joyPointer) { joyPointer = null; moveX = moveY = 0; stick.style.transform = 'translate(0,0)'; } }
+    joystick.addEventListener('pointerup', endJoy); joystick.addEventListener('pointercancel', endJoy);
+
+    let lookPointer = null, lastX = 0, lastY = 0;
+    renderer.domElement.addEventListener('pointerdown', e => { lookPointer = e.pointerId; lastX = e.clientX; lastY = e.clientY; renderer.domElement.setPointerCapture(e.pointerId); });
+    renderer.domElement.addEventListener('pointermove', e => {
+      if (e.pointerId !== lookPointer) return;
+      yaw -= (e.clientX - lastX) * .006;
+      pitch = THREE.MathUtils.clamp(pitch + (e.clientY - lastY) * .004, -.12, .75);
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    function endLook(e) { if (e.pointerId === lookPointer) lookPointer = null; }
+    renderer.domElement.addEventListener('pointerup', endLook);
+    renderer.domElement.addEventListener('pointercancel', endLook);
+
+    const keys = {};
+    addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; });
+    addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+    document.getElementById('jump').addEventListener('pointerdown', () => { if (player.position.y <= .21) vertical = 5.2; });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), .04);
+      const forward = Math.max(-1, Math.min(1, -moveY + (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0)));
+      const side = Math.max(-1, Math.min(1, moveX + (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0)));
+      const speed = 4.1;
+      const dx = (Math.sin(yaw) * forward + Math.cos(yaw) * side) * speed * dt;
+      const dz = (Math.cos(yaw) * forward - Math.sin(yaw) * side) * speed * dt;
+      player.position.x = THREE.MathUtils.clamp(player.position.x + dx, -6.7, 6.7);
+      player.position.z = THREE.MathUtils.clamp(player.position.z + dz, -5.7, 5.7);
+      if (Math.abs(forward) + Math.abs(side) > .08) player.rotation.y = Math.atan2(dx, dz);
+      vertical -= 12 * dt; player.position.y = Math.max(.2, player.position.y + vertical * dt);
+      if (player.position.y <= .2) vertical = 0;
+      island.position.y = Math.sin(clock.elapsedTime * .55) * .12;
+      clouds.forEach((c, i) => { c.position.x += dt * (.12 + i * .015); if (c.position.x > 18) c.position.x = -18; });
+
+      const target = new THREE.Vector3(player.position.x, player.position.y + 1.15, player.position.z);
+      const distance = 6.8, horizontal = Math.cos(pitch) * distance;
+      const desired = new THREE.Vector3(
+        target.x - Math.sin(yaw) * horizontal,
+        target.y + Math.sin(pitch) * distance + 2.0,
+        target.z - Math.cos(yaw) * horizontal
+      );
+      camera.position.lerp(desired, 1 - Math.pow(.001, dt));
+      camera.lookAt(target);
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6)); renderer.setSize(innerWidth, innerHeight);
+    });
+  </script>
+</body>
+</html>
