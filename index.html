@@ -57,7 +57,7 @@
       <span id="weatherInfo">Météo : 🌤️ temps clair</span>
       <span id="dayNightInfo">☀️ Jour · 12:00</span>
       <button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
-      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="65" max="185" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span></div>
+      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="65" max="185" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button></div>
     </div>
     <div id="help">Fais glisser le doigt pour regarder autour.<br>Utilise le joystick pour avancer.</div>
     <div id="buildbar" aria-label="Outils de construction">
@@ -398,7 +398,7 @@
     renderer.domElement.addEventListener('pointermove', e => {
       if (e.pointerId !== lookPointer) return;
       yaw -= (e.clientX - lastX) * .006;
-      pitch = THREE.MathUtils.clamp(pitch + (e.clientY - lastY) * .004, -.12, .75);
+      pitch = THREE.MathUtils.clamp(pitch + (e.clientY - lastY) * .004, spaceView ? -1.25 : -.12, spaceView ? 1.25 : .75);
       lastX = e.clientX; lastY = e.clientY;
     });
     function endLook(e) { if (e.pointerId === lookPointer) lookPointer = null; }
