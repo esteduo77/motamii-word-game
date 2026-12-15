@@ -895,11 +895,21 @@
         if (isSawmill) {
           const blade = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .045, 12), pipeMetal);
           blade.rotation.x = Math.PI / 2; blade.position.set(0, .78, .08); machine.add(blade);
+          machine.userData.machineRotor = blade;
           block(machine, -.30, .76, -.18, .16, .12, .16, wood);
           block(machine, .30, .76, -.18, .16, .12, .16, wood);
         } else {
           block(machine, -.24, .76, -.16, .22, .18, .22, tomatoRed);
           block(machine, .24, .76, -.16, .22, .18, .22, concrete);
+          const mixer = new THREE.Group();
+          mixer.position.set(0, .84, .20);
+          machine.add(mixer);
+          block(mixer, 0, 0, 0, .10, .10, .10, turbineHub, false);
+          for (let paddleIndex = 0; paddleIndex < 4; paddleIndex++) {
+            const paddle = block(mixer, 0, .13, 0, .08, .28, .055, tankMetal, false);
+            paddle.rotation.y = paddleIndex * Math.PI / 2;
+          }
+          machine.userData.machineRotor = mixer;
           block(machine, 0, .78, .20, .40, .12, .30, sand);
         }
         const light = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 8), new THREE.MeshStandardMaterial({ color: 0x52616a, emissive: 0x000000 }));
@@ -948,7 +958,7 @@
         panel.userData.electricSource = 'solar';
         panel.userData.buildingPart = 'solar';
         placedBlocks.push(panel);
-        buildStatus.textContent = 'Panneau solaire posé ! Pour le moment, il est décoratif : le réseau électrique viendra ensuite.';
+        buildStatus.textContent = 'Panneau solaire posé ! Il alimente les appareils reliés au réseau électrique.';
       } else if (selectedMaterial === 'wind') {
         const turbine = new THREE.Group();
         turbine.position.set(x, .2, z);
@@ -967,9 +977,10 @@
         }
         turbine.userData.playerPlaced = true;
         turbine.userData.electricSource = 'wind';
+        turbine.userData.windRotor = rotor;
         turbine.userData.buildingPart = 'wind';
         placedBlocks.push(turbine);
-        buildStatus.textContent = 'Éolienne posée ! Elle est décorative pour le moment ; la production d’énergie sera ajoutée ensuite.';
+        buildStatus.textContent = 'Éolienne posée ! Son rotor tourne et elle alimente les appareils reliés au réseau.';
       } else if (selectedMaterial === 'water') {
         const current = new THREE.Group();
         current.position.set(x, .2, z);
@@ -1350,6 +1361,10 @@
         }
         if (machine.userData.productionMachine) {
           const powered = !!machine.userData.hasPower;
+          const processing = powered && machine.userData.inputCount >= 2;
+          if (machine.userData.machineRotor && processing) {
+            machine.userData.machineRotor.rotation.z += dt * (machine.userData.machineKind === 'sawmill' ? 9 : 4.5);
+          }
           machine.userData.workshopLight.material.emissive.setHex(powered ? 0x42e878 : 0x000000);
           machine.userData.workshopLight.material.color.setHex(powered ? 0x8dffad : 0x52616a);
           if (powered && machine.userData.inputCount >= 2) {
@@ -1386,6 +1401,9 @@
         }
         if (machine.userData.electricFan && machine.userData.fanRotor) {
           if (machine.userData.hasPower) machine.userData.fanRotor.rotation.y += dt * 12;
+        }
+        if (machine.userData.windRotor && machine.userData.hasPower) {
+          machine.userData.windRotor.rotation.z += dt * 1.8;
         }
         if (machine.userData.electricDoor && machine.userData.doorPanel) {
           const target = machine.userData.doorTarget || 0;
