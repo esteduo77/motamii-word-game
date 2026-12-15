@@ -57,6 +57,8 @@
       <button data-material="fan" class="material" type="button">Ventilateur</button>
       <button data-material="autoDoor" class="material" type="button">Porte automatique</button>
       <button data-material="workshop" class="material" type="button">Atelier automatique</button>
+      <button data-material="sawmill" class="material" type="button">Scierie</button>
+      <button data-material="brickworks" class="material" type="button">Briqueterie</button>
       <button id="electricMode" type="button">Actionner interrupteur</button>
       <button data-material="solar" class="material" type="button">Panneau solaire</button>
       <button data-material="wind" class="material" type="button">Éolienne</button>
@@ -65,7 +67,7 @@
       <button data-material="conveyor" class="material" type="button">Tapis roulant</button>
       <button id="conveyorSelectMode" type="button">Choisir un tapis</button>
       <button id="machineSelectMode" type="button">Choisir une machine</button>
-      <select id="conveyorMaterial" aria-label="Matériau à transporter"><option value="wood">Bois</option><option value="sand">Sable</option><option value="glass">Verre</option><option value="wheat">Blé</option><option value="tomato">Tomate</option><option value="pumpkin">Citrouille</option><option value="sugarcane">Canne</option><option value="carrot">Carotte</option></select>
+      <select id="conveyorMaterial" aria-label="Matériau à transporter"><option value="wood">Bois</option><option value="sand">Sable</option><option value="plank">Planche</option><option value="brick">Brique</option><option value="glass">Verre</option><option value="wheat">Blé</option><option value="tomato">Tomate</option><option value="pumpkin">Citrouille</option><option value="sugarcane">Canne</option><option value="carrot">Carotte</option></select>
       <button id="conveyorSend" type="button">Envoyer à l’entrée</button>
             <button data-material="pipe" class="material" type="button">Tuyau</button>
       <button data-material="pipeElbow" class="material" type="button">Coude</button>
@@ -248,8 +250,8 @@
 
     // Construction tactile : les blocs créés restent attachés à l'île.
     let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, smeltMode = false, placeMode = false, valveMode = false, electricMode = false, conveyorSelectMode = false, selectedMaterial = 'grass', selectedCraftedItem = null;
-    const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes', wood: 'Bois', sand: 'Sable', glass: 'Verre' };
-    const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, wood: 0, sand: 0, glass: 0 };
+    const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes', wood: 'Bois', sand: 'Sable', glass: 'Verre', plank: 'Planches', brick: 'Briques' };
+    const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, wood: 0, sand: 0, glass: 0, plank: 0, brick: 0 };
     const inventoryItems = document.getElementById('inventoryItems');
     const depositButton = document.getElementById('depositMode');
     const withdrawButton = document.getElementById('withdrawMode');
@@ -268,7 +270,7 @@
       inventoryItems.textContent = Object.keys(inventory).map(type => `${cropNames[type]} ${inventory[type]}`).join(' · ');
       craftedItems.textContent = 'Fabriqués : ' + Object.keys(crafted).map(type => `${recipeNames[type]} ${crafted[type]}`).join(' · ');
     }
-    const buildMaterials = { grass, soil, stone, water, wood, concrete, sand, glass, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
+    const buildMaterials = { grass, soil, stone, water, wood, concrete, sand, glass, plank: wood, brick: concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     // Les portes et fenêtres sont assemblées avec des pièces en blocs.
     const placedBlocks = [];
     const raycaster = new THREE.Raycaster();
@@ -297,7 +299,7 @@
       buildMode = true; removeMode = waterMode = harvestMode = depositMode = withdrawMode = smeltMode = placeMode = false;
       electricMode = valveMode = conveyorSelectMode = false;
       machineSelectButton.classList.add('active');
-      buildStatus.textContent = 'Touche l’atelier automatique pour le relier au tapis.';
+      buildStatus.textContent = 'Touche une machine pour la relier au tapis.';
       refreshBuildButtons();
       machineSelectButton.classList.add('active');
       machineSelectButton.dataset.choosing = 'true';
@@ -479,7 +481,7 @@
         if (!machineHits.length) { buildStatus.textContent = 'Touche l’atelier automatique.'; return; }
         let machineTarget = machineHits[0].object;
         while (machineTarget.parent && machineTarget.parent !== island) machineTarget = machineTarget.parent;
-        if (!machineTarget.userData.electricWorkshop) { buildStatus.textContent = 'Cette machine ne possède pas encore d’entrée de matériaux.'; return; }
+        if (!machineTarget.userData.electricWorkshop && !machineTarget.userData.productionMachine) { buildStatus.textContent = 'Cette machine ne possède pas encore d’entrée de matériaux.'; return; }
         selectedWorkshop = machineTarget;
         machineSelectButton.dataset.choosing = 'false';
         machineSelectButton.classList.remove('active');
@@ -781,6 +783,35 @@
         workshop.userData.playerPlaced = true; workshop.userData.buildingPart = 'workshop';
         placedBlocks.push(workshop);
         buildStatus.textContent = 'Atelier automatique posé ! Relie-le au courant et garde au moins 3 bois dans ton inventaire : il fabriquera des tables.';
+      } else if (selectedMaterial === 'sawmill' || selectedMaterial === 'brickworks') {
+        const machine = new THREE.Group(); machine.position.set(x, .2, z); island.add(machine);
+        const isSawmill = selectedMaterial === 'sawmill';
+        block(machine, 0, .30, 0, .88, .60, .76, isSawmill ? wood : concrete);
+        block(machine, 0, .64, 0, .70, .10, .58, tankMetal);
+        block(machine, 0, .43, .40, .34, .20, .04, dark, false);
+        if (isSawmill) {
+          const blade = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .045, 12), pipeMetal);
+          blade.rotation.x = Math.PI / 2; blade.position.set(0, .78, .08); machine.add(blade);
+          block(machine, -.30, .76, -.18, .16, .12, .16, wood);
+          block(machine, .30, .76, -.18, .16, .12, .16, wood);
+        } else {
+          block(machine, -.24, .76, -.16, .22, .18, .22, tomatoRed);
+          block(machine, .24, .76, -.16, .22, .18, .22, concrete);
+          block(machine, 0, .78, .20, .40, .12, .30, sand);
+        }
+        const light = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 8), new THREE.MeshStandardMaterial({ color: 0x52616a, emissive: 0x000000 }));
+        light.position.set(0, .82, .40); machine.add(light);
+        machine.userData.productionMachine = true;
+        machine.userData.machineKind = selectedMaterial;
+        machine.userData.inputType = isSawmill ? 'wood' : 'sand';
+        machine.userData.inputCount = 0;
+        machine.userData.outputType = isSawmill ? 'plank' : 'brick';
+        machine.userData.machineTimer = 0;
+        machine.userData.workshopLight = light;
+        machine.userData.playerPlaced = true;
+        machine.userData.buildingPart = selectedMaterial;
+        placedBlocks.push(machine);
+        buildStatus.textContent = (isSawmill ? 'Scierie' : 'Briqueterie') + ' posée ! Relie-la au courant et apporte ' + (isSawmill ? '2 bois' : '2 sables') + ' avec un tapis.';
       } else if (selectedMaterial === 'battery') {
         const battery = new THREE.Group(); battery.position.set(x, .2, z); island.add(battery);
         block(battery, 0, .34, 0, .48, .68, .42, tankMetal);
@@ -1094,7 +1125,7 @@
     // Réseau électrique : les batteries stockent l'énergie et peuvent alimenter le réseau sans production.
     let electricNetworkTimer = 0;
     function updateElectricNetwork(dt) {
-      const nodes = placedBlocks.filter(item => item.userData.electricSource || item.userData.electricWire || item.userData.electricSwitch || item.userData.electricLamp || item.userData.electricBattery || item.userData.electricFan || item.userData.electricDoor || item.userData.electricWorkshop);
+      const nodes = placedBlocks.filter(item => item.userData.electricSource || item.userData.electricWire || item.userData.electricSwitch || item.userData.electricLamp || item.userData.electricBattery || item.userData.electricFan || item.userData.electricDoor || item.userData.electricWorkshop || item.userData.productionMachine);
       const near = (a, b) => Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z) <= .95;
       const canPass = node => !(node.userData.electricSwitch && node.userData.closed);
       const flood = seeds => {
@@ -1200,6 +1231,42 @@
             machine.userData.workshopTimer = 0;
           }
         }
+        if (machine.userData.productionMachine) {
+          const powered = !!machine.userData.hasPower;
+          machine.userData.workshopLight.material.emissive.setHex(powered ? 0x42e878 : 0x000000);
+          machine.userData.workshopLight.material.color.setHex(powered ? 0x8dffad : 0x52616a);
+          if (powered && machine.userData.inputCount >= 2) {
+            machine.userData.machineTimer += dt;
+            if (machine.userData.machineTimer >= 5) {
+              machine.userData.machineTimer -= 5;
+              machine.userData.inputCount -= 2;
+              const outputBelt = placedBlocks.find(candidate => candidate.userData.conveyor &&
+                candidate !== machine.userData.inputBelt &&
+                Math.hypot(candidate.position.x - machine.position.x, candidate.position.z - machine.position.z) < 2.4 &&
+                candidate.userData.cargo.length < 6);
+              if (outputBelt) {
+                const output = new THREE.Group();
+                const outputMaterial = machine.userData.outputType === 'plank' ? wood : concrete;
+                block(output, 0, 0, 0, .34, .16, .24, outputMaterial);
+                if (machine.userData.outputType === 'brick') {
+                  block(output, 0, .09, 0, .28, .025, .19, tomatoRed, false);
+                } else {
+                  block(output, 0, .09, 0, .29, .025, .18, wheatGold, false);
+                }
+                output.position.set(-.48, .43, 0);
+                outputBelt.add(output);
+                outputBelt.userData.cargo.push({ mesh: output, type: machine.userData.outputType });
+                buildStatus.textContent = (machine.userData.machineKind === 'sawmill' ? 'Scierie' : 'Briqueterie') + ' : fabrication terminée, colis envoyé sur le tapis !';
+              } else {
+                inventory[machine.userData.outputType] += 1;
+                updateInventory();
+                buildStatus.textContent = 'Fabrication terminée : +1 ' + (cropNames[machine.userData.outputType] || machine.userData.outputType) + ' dans l’inventaire.';
+              }
+            }
+          } else {
+            machine.userData.machineTimer = 0;
+          }
+        }
         if (machine.userData.electricFan && machine.userData.fanRotor) {
           if (machine.userData.hasPower) machine.userData.fanRotor.rotation.y += dt * 12;
         }
@@ -1257,9 +1324,15 @@
                 buildStatus.textContent = 'Sortie du tapis : +1 table fabriquée !';
               } else if (selectedWorkshop && placedBlocks.includes(selectedWorkshop) &&
                 Math.hypot(selectedWorkshop.position.x - machine.position.x, selectedWorkshop.position.z - machine.position.z) < 2.4 &&
-                cargo.type === 'wood') {
-                selectedWorkshop.userData.inputWood = (selectedWorkshop.userData.inputWood || 0) + 1;
-                buildStatus.textContent = 'Entrée machine : +1 bois (' + selectedWorkshop.userData.inputWood + ' / 3).';
+                cargo.type === (selectedWorkshop.userData.productionMachine ? selectedWorkshop.userData.inputType : 'wood')) {
+                selectedWorkshop.userData.inputBelt = machine;
+                if (selectedWorkshop.userData.productionMachine) {
+                  selectedWorkshop.userData.inputCount = (selectedWorkshop.userData.inputCount || 0) + 1;
+                  buildStatus.textContent = 'Entrée machine : ' + selectedWorkshop.userData.inputCount + ' / 2 ' + (cropNames[cargo.type] || cargo.type) + '.';
+                } else {
+                  selectedWorkshop.userData.inputWood = (selectedWorkshop.userData.inputWood || 0) + 1;
+                  buildStatus.textContent = 'Entrée machine : +1 bois (' + selectedWorkshop.userData.inputWood + ' / 3).';
+                }
               } else {
                 inventory[cargo.type] = (inventory[cargo.type] || 0) + 1;
                 buildStatus.textContent = 'Sortie du tapis : +1 ' + (cropNames[cargo.type] || cargo.type) + ' dans ton inventaire !';
