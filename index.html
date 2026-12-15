@@ -60,6 +60,7 @@
       <button data-material="sawmill" class="material" type="button">Scierie</button>
       <button data-material="brickworks" class="material" type="button">Briqueterie</button>
       <button data-material="greenhouse" class="material" type="button">Serre automatisée</button>
+      <button data-material="seeder" class="material" type="button">Semoir automatique</button>
       <button data-material="harvester" class="material" type="button">Moissonneuse</button>
       <button data-material="fertilizer" class="material" type="button">Épandeur d’engrais</button>
       <button data-material="sprinkler" class="material" type="button">Arroseur automatique</button>
@@ -935,6 +936,21 @@
         greenhouse.userData.workshopLight = lamp; greenhouse.userData.playerPlaced = true;
         greenhouse.userData.buildingPart = 'greenhouse'; placedBlocks.push(greenhouse);
         buildStatus.textContent = 'Serre posée ! Relie-la au courant et plante à l’intérieur : elle arrose, fait pousser et récolte automatiquement vers un tapis proche.';
+      } else if (selectedMaterial === 'seeder') {
+        const seeder = new THREE.Group(); seeder.position.set(x, .2, z); island.add(seeder);
+        block(seeder, 0, .48, 0, .92, .58, .78, tankMetal);
+        block(seeder, 0, .88, -.08, .62, .28, .58, wheatGold);
+        block(seeder, 0, .22, .48, .24, .24, .28, soil);
+        for (const side of [-1, 1]) {
+          const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.19, .19, .12, 10), dark);
+          wheel.rotation.z = Math.PI / 2; wheel.position.set(side * .48, .20, .22); seeder.add(wheel);
+        }
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 8), new THREE.MeshStandardMaterial({ color: 0x52616a, emissive: 0x000000 }));
+        lamp.position.set(0, .95, .28); seeder.add(lamp);
+        seeder.userData.farmMachine = 'seeder'; seeder.userData.farmTimer = 0;
+        seeder.userData.workshopLight = lamp; seeder.userData.playerPlaced = true;
+        seeder.userData.buildingPart = 'seeder'; placedBlocks.push(seeder);
+        buildStatus.textContent = 'Semoir posé ! Relie-le au courant et garde des récoltes en stock : il les utilise comme graines pour planter les parcelles labourées proches.';
       } else if (selectedMaterial === 'harvester' || selectedMaterial === 'fertilizer') {
         const farmMachine = new THREE.Group(); farmMachine.position.set(x, .2, z); island.add(farmMachine);
         const isHarvester = selectedMaterial === 'harvester';
@@ -1503,6 +1519,30 @@
           machine.userData.workshopLight.material.color.setHex(powered ? 0x8dffad : 0x52616a);
           if (powered) {
             machine.userData.farmTimer += dt;
+            if (machine.userData.farmMachine === 'seeder' && machine.userData.farmTimer >= 5) {
+              const plot = placedBlocks.find(item => item.userData.playerPlaced && item.geometry &&
+                item.geometry.type === 'BoxGeometry' && item.material === tilled &&
+                Math.hypot(item.position.x - machine.position.x, item.position.z - machine.position.z) < 2.4 &&
+                !placedBlocks.some(crop => crop.userData.crop &&
+                  Math.hypot(crop.position.x - item.position.x, crop.position.z - item.position.z) < .35));
+              const seedType = ['wheat','tomato','pumpkin','sugarcane','carrot'].find(type => inventory[type] > 0);
+              if (plot && seedType) {
+                inventory[seedType] -= 1;
+                const crop = new THREE.Group(); crop.position.set(plot.position.x, 0, plot.position.z); island.add(crop);
+                block(crop, 0, .28, 0, .12, .48, .12, cropGreen);
+                block(crop, 0, .52, 0, .18, .16, .18, seedType === 'tomato' ? tomatoRed : (seedType === 'pumpkin' ? pumpkinOrange : wheatGold));
+                crop.userData.playerPlaced = true; crop.userData.crop = true;
+                crop.userData.cropType = seedType; crop.userData.growth = 0; crop.userData.watered = false;
+                crop.scale.y = .35; placedBlocks.push(crop); updateInventory();
+                buildStatus.textContent = 'Semoir : graine de ' + (cropNames[seedType] || seedType) + ' plantée automatiquement !';
+                machine.userData.farmTimer = 0;
+              } else if (!seedType) {
+                buildStatus.textContent = 'Semoir : ajoute des récoltes à ton inventaire pour les utiliser comme graines.';
+                machine.userData.farmTimer = 0;
+              } else {
+                machine.userData.farmTimer = 0;
+              }
+            }
             if (machine.userData.farmMachine === 'greenhouse' && machine.userData.farmTimer >= 2.5) {
               const crop = placedBlocks.find(item => item.userData.crop && item.userData.growth >= 1 &&
                 Math.hypot(item.position.x - machine.position.x, item.position.z - machine.position.z) < 1.35);
