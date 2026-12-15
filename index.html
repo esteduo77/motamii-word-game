@@ -43,6 +43,10 @@
       <button data-material="water" class="material" type="button">Eau</button>
       <button data-material="wood" class="material" type="button">Bois</button>
       <button data-material="concrete" class="material" type="button">Béton</button>
+      <button data-material="sand" class="material" type="button">Sable</button>
+      <button data-material="glass" class="material" type="button">Verre</button>
+      <button data-material="furnace" class="material" type="button">Four</button>
+      <button id="smeltMode" type="button">Fondre sable</button>
       <button data-material="tilled" class="material" type="button">Labourer</button>
       <button data-material="wheat" class="material" type="button">Blé</button>
       <button data-material="tomato" class="material" type="button">Tomate</button>
@@ -57,7 +61,7 @@
       <button data-recipe="soup" class="recipe" type="button">Soupe (1 carotte + 1 citrouille)</button>
       <button data-recipe="table" class="recipe" type="button">Table (3 bois)</button>
       <button data-recipe="chair" class="recipe" type="button">Chaise (2 bois)</button>
-      <button data-recipe="house" class="recipe" type="button">Maison (8 bois)</button>
+
       <button data-consume="bread" class="consume" type="button">Utiliser pain</button>
       <button data-consume="sauce" class="consume" type="button">Utiliser sauce</button>
       <button data-consume="soup" class="consume" type="button">Utiliser soupe</button>
@@ -66,7 +70,7 @@
       <button data-place="soup" class="placeItem" type="button">Placer soupe</button>
       <button data-place="table" class="placeItem" type="button">Placer table</button>
       <button data-place="chair" class="placeItem" type="button">Placer chaise</button>
-      <button data-place="house" class="placeItem" type="button">Placer maison</button>
+
       <button id="waterMode" type="button">Arroser</button>
       <button id="harvestMode" type="button">Récolter</button>
       <button id="removeMode" type="button">Retirer</button>
@@ -204,15 +208,15 @@
     });
 
     // Construction tactile : les blocs créés restent attachés à l'île.
-    let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, placeMode = false, selectedMaterial = 'grass', selectedCraftedItem = null;
-    const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes', wood: 'Bois' };
-    const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, wood: 0 };
+    let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, smeltMode = false, placeMode = false, selectedMaterial = 'grass', selectedCraftedItem = null;
+    const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes', wood: 'Bois', sand: 'Sable', glass: 'Verre' };
+    const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, wood: 0, sand: 0, glass: 0 };
     const inventoryItems = document.getElementById('inventoryItems');
     const depositButton = document.getElementById('depositMode');
     const withdrawButton = document.getElementById('withdrawMode');
     const craftedItems = document.getElementById('craftedItems');
-    const crafted = { bread: 0, sauce: 0, soup: 0, table: 0, chair: 0, house: 0 };
-    const recipeNames = { bread: 'Pain', sauce: 'Sauce', soup: 'Soupe', table: 'Table', chair: 'Chaise', house: 'Maison' };
+    const crafted = { bread: 0, sauce: 0, soup: 0, table: 0, chair: 0 };
+    const recipeNames = { bread: 'Pain', sauce: 'Sauce', soup: 'Soupe', table: 'Table', chair: 'Chaise' };
     let energy = 50;
     const energyFill = document.getElementById('energyFill');
     const energyLabel = document.getElementById('energyLabel');
@@ -225,7 +229,7 @@
       inventoryItems.textContent = Object.keys(inventory).map(type => `${cropNames[type]} ${inventory[type]}`).join(' · ');
       craftedItems.textContent = 'Fabriqués : ' + Object.keys(crafted).map(type => `${recipeNames[type]} ${crafted[type]}`).join(' · ');
     }
-    const buildMaterials = { grass, soil, stone, water, wood, concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
+    const buildMaterials = { grass, soil, stone, water, wood, concrete, sand, glass, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     const placedBlocks = [];
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
@@ -234,11 +238,13 @@
     const removeButton = document.getElementById('removeMode');
     const waterButton = document.getElementById('waterMode');
     const harvestButton = document.getElementById('harvestMode');
+    const smeltButton = document.getElementById('smeltMode');
     function refreshBuildButtons() {
       buildButton.classList.toggle('active', buildMode && !removeMode);
       removeButton.classList.toggle('active', removeMode);
       waterButton.classList.toggle('active', waterMode);
       harvestButton.classList.toggle('active', harvestMode);
+      smeltButton.classList.toggle('active', smeltMode);
       depositButton.classList.toggle('active', depositMode);
       withdrawButton.classList.toggle('active', withdrawMode);
       document.querySelectorAll('.material').forEach(button => {
@@ -246,12 +252,12 @@
       });
     }
     buildButton.addEventListener('click', () => {
-      buildMode = !buildMode; removeMode = false; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = false; placeMode = false;
+      buildMode = !buildMode; removeMode = false; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = false; smeltMode = false; placeMode = false;
       buildStatus.textContent = buildMode ? 'Mode construction : touche l’île pour poser un bloc' : 'Mode exploration';
       refreshBuildButtons();
     });
     removeButton.addEventListener('click', () => {
-      buildMode = true; removeMode = true; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = false; placeMode = false;
+      buildMode = true; removeMode = true; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = false; smeltMode = false; placeMode = false;
       buildStatus.textContent = 'Mode retrait : touche un bloc que tu as ajouté';
       refreshBuildButtons();
     });
@@ -264,25 +270,32 @@
       });
     });
     waterButton.addEventListener('click', () => {
-      buildMode = true; removeMode = false; waterMode = true; harvestMode = false; depositMode = false; withdrawMode = false; placeMode = false;
+      buildMode = true; removeMode = false; waterMode = true; harvestMode = false; depositMode = false; withdrawMode = false; smeltMode = false; placeMode = false;
       buildStatus.textContent = 'Arrosage : touche une plantation';
       refreshBuildButtons();
     });
     harvestButton.addEventListener('click', () => {
-      buildMode = true; removeMode = false; waterMode = false; harvestMode = true; depositMode = false; withdrawMode = false; placeMode = false;
+      buildMode = true; removeMode = false; waterMode = false; harvestMode = true; depositMode = false; withdrawMode = false; smeltMode = false; placeMode = false;
       buildStatus.textContent = 'Récolte : touche une plante arrivée à maturité';
       refreshBuildButtons();
     });
 
     depositButton.addEventListener('click', () => {
-      buildMode = true; removeMode = false; waterMode = false; harvestMode = false; depositMode = true; withdrawMode = false; placeMode = false;
+      buildMode = true; removeMode = false; waterMode = false; harvestMode = false; depositMode = true; withdrawMode = false; smeltMode = false; placeMode = false;
       buildStatus.textContent = 'Déposer : touche un coffre pour y ranger toutes tes récoltes';
       refreshBuildButtons();
     });
 
     withdrawButton.addEventListener('click', () => {
-      buildMode = true; removeMode = false; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = true; placeMode = false;
+      buildMode = true; removeMode = false; waterMode = false; harvestMode = false; depositMode = false; withdrawMode = true; smeltMode = false; placeMode = false;
       buildStatus.textContent = 'Retirer du coffre : touche un coffre pour récupérer son contenu';
+      refreshBuildButtons();
+    });
+
+    smeltButton.addEventListener('click', () => {
+      buildMode = true; removeMode = false; waterMode = false; harvestMode = false;
+      depositMode = false; withdrawMode = false; smeltMode = true; placeMode = false;
+      buildStatus.textContent = 'Four : touche un four pour transformer 1 sable en 1 verre.';
       refreshBuildButtons();
     });
 
@@ -316,7 +329,7 @@
     document.querySelectorAll('.recipe').forEach(button => {
       button.addEventListener('click', () => {
         const recipe = button.dataset.recipe;
-        const costs = { bread: { wheat: 3 }, sauce: { tomato: 2 }, soup: { carrot: 1, pumpkin: 1 }, table: { wood: 3 }, chair: { wood: 2 }, house: { wood: 8 } };
+        const costs = { bread: { wheat: 3 }, sauce: { tomato: 2 }, soup: { carrot: 1, pumpkin: 1 }, table: { wood: 3 }, chair: { wood: 2 } };
         const cost = costs[recipe];
         const missing = Object.entries(cost).filter(([type, amount]) => inventory[type] < amount);
         if (missing.length) {
@@ -340,6 +353,18 @@
       pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(pointerNdc, camera);
       if (depositMode || withdrawMode) {
+      if (smeltMode) {
+        const hits = raycaster.intersectObjects(placedBlocks, true);
+        if (!hits.length) { buildStatus.textContent = 'Touche le four pour fondre du sable'; return; }
+        let target = hits[0].object;
+        while (target.parent && target.parent !== island) target = target.parent;
+        if (!target.userData.furnace) { buildStatus.textContent = 'Il faut toucher un four pour fondre le sable'; return; }
+        if (inventory.sand < 1) { buildStatus.textContent = 'Il te faut au moins 1 sable dans ton inventaire'; return; }
+        inventory.sand -= 1; inventory.glass += 1; updateInventory();
+        buildStatus.textContent = 'Sable fondu : +1 bloc de verre dans ton inventaire !';
+        return;
+      }
+
         const hits = raycaster.intersectObjects(placedBlocks, true);
         if (!hits.length) { buildStatus.textContent = 'Touche un coffre pour déposer tes ressources'; return; }
         let target = hits[0].object;
@@ -421,12 +446,6 @@
           block(item, 0, .28, 0, .42, .1, .42, wood);
           for (const [tx,tz] of [[-.15,-.15],[.15,-.15],[-.15,.15],[.15,.15]]) block(item, tx, .13, tz, .08, .26, .08, wood);
           block(item, 0, .62, -.16, .42, .62, .1, wood);
-        } else if (selectedCraftedItem === 'house') {
-          block(item, 0, .85, 0, 1.65, 1.3, 1.45, mat(0xd8bd91));
-          block(item, 0, 1.62, 0, 1.9, .22, 1.7, mat(0x9b5140));
-          block(item, 0, .38, .735, .36, .72, .08, wood);
-          block(item, -.48, .98, .738, .32, .32, .06, water, false);
-          block(item, .48, .98, .738, .32, .32, .06, water, false);
         } else if (selectedCraftedItem === 'bread') {
           block(item, 0, .18, 0, .52, .28, .34, mat(0xb97838));
           block(item, 0, .34, 0, .34, .08, .24, mat(0xe4b96c));
@@ -483,7 +502,17 @@
         crop.scale.y = .35;
         placedBlocks.push(crop);
         buildStatus.textContent = 'Plantation ajoutée : ' + selectedMaterial;
-      } else if (selectedMaterial === 'chest') {
+      } else if (selectedMaterial === 'chest') {      } else if (selectedMaterial === 'furnace') {
+        const furnace = new THREE.Group();
+        furnace.position.set(x, .2, z);
+        island.add(furnace);
+        block(furnace, 0, .38, 0, .62, .72, .62, stone);
+        block(furnace, 0, .27, .317, .3, .28, .035, dark, false);
+        block(furnace, 0, .27, .34, .18, .16, .025, pumpkinOrange, false);
+        furnace.userData.playerPlaced = true; furnace.userData.furnace = true;
+        placedBlocks.push(furnace);
+        buildStatus.textContent = 'Four posé ! Récupère du sable, puis utilise « Fondre sable ».';
+
         const chest = new THREE.Group();
         chest.position.set(x, .2, z);
         island.add(chest);
@@ -492,13 +521,13 @@
         block(chest, 0, .3, .255, .1, .14, .035, wheatGold);
         chest.userData.playerPlaced = true;
         chest.userData.chest = true;
-        chest.userData.storage = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, wood: 0 };
+        chest.userData.storage = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, wood: 0, sand: 0, glass: 0 };
         placedBlocks.push(chest);
         buildStatus.textContent = 'Coffre posé ! Choisis « Déposer » puis touche-le.';
       } else {
         const cube = block(island, x, .51, z, .62, .62, .62, buildMaterials[selectedMaterial]);
         cube.userData.playerPlaced = true;
-        if (selectedMaterial === 'wood') cube.userData.resourceType = 'wood';
+        if (['wood', 'sand', 'glass'].includes(selectedMaterial)) cube.userData.resourceType = selectedMaterial;
         placedBlocks.push(cube);
         buildStatus.textContent = 'Bloc ajouté : ' + selectedMaterial;
       }
