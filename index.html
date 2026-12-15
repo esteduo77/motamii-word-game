@@ -67,7 +67,7 @@
       <button data-material="conveyor" class="material" type="button">Tapis roulant</button>
       <button id="conveyorSelectMode" type="button">Choisir un tapis</button>
       <button id="machineSelectMode" type="button">Choisir une machine</button>
-      <button id="chestSelectMode" type="button">Choisir un coffre de sortie</button>
+      <button id="chestSelectMode" type="button">Associer un coffre au matériau</button>
       <select id="conveyorMaterial" aria-label="Matériau à transporter"><option value="wood">Bois</option><option value="sand">Sable</option><option value="plank">Planche</option><option value="brick">Brique</option><option value="glass">Verre</option><option value="wheat">Blé</option><option value="tomato">Tomate</option><option value="pumpkin">Citrouille</option><option value="sugarcane">Canne</option><option value="carrot">Carotte</option><option value="table">Table</option></select>
       <button id="conveyorSend" type="button">Envoyer à l’entrée</button>
       <button id="chestSend" type="button">Envoyer depuis le coffre</button>
@@ -291,6 +291,7 @@
     const machineSelectButton = document.getElementById('machineSelectMode');
     const chestSelectButton = document.getElementById('chestSelectMode');
     let selectedChest = null;
+    const chestRoutes = Object.create(null);
     let selectedConveyor = null;
     let selectedWorkshop = null;
     conveyorSelectButton.addEventListener('click', () => {
@@ -531,9 +532,10 @@
         while (chestTarget.parent && chestTarget.parent !== island) chestTarget = chestTarget.parent;
         if (!chestTarget.userData.chest) { buildStatus.textContent = 'Cet objet n’est pas un coffre.'; return; }
         selectedChest = chestTarget;
+        chestRoutes[conveyorMaterialSelect.value] = chestTarget;
         chestSelectButton.dataset.choosing = 'false';
         chestSelectButton.classList.remove('active');
-        buildStatus.textContent = 'Coffre de sortie sélectionné ! Place-le près de la sortie du tapis.';
+        buildStatus.textContent = 'Coffre associé à « ' + (cropNames[conveyorMaterialSelect.value] || conveyorMaterialSelect.value) + ' » ! Les objets de ce type y seront triés automatiquement.';
         return;
       }
       if (machineSelectButton.dataset.choosing === 'true') {
@@ -1386,11 +1388,13 @@
               }
               machine.remove(cargo.mesh);
               cargo.mesh.traverse(part => { if (part.geometry) part.geometry.dispose(); });
-              if (selectedChest && placedBlocks.includes(selectedChest) &&
-                Math.hypot(selectedChest.position.x - machine.position.x, selectedChest.position.z - machine.position.z) < 2.4 &&
-                Object.prototype.hasOwnProperty.call(selectedChest.userData.storage, cargo.type)) {
-                selectedChest.userData.storage[cargo.type] += 1;
-                buildStatus.textContent = 'Coffre automatique : +1 ' + (cropNames[cargo.type] || (cargo.type === 'table' ? 'table' : cargo.type)) + ' rangé !';
+              const routedChest = chestRoutes[cargo.type];
+              const destinationChest = routedChest && placedBlocks.includes(routedChest) ? routedChest : selectedChest;
+              if (destinationChest && placedBlocks.includes(destinationChest) &&
+                Math.hypot(destinationChest.position.x - machine.position.x, destinationChest.position.z - machine.position.z) < 2.4 &&
+                Object.prototype.hasOwnProperty.call(destinationChest.userData.storage, cargo.type)) {
+                destinationChest.userData.storage[cargo.type] += 1;
+                buildStatus.textContent = 'Tri automatique : +1 ' + (cropNames[cargo.type] || (cargo.type === 'table' ? 'table' : cargo.type)) + ' rangé dans son coffre !';
               } else if (cargo.type === 'table') {
                 crafted.table += 1;
                 buildStatus.textContent = 'Sortie du tapis : +1 table fabriquée !';
