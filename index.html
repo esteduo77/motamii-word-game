@@ -59,6 +59,7 @@
       <button data-material="pipeElbow" class="material" type="button">Coude</button>
       <button data-material="pipeT" class="material" type="button">Raccord en T</button>
       <button data-material="valve" class="material" type="button">Vanne</button>
+      <button id="valveMode" type="button">Actionner vanne</button>
       <button data-material="pump" class="material" type="button">Pompe à eau</button>
       <button data-material="tank" class="material" type="button">Réservoir</button>
       <button data-material="furnace" class="material" type="button">Four</button>
@@ -234,7 +235,7 @@
     });
 
     // Construction tactile : les blocs créés restent attachés à l'île.
-    let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, smeltMode = false, placeMode = false, selectedMaterial = 'grass', selectedCraftedItem = null;
+    let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, smeltMode = false, placeMode = false, valveMode = false, selectedMaterial = 'grass', selectedCraftedItem = null;
     const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes', wood: 'Bois', sand: 'Sable', glass: 'Verre' };
     const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, wood: 0, sand: 0, glass: 0 };
     const inventoryItems = document.getElementById('inventoryItems');
@@ -266,6 +267,14 @@
     const waterButton = document.getElementById('waterMode');
     const harvestButton = document.getElementById('harvestMode');
     const smeltButton = document.getElementById('smeltMode');
+    const valveButton = document.getElementById('valveMode');
+    valveButton.addEventListener('click', () => {
+      valveMode = !valveMode;
+      buildMode = true; removeMode = waterMode = harvestMode = depositMode = withdrawMode = smeltMode = placeMode = false;
+      valveButton.classList.toggle('active', valveMode);
+      buildStatus.textContent = valveMode ? 'Touche une vanne pour l’ouvrir ou la fermer.' : 'Mode vanne désactivé.';
+      refreshBuildButtons();
+    });
     function refreshBuildButtons() {
       buildButton.classList.toggle('active', buildMode && !removeMode);
       removeButton.classList.toggle('active', removeMode);
@@ -379,6 +388,16 @@
       const rect = renderer.domElement.getBoundingClientRect();
       pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(pointerNdc, camera);
+      if (valveMode) {
+        const valveHits = raycaster.intersectObjects(placedBlocks, true);
+        if (!valveHits.length) { buildStatus.textContent = 'Touche une vanne pour la commander.'; return; }
+        let valveTarget = valveHits[0].object;
+        while (valveTarget.parent && valveTarget.parent !== island) valveTarget = valveTarget.parent;
+        if (!valveTarget.userData.valve) { buildStatus.textContent = 'Cet objet n’est pas une vanne.'; return; }
+        valveTarget.userData.open = !valveTarget.userData.open;
+        buildStatus.textContent = valveTarget.userData.open ? 'Vanne ouverte : l’eau peut circuler.' : 'Vanne fermée : le passage de l’eau est bloqué.';
+        return;
+      }
       if (depositMode || withdrawMode) {
       if (smeltMode) {
         const hits = raycaster.intersectObjects(placedBlocks, true);
