@@ -224,6 +224,17 @@
       spaceCameraDistance = Number(spaceZoom.value);
       spaceZoomValue.textContent = 'Distance : ' + spaceZoom.value;
     });
+    document.getElementById('spaceResetButton').addEventListener('click', () => {
+      yaw = .55; pitch = .22; spaceCameraDistance = 112; spaceZoom.value = '112';
+      spaceZoomValue.textContent = 'Distance : 112';
+    });
+    renderer.domElement.addEventListener('wheel', e => {
+      if (!spaceView) return;
+      e.preventDefault();
+      spaceCameraDistance = THREE.MathUtils.clamp(spaceCameraDistance + Math.sign(e.deltaY) * 7, 65, 185);
+      spaceZoom.value = String(Math.round(spaceCameraDistance));
+      spaceZoomValue.textContent = 'Distance : ' + Math.round(spaceCameraDistance);
+    }, { passive:false });
     spaceViewButton.addEventListener('click', () => {
       spaceView = !spaceView;
       spaceViewButton.textContent = spaceView ? '🏝️ Retour sur l’île' : '🌌 Vue planète entière';
