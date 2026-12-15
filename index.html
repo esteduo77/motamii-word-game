@@ -52,6 +52,7 @@
       <button data-material="wire" class="material" type="button">Câble électrique</button>
       <button data-material="switch" class="material" type="button">Interrupteur</button>
       <button data-material="lamp" class="material" type="button">Lampe</button>
+      <button data-material="battery" class="material" type="button">Batterie</button>
       <button id="electricMode" type="button">Actionner interrupteur</button>
       <button data-material="solar" class="material" type="button">Panneau solaire</button>
       <button data-material="wind" class="material" type="button">Éolienne</button>
@@ -661,6 +662,18 @@
         device.userData.playerPlaced = true; device.userData.buildingPart = 'lamp';
         placedBlocks.push(device);
         buildStatus.textContent = 'Lampe posée ! Elle s’allumera lorsqu’elle sera reliée à une source électrique.';
+      } else if (selectedMaterial === 'battery') {
+        const battery = new THREE.Group(); battery.position.set(x, .2, z); island.add(battery);
+        block(battery, 0, .34, 0, .48, .68, .42, tankMetal);
+        block(battery, -.12, .72, 0, .10, .12, .12, turbineHub);
+        block(battery, .12, .72, 0, .10, .12, .12, tomatoRed);
+        const chargeMaterial = new THREE.MeshStandardMaterial({ color: 0x54d889, emissive: 0x176b38, emissiveIntensity: .35 });
+        const chargeGauge = block(battery, 0, .18, .222, .30, .04, .025, chargeMaterial, false);
+        battery.userData.electricBattery = true; battery.userData.charge = 0;
+        battery.userData.capacity = 100; battery.userData.chargeGauge = chargeGauge;
+        battery.userData.playerPlaced = true; battery.userData.buildingPart = 'battery';
+        placedBlocks.push(battery);
+        buildStatus.textContent = 'Batterie posée ! Relie-la à un panneau ou une éolienne pour la charger.';
       } else if (selectedMaterial === 'solar') {
         const panel = new THREE.Group();
         panel.position.set(x, .2, z);
@@ -953,29 +966,45 @@
       }
     }
 
-    // Réseau électrique de jeu : panneaux/éoliennes -> câbles -> interrupteurs -> lampes.
+    // Réseau électrique : les batteries stockent l'énergie et peuvent alimenter le réseau sans production.
     let electricNetworkTimer = 0;
-    function updateElectricNetwork() {
-      const nodes = placedBlocks.filter(item => item.userData.electricSource || item.userData.electricWire || item.userData.electricSwitch || item.userData.electricLamp);
+    function updateElectricNetwork(dt) {
+      const nodes = placedBlocks.filter(item => item.userData.electricSource || item.userData.electricWire || item.userData.electricSwitch || item.userData.electricLamp || item.userData.electricBattery);
       const near = (a, b) => Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z) <= .95;
-      const powered = new Set();
-      const queue = [];
-      for (const source of nodes.filter(item => item.userData.electricSource)) {
-        source.userData.generating = true;
-        powered.add(source); queue.push(source);
-      }
       const canPass = node => !(node.userData.electricSwitch && node.userData.closed);
-      while (queue.length) {
-        const current = queue.shift();
-        if (!canPass(current)) continue;
-        for (const next of nodes) {
-          if (next === current || powered.has(next) || !near(current, next)) continue;
-          if (!canPass(next)) continue;
-          powered.add(next); queue.push(next);
+      const flood = seeds => {
+        const reached = new Set(seeds), queue = [...seeds];
+        while (queue.length) {
+          const current = queue.shift();
+          if (!canPass(current)) continue;
+          for (const next of nodes) {
+            if (next === current || reached.has(next) || !near(current, next) || !canPass(next)) continue;
+            reached.add(next); queue.push(next);
+          }
         }
+        return reached;
+      };
+      const generators = nodes.filter(item => item.userData.electricSource);
+      const generatedNetwork = flood(generators);
+      const chargedBatteries = nodes.filter(item => item.userData.electricBattery && item.userData.charge > 0);
+      const batteryNetwork = flood(chargedBatteries);
+      const powered = new Set([...generatedNetwork, ...batteryNetwork]);
+      for (const battery of nodes.filter(item => item.userData.electricBattery)) {
+        if (generatedNetwork.has(battery)) {
+          battery.userData.charge = Math.min(battery.userData.capacity, battery.userData.charge + dt * 8);
+        } else if (batteryNetwork.has(battery)) {
+          battery.userData.charge = Math.max(0, battery.userData.charge - dt * 2);
+        }
+        const ratio = battery.userData.charge / battery.userData.capacity;
+        battery.userData.chargeGauge.scale.y = Math.max(.02, ratio * .30 / .04);
+        battery.userData.chargeGauge.position.y = .04 + ratio * .15;
+        battery.userData.chargeGauge.visible = battery.userData.charge > 0;
       }
+      // Recalcule après la charge/décharge pour que les batteries vides cessent d'alimenter le réseau.
+      const remainingBatteries = nodes.filter(item => item.userData.electricBattery && item.userData.charge > 0);
+      const finalPowered = new Set([...generatedNetwork, ...flood(remainingBatteries)]);
       for (const node of nodes) {
-        node.userData.hasPower = powered.has(node);
+        node.userData.hasPower = finalPowered.has(node);
         if (node.userData.electricLamp) {
           const on = node.userData.hasPower;
           node.userData.bulb.material.emissiveIntensity = on ? 1.8 : 0;
@@ -1005,7 +1034,7 @@
       waterNetworkTimer += dt;
       electricNetworkTimer += dt;
       if (electricNetworkTimer >= .25) {
-        updateElectricNetwork();
+        updateElectricNetwork(electricNetworkTimer);
         electricNetworkTimer = 0;
       }
       if (waterNetworkTimer >= .3) {
