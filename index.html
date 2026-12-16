@@ -2015,8 +2015,10 @@
       moon.position.set(planetCenter.x + Math.cos(dayAngle * .5 + 2.2) * 62, planetCenter.y + Math.sin(dayAngle * .5 + 2.2) * 18, planetCenter.z + Math.sin(dayAngle * .5 + 2.2) * 62);
       moon.rotation.y += dt * .08;
       stars.material.opacity = .35 + (1 - daylight) * .65;
-      sunVisual.visible = true;
-      moon.visible = true;
+      // Le soleil visuel, la lune et les étoiles ne sont visibles qu'en vue espace.
+      sunVisual.visible = spaceView;
+      moon.visible = spaceView;
+      stars.visible = spaceView;
       const isDay = sunHeight > -.05;
       const islandWorldPosition = island.getWorldPosition(new THREE.Vector3());
       sun.position.copy(islandWorldPosition).addScaledVector(sunDirection, 45);
