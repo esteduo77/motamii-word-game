@@ -2910,7 +2910,13 @@
       particlePositions.needsUpdate = true;
 
       const playerWorldPosition = player.getWorldPosition(new THREE.Vector3());
-      const target = spaceView ? planetCenter : playerWorldPosition.add(new THREE.Vector3(0,1.15,0));
+      const islandWorldPosition = island.getWorldPosition(new THREE.Vector3());
+      // En vue île, la caméra suit partiellement le joueur : il reste visible en mouvement
+      // sans être verrouillé au centre de l'écran comme sur un rail.
+      const localFollowOffset = playerWorldPosition.clone().sub(islandWorldPosition).multiplyScalar(.35);
+      const target = spaceView
+        ? planetCenter
+        : islandWorldPosition.add(localFollowOffset).add(new THREE.Vector3(0,1.15,0));
       const distance = spaceView ? spaceCameraDistance : 6.8, horizontal = Math.cos(pitch) * distance;
       const desired = new THREE.Vector3(
         target.x - Math.sin(yaw) * horizontal,
