@@ -410,6 +410,7 @@
       // L'île construite par le joueur devient un minuscule repère à l'échelle du globe.
       island.scale.setScalar(spaceView ? .13 : 1);
       player.visible = !spaceView;
+      updatePlayerIslandSurface();
       if (spaceView) { yaw = .55; pitch = .22; }
     });
 
@@ -444,9 +445,13 @@
     function updatePlayerIslandSurface(bob = 0) {
       playerIslandNormal.set(Math.cos(playerIslandLatitude)*Math.cos(playerIslandLongitude), Math.sin(playerIslandLatitude), Math.cos(playerIslandLatitude)*Math.sin(playerIslandLongitude)).normalize();
       island.position.copy(playerIslandNormal).multiplyScalar(37.72 + bob);
-      // L'île reste horizontale dans le monde, même sur le flanc de la planète.
-      // Sa rotation locale compense celle du globe, sans changer sa position sur l'océan.
-      island.quaternion.copy(currentGroup.quaternion).invert();
+      if (spaceView) {
+        // Vue espace : l'île épouse la courbure de la planète et tourne avec elle.
+        island.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), playerIslandNormal);
+      } else {
+        // Vue île : compense la rotation du globe pour garder un sol parfaitement horizontal.
+        island.quaternion.copy(currentGroup.quaternion).invert();
+      }
     }
     updatePlayerIslandSurface();
     currentGroup.add(island);
@@ -1949,8 +1954,9 @@
       planet.rotation.y += dt * (Math.PI * 2 / DAY_LENGTH_SECONDS);
       ocean.rotation.y = planet.rotation.y;
       currentGroup.rotation.y = planet.rotation.y;
-      // Réappliquer la compensation après la rotation du globe pour garder le sol horizontal.
-      island.quaternion.copy(currentGroup.quaternion).invert();
+      // L'orientation dépend du mode : radiale en espace, horizontale en vue île.
+      if (spaceView) island.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), playerIslandNormal);
+      else island.quaternion.copy(currentGroup.quaternion).invert();
       // Les repères météo restent fixés à leurs régions pendant la rotation.
       for (const marker of globalWeatherMarkers) {
         marker.group.rotation.y = Math.sin(clock.elapsedTime*.35 + marker.phase)*.12;
