@@ -218,8 +218,10 @@
     // Les îles des joueurs flottent à la surface de cette mer.
     const ocean = new THREE.Mesh(
       new THREE.SphereGeometry(37.8, 96, 64),
-      new THREE.MeshStandardMaterial({ color:0x167da8, roughness:.34, metalness:.08, emissive:0x062b45, emissiveIntensity:.18 })
+      new THREE.MeshStandardMaterial({ color:0x167da8, roughness:.34, metalness:.08, emissive:0x062b45, emissiveIntensity:.18, transparent:true, opacity:.48, depthWrite:false })
     );
+    // L'océan est une enveloppe translucide : le globe terrestre reste visible dessous en vue espace.
+    ocean.renderOrder = 2;
     ocean.position.copy(planetCenter);
     ocean.rotation.y = planet.rotation.y;
     scene.add(ocean);
