@@ -50,7 +50,7 @@
     <div id="brand"><strong>MOTAMII</strong><span>Prototype • Monde-planète</span></div>
     <div id="worldPanel">
       <strong>🌍 Monde de Motamii</strong>
-      <label for="regionSelect">Région climatique</label>
+      <label for="regionSelect">Région climatique · automatique</label>
       <select id="regionSelect">
         <option value="north">Nord — froid</option>
         <option value="south">Sud — chaud</option>
@@ -470,7 +470,7 @@
     const foamGeometry = new THREE.TorusGeometry(.58,.035,5,20);
     for (const [x,z] of [[-7.5,-5.8],[-4,-6.5],[0,-6.7],[4,-6.5],[7.5,-5.8],[7.8,-2.5],[7.8,2.5],[7.5,5.8],[4,6.5],[0,6.7],[-4,6.5],[-7.5,5.8],[-7.8,2.5],[-7.8,-2.5]]) {
       const wave = new THREE.Mesh(foamGeometry, foamMaterial);
-      const surfaceY = -38 + Math.sqrt(Math.max(0,37.8*37.8-x*x-z*z));
+      const surfaceY = .08;
       const normal = new THREE.Vector3(x,surfaceY+38,z).normalize();
       wave.position.set(x,surfaceY+.035,z);
       wave.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
@@ -679,6 +679,7 @@
           energy,
           player: { x: player.position.x, y: player.position.y, z: player.position.z },
           region: regionSelect.value,
+          islandNavigation: { latitude: playerIslandLatitude, longitude: playerIslandLongitude },
           placedObjects: placedBlocks.map(serializePlacedObject).filter(Boolean)
         };
         localStorage.setItem(progressStorageKey, JSON.stringify(snapshot));
@@ -698,10 +699,14 @@
         if (snapshot.player && [snapshot.player.x, snapshot.player.y, snapshot.player.z].every(Number.isFinite)) {
           player.position.set(THREE.MathUtils.clamp(snapshot.player.x, -5.5, 5.5), THREE.MathUtils.clamp(snapshot.player.y, .2, 4), THREE.MathUtils.clamp(snapshot.player.z, -4.5, 4.5));
         }
-        if (['north','south','east','west'].includes(snapshot.region)) {
-          regionSelect.value = snapshot.region;
-          setClimateRegion(snapshot.region);
+        if (snapshot.islandNavigation && Number.isFinite(snapshot.islandNavigation.latitude) && Number.isFinite(snapshot.islandNavigation.longitude)) {
+          playerIslandLatitude = THREE.MathUtils.clamp(snapshot.islandNavigation.latitude, -.92, .92);
+          playerIslandLongitude = snapshot.islandNavigation.longitude;
+          updatePlayerIslandSurface();
         }
+        const restoredRegion = climateRegionAt(playerIslandLatitude, playerIslandLongitude);
+        regionSelect.value = restoredRegion;
+        setClimateRegion(restoredRegion);
         for (const savedObject of (Array.isArray(snapshot.placedObjects) ? snapshot.placedObjects : []).slice(0,500)) {
           const restored = restorePlacedObject(savedObject,island);
           if (restored) {
@@ -1927,7 +1932,7 @@
       if (player.position.y <= .201) vertical = 0;
       const islandBob = Math.sin(clock.elapsedTime * .55) * .12;
       playerIslandLongitude = (playerIslandLongitude + dt * .0018) % (Math.PI * 2);
-      playerIslandLatitude = THREE.MathUtils.clamp(playerIslandLatitude + Math.sin(clock.elapsedTime * .018) * dt * .00045, -.92, .92);
+      playerIslandLatitude = .78 * Math.sin(clock.elapsedTime * .00055);
       updatePlayerIslandSurface(islandBob);
       shoreWaves.forEach((wave,index) => {
         const pulse = .9 + Math.sin(clock.elapsedTime*1.7 + index*.65)*.12;
