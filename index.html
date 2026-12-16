@@ -59,7 +59,7 @@
       </select>
       <span id="weatherInfo">Météo : 🌤️ temps clair</span>
       <span id="dayNightInfo">☀️ Jour · 12:00</span>
-      <span id="currentInfo">🌊 Courants marins : 3 grands flux océaniques</span>
+      <span id="currentInfo">🌊 Courants marins : 8 flux + 4 traversées · météo mondiale</span>
       <label for="islandDestination">Destination maritime</label>
       <select id="islandDestination">
         <option value="0">Île des Vents</option>
@@ -244,11 +244,11 @@
       new THREE.MeshBasicMaterial({ color:0x54d9ff }),
       new THREE.MeshBasicMaterial({ color:0xc2fbff })
     ];
-    [-.62, 0, .62].forEach((latitude, index) => {
+    [-1.12,-.82,-.52,-.22,.12,.42,.72,1.02].forEach((latitude, index) => {
       const points = [];
       const radius = 37.9;
-      for (let step = 0; step <= 160; step++) {
-        const longitude = (step / 160) * Math.PI * 2;
+      for (let step = 0; step <= 180; step++) {
+        const longitude = (step / 180) * Math.PI * 2;
         points.push(new THREE.Vector3(
           Math.cos(latitude) * Math.cos(longitude) * radius,
           Math.sin(latitude) * radius,
@@ -257,18 +257,49 @@
       }
       const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
       const ribbon = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 160, .075, 5, false),
-        new THREE.MeshBasicMaterial({ color:[0x42c9f4,0x168fd0,0x72e4ed][index], transparent:true, opacity:.72 })
+        new THREE.TubeGeometry(curve, 180, .055, 5, false),
+        new THREE.MeshBasicMaterial({ color:[0x42c9f4,0x168fd0,0x72e4ed,0x38b8dc][index%4], transparent:true, opacity:.68 })
       );
       currentGroup.add(ribbon);
       const markers = [];
-      for (let n = 0; n < 5; n++) {
-        const marker = new THREE.Mesh(currentMarkerGeometry, currentMarkerMaterials[index]);
+      for (let n = 0; n < 4; n++) {
+        const marker = new THREE.Mesh(currentMarkerGeometry, currentMarkerMaterials[index%3]);
+        marker.scale.setScalar(.78);
         currentGroup.add(marker);
         markers.push(marker);
       }
-      oceanCurrentTracks.push({ latitude, markers, speed:[.018,.012,.024][index], offset:index*.21 });
+      oceanCurrentTracks.push({ latitude, markers, speed:.010 + (index%4)*.004, offset:index*.13 });
     });
+    // Rubans supplémentaires qui traversent les océans du nord au sud.
+    for (let band = 0; band < 4; band++) {
+      const longitude = band * Math.PI / 2 + .35;
+      const points = [];
+      for (let step = 0; step <= 100; step++) {
+        const latitude = -Math.PI/2 + step/100*Math.PI;
+        points.push(new THREE.Vector3(Math.cos(latitude)*Math.cos(longitude)*37.9, Math.sin(latitude)*37.9, Math.cos(latitude)*Math.sin(longitude)*37.9));
+      }
+      const path = new THREE.CatmullRomCurve3(points);
+      currentGroup.add(new THREE.Mesh(new THREE.TubeGeometry(path,100,.045,4,false),new THREE.MeshBasicMaterial({color:0x65dff5,transparent:true,opacity:.48})));
+    }
+    // Repères météo répartis sur toutes les grandes régions climatiques.
+    const globalWeatherMarkers = [];
+    const weatherPalette = [0xc9f2ff,0xf5c56b,0x75d59a,0xd9bd83];
+    for (let i = 0; i < 32; i++) {
+      const y = 1 - 2 * ((i + .5) / 32);
+      const latitude = Math.asin(y);
+      const longitude = (i * Math.PI * (3 - Math.sqrt(5)) + .4) % (Math.PI * 2);
+      const normal = new THREE.Vector3(Math.cos(latitude)*Math.cos(longitude),Math.sin(latitude),Math.cos(latitude)*Math.sin(longitude));
+      const markerGroup = new THREE.Group();
+      const cloud = new THREE.Mesh(new THREE.SphereGeometry(.34,8,6),new THREE.MeshBasicMaterial({color:weatherPalette[i<8?0:i<16?1:i<24?2:3],transparent:true,opacity:.82,depthWrite:false}));
+      cloud.scale.set(1.7,.55,1);
+      markerGroup.add(cloud);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(.48,.035,4,12),new THREE.MeshBasicMaterial({color:weatherPalette[i<8?0:i<16?1:i<24?2:3],transparent:true,opacity:.7}));
+      markerGroup.add(ring);
+      markerGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
+      markerGroup.position.copy(normal).multiplyScalar(38.08);
+      currentGroup.add(markerGroup);
+      globalWeatherMarkers.push({group:markerGroup,phase:i*.7});
+    }
     currentGroup.position.copy(planetCenter);
     currentGroup.rotation.y = planet.rotation.y;
     scene.add(currentGroup);
@@ -375,6 +406,9 @@
       spaceZoomPanel.hidden = !spaceView;
       scene.fog = spaceView ? new THREE.Fog(0x9bd9ef, 1000, 1600) : new THREE.Fog(0x9bd9ef, 85, 230);
       horizonSea.visible = !spaceView;
+      // L'île construite par le joueur devient un minuscule repère à l'échelle du globe.
+      island.scale.setScalar(spaceView ? .13 : 1);
+      player.visible = !spaceView;
       if (spaceView) { yaw = .55; pitch = .22; }
     });
 
@@ -1869,7 +1903,11 @@
       planet.rotation.y += dt * (Math.PI * 2 / DAY_LENGTH_SECONDS);
       ocean.rotation.y = planet.rotation.y;
       currentGroup.rotation.y = planet.rotation.y;
-      // Les marqueurs avancent le long des courants pour rendre leur sens visible.
+      // Les repères météo restent fixés à leurs régions pendant la rotation.
+      for (const marker of globalWeatherMarkers) {
+        marker.group.rotation.y = Math.sin(clock.elapsedTime*.35 + marker.phase)*.12;
+      }
+      // Les marqueurs avancent le long de tous les courants pour rendre leur sens visible.
       for (const track of oceanCurrentTracks) {
         track.markers.forEach((marker, index) => {
           const longitude = ((clock.elapsedTime * track.speed + track.offset + index / track.markers.length) % 1) * Math.PI * 2;
