@@ -409,10 +409,10 @@
       scene.fog = spaceView ? new THREE.Fog(0x030611, 1000, 1600) : new THREE.Fog(0x9bd9ef, 85, 230);
       scene.background.setHex(spaceView ? 0x030611 : 0x9bd9ef);
       horizonSea.visible = !spaceView;
-      // En vue espace, masquer complètement la coque océanique pour dégager le globe.
-      // L'océan reste présent en vue île et les îles/courants restent attachés au globe.
-      ocean.visible = !spaceView;
-      planet.visible = true;
+      // Vue île : masquer le globe et sa sphère courbe ; l'horizon marin plat
+      // donne une mer visuellement infinie. Vue espace : révéler la planète.
+      ocean.visible = false;
+      planet.visible = spaceView;
       // L'île construite par le joueur devient un minuscule repère à l'échelle du globe.
       island.scale.setScalar(spaceView ? .13 : 1);
       player.visible = !spaceView;
