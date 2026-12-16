@@ -225,6 +225,25 @@
     <div id="movementDebug" aria-live="polite">Commandes : en attente</div>
     <div id="status">Explore ta première île</div>
   </div>
+  <script>
+    // Diagnostic de démarrage indépendant du moteur 3D (utile si l'import Three.js échoue).
+    window.addEventListener('error', (event) => {
+      const debug = document.getElementById('movementDebug');
+      if (debug) debug.textContent = 'Erreur de démarrage : ' + String(event.message || 'chargement JavaScript impossible').slice(0, 100);
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+      const debug = document.getElementById('movementDebug');
+      if (debug) debug.textContent = 'Erreur de module : ' + String(event.reason?.message || event.reason || 'chargement impossible').slice(0, 100);
+    });
+    window.addEventListener('DOMContentLoaded', () => {
+      window.setTimeout(() => {
+        const debug = document.getElementById('movementDebug');
+        if (debug && debug.textContent === 'Commandes : en attente') {
+          debug.textContent = 'Moteur 3D non démarré · chargement du module à vérifier';
+        }
+      }, 5000);
+    });
+  </script>
   <script type="module">
     import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
