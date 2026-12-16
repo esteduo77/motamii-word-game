@@ -444,7 +444,9 @@
     function updatePlayerIslandSurface(bob = 0) {
       playerIslandNormal.set(Math.cos(playerIslandLatitude)*Math.cos(playerIslandLongitude), Math.sin(playerIslandLatitude), Math.cos(playerIslandLatitude)*Math.sin(playerIslandLongitude)).normalize();
       island.position.copy(playerIslandNormal).multiplyScalar(37.72 + bob);
-      island.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), playerIslandNormal);
+      // L'île reste horizontale dans le monde, même sur le flanc de la planète.
+      // Sa rotation locale compense celle du globe, sans changer sa position sur l'océan.
+      island.quaternion.copy(currentGroup.quaternion).invert();
     }
     updatePlayerIslandSurface();
     currentGroup.add(island);
@@ -1947,6 +1949,8 @@
       planet.rotation.y += dt * (Math.PI * 2 / DAY_LENGTH_SECONDS);
       ocean.rotation.y = planet.rotation.y;
       currentGroup.rotation.y = planet.rotation.y;
+      // Réappliquer la compensation après la rotation du globe pour garder le sol horizontal.
+      island.quaternion.copy(currentGroup.quaternion).invert();
       // Les repères météo restent fixés à leurs régions pendant la rotation.
       for (const marker of globalWeatherMarkers) {
         marker.group.rotation.y = Math.sin(clock.elapsedTime*.35 + marker.phase)*.12;
