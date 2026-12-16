@@ -738,7 +738,10 @@
         for (const savedObject of (Array.isArray(snapshot.placedObjects) ? snapshot.placedObjects : []).slice(0,500)) {
           const restored = restorePlacedObject(savedObject,island);
           if (restored) {
-            if (restored.userData.conveyor) restored.userData.cargo = [];
+            if (restored.userData.conveyor) {
+              restored.userData.cargo = restored.children.filter(child => typeof child.userData.cargoType === 'string').map(mesh => ({ mesh, type: mesh.userData.cargoType }));
+              restored.userData.cargo = restored.userData.cargo.slice(0, 6);
+            }
             placedBlocks.push(restored);
           }
         }
@@ -749,7 +752,7 @@
     }
     saveProgressButton.addEventListener('click', () => {
       saveProgress();
-      buildStatus.textContent = 'Sauvegarde effectuée sur cet appareil : inventaire, énergie, position, constructions et cultures. Attention : les objets transportés et certains états internes des machines ne sont pas encore restaurés.';
+      buildStatus.textContent = 'Sauvegarde effectuée sur cet appareil : inventaire, énergie, position, constructions, cultures, batteries, réservoirs et chargements des tapis.';
     });
     const buildMaterials = { grass, soil, stone, water, wood, concrete, sand, glass, plank: wood, brick: concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     // Les portes et fenêtres sont assemblées avec des pièces en blocs.
@@ -883,6 +886,7 @@
       }
       inventory[type] -= 1; updateInventory();
       const cargo = new THREE.Group();
+      cargo.userData.cargoType = type;
       const cargoMaterial = buildMaterials[type] || wood;
       block(cargo, 0, 0, 0, .24, .20, .24, cargoMaterial);
       block(cargo, 0, .105, 0, .18, .018, .18, wheatGold, false);
@@ -912,6 +916,7 @@
       }
       storage[type] -= 1;
       const cargo = new THREE.Group();
+      cargo.userData.cargoType = type;
       const cargoMaterial = type === 'table' ? wood : (buildMaterials[type] || wood);
       if (type === 'table') {
         block(cargo, 0, 0, 0, .34, .12, .26, wood);
@@ -2068,6 +2073,7 @@
                 candidate.userData.cargo.length < 6);
               if (outputBelt) {
                 const output = new THREE.Group();
+                output.userData.cargoType = 'table';
                 block(output, 0, 0, 0, .34, .12, .26, wood);
                 block(output, -.12, -.10, -.08, .08, .20, .08, wood);
                 block(output, .12, -.10, -.08, .08, .20, .08, wood);
@@ -2166,6 +2172,7 @@
               if (crop && outputBelt) {
                 const type = crop.userData.cropType;
                 const cargo = new THREE.Group();
+                cargo.userData.cargoType = type;
                 const cargoMaterial = buildMaterials[type] || cropGreen;
                 block(cargo, 0, 0, 0, .24, .20, .24, cargoMaterial);
                 block(cargo, 0, .105, 0, .18, .018, .18, wheatGold, false);
@@ -2425,7 +2432,7 @@
     const progressRestored = restoreProgress();
     updateInventory();
     updateEnergy();
-    if (progressRestored) buildStatus.textContent = 'Progression restaurée : constructions et cultures retrouvées. Certains états internes des machines et objets sur les tapis ne sont pas encore restaurés.';
+    if (progressRestored) buildStatus.textContent = 'Progression restaurée : constructions, cultures, batteries, réservoirs et objets sur les tapis retrouvés. Les connexions entre machines et convoyeurs peuvent nécessiter une nouvelle association.';
     setInterval(saveProgress, 8000);
     addEventListener('pagehide', saveProgress);
     animate();
