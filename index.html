@@ -373,7 +373,7 @@
       spaceView = !spaceView;
       spaceViewButton.textContent = spaceView ? '🏝️ Retour sur l’île' : '🌌 Vue planète entière';
       spaceZoomPanel.hidden = !spaceView;
-      scene.fog = spaceView ? null : new THREE.Fog(0x9bd9ef, 85, 230);
+      scene.fog = spaceView ? new THREE.Fog(0x9bd9ef, 1000, 1600) : new THREE.Fog(0x9bd9ef, 85, 230);
       horizonSea.visible = !spaceView;
       if (spaceView) { yaw = .55; pitch = .22; }
     });
