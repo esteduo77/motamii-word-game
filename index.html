@@ -218,7 +218,7 @@
     // Les îles des joueurs flottent à la surface de cette mer.
     const ocean = new THREE.Mesh(
       new THREE.SphereGeometry(37.8, 96, 64),
-      new THREE.MeshStandardMaterial({ color:0x167da8, roughness:.34, metalness:.08, emissive:0x062b45, emissiveIntensity:.18, transparent:true, opacity:.48, depthWrite:false })
+      new THREE.MeshStandardMaterial({ color:0x167da8, roughness:.34, metalness:.08, emissive:0x062b45, emissiveIntensity:.12, transparent:true, opacity:.36, depthWrite:false, side:THREE.FrontSide })
     );
     // L'océan est une enveloppe translucide : le globe terrestre reste visible dessous en vue espace.
     ocean.renderOrder = 2;
@@ -411,8 +411,17 @@
       horizonSea.visible = !spaceView;
       // Vue île : masquer le globe et sa sphère courbe ; l'horizon marin plat
       // donne une mer visuellement infinie. Vue espace : révéler la planète.
-      ocean.visible = false;
+      ocean.visible = spaceView;
       planet.visible = spaceView;
+      // Les îles voisines, les courants et les repères météo sont réservés à la vue planète.
+      // On conserve uniquement l'île du joueur en vue locale.
+      for (const worldObject of currentGroup.children) {
+        if (worldObject !== island) worldObject.visible = spaceView;
+      }
+      // Les astres et les étoiles appartiennent uniquement au décor spatial.
+      stars.visible = spaceView;
+      moon.visible = spaceView;
+      sunVisual.visible = spaceView;
       // L'île construite par le joueur devient un minuscule repère à l'échelle du globe.
       island.scale.setScalar(spaceView ? .13 : 1);
       player.visible = !spaceView;
