@@ -101,6 +101,7 @@
       <button data-material="wire" class="material" type="button">Câble électrique</button>
       <button data-material="transformer" class="material" type="button">Transformateur</button>
       <button data-material="powerline" class="material" type="button">Ligne haute tension</button>
+      <button data-material="pylon" class="material" type="button">Pylône électrique</button>
       <button data-material="undergroundWire" class="material" type="button">Câble souterrain</button>
       <button data-material="substation" class="material" type="button">Sous-station électrique</button>
       <button data-material="switch" class="material" type="button">Interrupteur</button>
@@ -1405,6 +1406,51 @@
         cable.userData.buildingPart = 'wire';
         placedBlocks.push(cable);
         buildStatus.textContent = 'Câble électrique posé ! Relie visuellement tes installations.';
+      } else if (selectedMaterial === 'pylon') {
+        const pylon = new THREE.Group();
+        pylon.position.set(x, .2, z);
+        island.add(pylon);
+        const beam = (a, b, thickness = .075) => {
+          const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
+          const direction = end.clone().sub(start);
+          const bar = block(pylon, ...start.clone().add(end).multiplyScalar(.5).toArray(), thickness, direction.length(), thickness, turbineHub);
+          bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+          return bar;
+        };
+        // Quatre pieds évasés et des diagonales croisées forment un pylône treillis.
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+          beam([sx * .78, .08, sz * .62], [sx * .38, 2.72, sz * .34], .09);
+        }
+        for (const y of [.48, 1.12, 1.78, 2.42]) {
+          const width = .78 - (y / 2.72) * .40;
+          const depth = .62 - (y / 2.72) * .28;
+          beam([-width,y,-depth],[width,y,-depth],.065);
+          beam([-width,y,depth],[width,y,depth],.065);
+          beam([-width,y,-depth],[-width,y,depth],.065);
+          beam([width,y,-depth],[width,y,depth],.065);
+        }
+        for (const y of [.25, .92, 1.58, 2.22]) {
+          const width = .78 - (y / 2.72) * .40;
+          const depth = .62 - (y / 2.72) * .28;
+          beam([-width,y,-depth],[width,y + .66,-depth],.045);
+          beam([width,y,depth],[-width,y + .66,depth],.045);
+          beam([-width,y,depth],[width,y + .66,depth],.045);
+          beam([width,y,-depth],[-width,y + .66,-depth],.045);
+        }
+        for (const armY of [2.28, 2.55]) {
+          beam([-1.28,armY,0],[1.28,armY,0],.085);
+          for (const side of [-1,0,1]) {
+            block(pylon, side * .88, armY - .16, 0, .09, .30, .09, turbineWhite);
+            block(pylon, side * .88, armY - .32, 0, .16, .07, .16, wireMaterial);
+          }
+        }
+        block(pylon, 0, 2.82, 0, .22, .18, .22, turbineHub);
+        pylon.userData.electricWire = true;
+        pylon.userData.electricHighVoltage = true;
+        pylon.userData.playerPlaced = true;
+        pylon.userData.buildingPart = 'pylon';
+        placedBlocks.push(pylon);
+        buildStatus.textContent = 'Pylône haute tension posé ! Relie-le aux autres pylônes et aux sous-stations pour prolonger ton réseau.';
       } else if (selectedMaterial === 'undergroundWire') {
         const cable = new THREE.Group();
         cable.position.set(x, .2, z);
