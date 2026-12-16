@@ -746,6 +746,15 @@
               restored.userData.cargo = restored.userData.cargo.slice(0, 6);
             }
             placedBlocks.push(restored);
+            restored.traverse(part => {
+              const role = part.userData && part.userData.runtimeRole;
+              if (role === 'chargeGauge') restored.userData.chargeGauge = part;
+              else if (role === 'waterGauge') restored.userData.waterGauge = part;
+              else if (role === 'workshopLight') restored.userData.workshopLight = part;
+              else if (role === 'machineRotor') restored.userData.machineRotor = part;
+            });
+            if (restored.userData.chargeGauge && Number.isFinite(restored.userData.charge)) restored.userData.chargeGauge.scale.x = Math.max(.02, restored.userData.charge / (restored.userData.capacity || 100));
+            if (restored.userData.waterGauge && Number.isFinite(restored.userData.storedWater)) restored.userData.waterGauge.scale.y = Math.max(.02, restored.userData.storedWater / (restored.userData.capacity || 10));
             if (restored.userData.saveId) restoredById.set(restored.userData.saveId, restored);
           }
         }
@@ -1524,7 +1533,7 @@
         block(workshop, -.24, .73, -.18, .16, .14, .16, tomatoRed);
         block(workshop, .24, .73, -.18, .16, .14, .16, turbineHub);
         const statusLight = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 8), new THREE.MeshStandardMaterial({ color: 0x52616a, emissive: 0x000000 }));
-        statusLight.position.set(0, .78, .38); workshop.add(statusLight);
+        statusLight.position.set(0, .78, .38); statusLight.userData.runtimeRole = 'workshopLight'; workshop.add(statusLight);
         workshop.userData.electricWorkshop = true; workshop.userData.workshopTimer = 0; workshop.userData.inputWood = 0;
         workshop.userData.workshopLight = statusLight;
         workshop.userData.playerPlaced = true; workshop.userData.buildingPart = 'workshop';
@@ -1542,6 +1551,7 @@
         machine.userData.productionMachine = true; machine.userData.machineKind = 'composter';
         machine.userData.inputType = 'crop'; machine.userData.inputCount = 0;
         machine.userData.outputType = 'fertilizer'; machine.userData.machineTimer = 0;
+        drum.userData.runtimeRole = 'machineRotor'; light.userData.runtimeRole = 'workshopLight';
         machine.userData.machineRotor = drum; machine.userData.workshopLight = light;
         machine.userData.playerPlaced = true; machine.userData.buildingPart = 'composter';
         placedBlocks.push(machine);
@@ -1593,6 +1603,7 @@
         const chargeMaterial = new THREE.MeshStandardMaterial({ color: 0x54d889, emissive: 0x176b38, emissiveIntensity: .35 });
         const chargeGauge = block(battery, 0, .18, .222, .30, .04, .025, chargeMaterial, false);
         battery.userData.electricBattery = true; battery.userData.charge = 0;
+        chargeGauge.userData.runtimeRole = 'chargeGauge';
         battery.userData.capacity = 100; battery.userData.chargeGauge = chargeGauge;
         battery.userData.playerPlaced = true; battery.userData.buildingPart = 'battery';
         placedBlocks.push(battery);
@@ -1831,6 +1842,7 @@
         );
         waterGauge.position.y = .12;
         tank.add(waterGauge);
+        waterGauge.userData.runtimeRole = 'waterGauge';
         tank.userData.waterGauge = waterGauge;
         tank.userData.playerPlaced = true;
         tank.userData.waterTank = true;
