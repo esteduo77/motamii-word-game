@@ -2769,7 +2769,7 @@
       moon.position.copy(planetCenter).addScaledVector(sunDirection, -62);
       moon.position.y += 8;
       const islandWorldPosition = island.getWorldPosition(new THREE.Vector3());
-      const islandWorldNormal = islandWorldPosition.sub(planetCenter).normalize();
+      const islandWorldNormal = islandWorldPosition.clone().sub(planetCenter).normalize();
       const sunHeight = islandWorldNormal.dot(sunDirection);
       const daylight = THREE.MathUtils.smoothstep(sunHeight, -.12, .18);
       moon.rotation.y += dt * .08;
