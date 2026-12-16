@@ -404,7 +404,8 @@
       spaceView = !spaceView;
       spaceViewButton.textContent = spaceView ? '🏝️ Retour sur l’île' : '🌌 Vue planète entière';
       spaceZoomPanel.hidden = !spaceView;
-      scene.fog = spaceView ? new THREE.Fog(0x9bd9ef, 1000, 1600) : new THREE.Fog(0x9bd9ef, 85, 230);
+      scene.fog = spaceView ? new THREE.Fog(0x030611, 1000, 1600) : new THREE.Fog(0x9bd9ef, 85, 230);
+      scene.background.setHex(spaceView ? 0x030611 : 0x9bd9ef);
       horizonSea.visible = !spaceView;
       // L'île construite par le joueur devient un minuscule repère à l'échelle du globe.
       island.scale.setScalar(spaceView ? .13 : 1);
@@ -1949,8 +1950,15 @@
       const skyColor = new THREE.Color(0x101a38).lerp(new THREE.Color(0x9bd9ef), daylight);
       const horizonGlow = 1 - THREE.MathUtils.smoothstep(Math.abs(sunHeight), 0.02, 0.42);
       skyColor.lerp(new THREE.Color(0xf2a36f), horizonGlow * .72);
-      scene.background.copy(skyColor);
-      scene.fog.color.copy(skyColor);
+      // En vue planète, conserver un véritable fond spatial : le cycle jour/nuit
+      // ne doit modifier que l'éclairage du globe, jamais recolorer l'espace en bleu.
+      if (spaceView) {
+        scene.background.setHex(0x030611);
+        scene.fog.color.setHex(0x030611);
+      } else {
+        scene.background.copy(skyColor);
+        scene.fog.color.copy(skyColor);
+      }
       const minutes = Math.floor(((dayNightElapsed / DAY_LENGTH_SECONDS) * 24 * 60 + 360) % 1440);
       const hh = String(Math.floor(minutes / 60)).padStart(2, '0');
       const mm = String(minutes % 60).padStart(2, '0');
