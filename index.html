@@ -438,7 +438,16 @@
     }
 
     // Île flottante en couches de blocs.
-    const island = new THREE.Group(); scene.add(island);
+    const island = new THREE.Group();
+    let playerIslandLatitude = .12, playerIslandLongitude = 1.15;
+    const playerIslandNormal = new THREE.Vector3();
+    function updatePlayerIslandSurface(bob = 0) {
+      playerIslandNormal.set(Math.cos(playerIslandLatitude)*Math.cos(playerIslandLongitude), Math.sin(playerIslandLatitude), Math.cos(playerIslandLatitude)*Math.sin(playerIslandLongitude)).normalize();
+      island.position.copy(playerIslandNormal).multiplyScalar(37.72 + bob);
+      island.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), playerIslandNormal);
+    }
+    updatePlayerIslandSurface();
+    currentGroup.add(island);
     // Sous-face en terrasses : le dessous s'amincit vers la pointe immergée.
     block(island, 0, -1.34, 0, 8.8, .68, 7.6, soil);
     block(island, 0, -.88, 0, 11.8, .62, 10.2, soil);
@@ -484,7 +493,7 @@
     }
 
     // Un petit personnage voxel.
-    const player = new THREE.Group(); scene.add(player);
+    const player = new THREE.Group(); island.add(player);
     const skin = mat(0xf0bd91), shirt = mat(0x5c75d6), pants = mat(0x34445e), dark = mat(0x263344);
     block(player, 0, .92, 0, .62, .72, .38, shirt);
     block(player, 0, 1.48, 0, .48, .48, .45, skin);
@@ -503,7 +512,7 @@
       block(c, 0, 0, 0, 2.4, .55, .8, cloudMat, false);
       block(c, -.65, .25, 0, 1.1, .5, .8, cloudMat, false);
       c.position.set(-13 + i * 7, 7 + (i % 2), -9 - (i % 3) * 4);
-      scene.add(c); clouds.push(c);
+      island.add(c); clouds.push(c);
     }
 
     // Météo locale de démonstration : les précipitations changent selon la région choisie.
@@ -520,20 +529,37 @@
     const weatherMaterial = new THREE.PointsMaterial({ color:0xbfeaff, size:.075, transparent:true, opacity:.8, depthWrite:false });
     const weatherParticles = new THREE.Points(weatherGeometry, weatherMaterial);
     weatherParticles.visible = false;
-    scene.add(weatherParticles);
+    island.add(weatherParticles);
     const climateRegions = {
-      north: { name:'Nord froid', sequence:['neige','nuageux','clair'], temperature:'-8 à 5 °C' },
-      south: { name:'Sud chaud', sequence:['pluie','clair','nuageux'], temperature:'22 à 36 °C' },
-      east: { name:'Est tempéré', sequence:['clair','pluie','nuageux'], temperature:'10 à 22 °C' },
-      west: { name:'Ouest sec', sequence:['vent','clair','nuageux'], temperature:'18 à 32 °C' }
+      north: { name:'Nord froid', sequence:['neige','nuageux','vent','clair'], temperature:'-8 à 5 °C', weights:[.34,.34,.22,.10] },
+      south: { name:'Sud tropical', sequence:['pluie','nuageux','clair','vent'], temperature:'22 à 36 °C', weights:[.38,.22,.30,.10] },
+      east: { name:'Est tempéré', sequence:['clair','nuageux','pluie','vent'], temperature:'10 à 22 °C', weights:[.34,.30,.26,.10] },
+      west: { name:'Ouest aride', sequence:['clair','vent','nuageux','pluie'], temperature:'18 à 32 °C', weights:[.48,.28,.18,.06] }
     };
-    let activeRegion = 'east', weatherIndex = 0, weatherElapsed = 0;
+    let activeRegion = 'east', weatherIndex = 0, weatherElapsed = 0, nextWeatherChange = 75;
     const dayNightInfo = document.getElementById('dayNightInfo');
     const DAY_LENGTH_SECONDS = 24 * 60; // Un cycle complet dure 24 minutes réelles.
     let dayNightElapsed = DAY_LENGTH_SECONDS * .25; // Commence à midi.
     function setClimateRegion(region) {
       activeRegion = climateRegions[region] ? region : 'east';
-      weatherIndex = 0; weatherElapsed = 0;
+      weatherIndex = Math.floor(Math.random() * climateRegions[activeRegion].sequence.length);
+      weatherElapsed = 0; nextWeatherChange = 75 + Math.random() * 105;
+      updateWeatherDisplay();
+    }
+    function climateRegionAt(latitude, longitude) {
+      if (latitude > .66) return 'north';
+      if (latitude < -.66) return 'south';
+      const wrapped = Math.atan2(Math.sin(longitude), Math.cos(longitude));
+      return wrapped > .45 && wrapped < 2.45 ? 'east' : 'west';
+    }
+    function chooseNextWeather() {
+      const weights = climateRegions[activeRegion].weights;
+      let pick = Math.random() * weights.reduce((sum,value) => sum + value, 0);
+      for (let i = 0; i < weights.length; i++) {
+        pick -= weights[i];
+        if (pick <= 0) { weatherIndex = i; break; }
+      }
+      weatherElapsed = 0; nextWeatherChange = 75 + Math.random() * 105;
       updateWeatherDisplay();
     }
     function updateWeatherDisplay() {
@@ -546,11 +572,17 @@
       weatherParticles.visible = weather === 'pluie' || weather === 'neige' || weather === 'vent';
       weatherMaterial.opacity = weather === 'vent' ? .42 : .8;
       sun.userData.weatherDimmer = weather === 'nuageux' || weather === 'pluie' || weather === 'neige' ? .62 : 1;
-      scene.fog.color.setHex(weather === 'neige' ? 0xd9e8ef : weather === 'vent' ? 0xd9c89f : 0x9bd9ef);
-      scene.background.setHex(weather === 'neige' ? 0xb9d2df : weather === 'vent' ? 0xd8c69e : 0x9bd9ef);
+      if (!spaceView) {
+        const sky = weather === 'pluie' ? 0x71879a : weather === 'neige' ? 0xb9cbd8 : weather === 'nuageux' ? 0x9eafb8 : weather === 'vent' ? 0xc3b99e : 0x9bd9ef;
+        scene.fog.color.setHex(sky); scene.background.setHex(sky);
+      }
+      clouds.forEach(cloud => cloud.traverse(part => {
+        if (part.material && part.material.color) part.material.color.setHex(weather === 'pluie' ? 0x71808d : weather === 'nuageux' ? 0xb8c3ca : 0xffffff);
+      }));
     }
-    regionSelect.addEventListener('change', () => setClimateRegion(regionSelect.value));
-    setClimateRegion(regionSelect.value);
+    regionSelect.disabled = true;
+    regionSelect.setAttribute('aria-label','Région climatique déterminée automatiquement par la navigation');
+    setClimateRegion(climateRegionAt(playerIslandLatitude, playerIslandLongitude));
 
     let yaw = 0, pitch = .22, moveX = 0, moveY = 0, vertical = 0;
     const clock = new THREE.Clock();
@@ -608,7 +640,7 @@
     addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; });
     addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
     document.getElementById('jump').addEventListener('pointerdown', () => {
-      if (player.position.y <= island.position.y + .21 && energy >= 10) { vertical = 5.2; energy -= 10; updateEnergy(); }
+      if (player.position.y <= .21 && energy >= 10) { vertical = 5.2; energy -= 10; updateEnergy(); }
       else if (energy < 10) buildStatus.textContent = 'Pas assez d’énergie pour sauter : utilise un aliment fabriqué.';
     });
 
@@ -1121,7 +1153,9 @@
         }
         return;
       }
-      const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(island.position.y + .2));
+      const islandUp = new THREE.Vector3(0,1,0).applyQuaternion(island.getWorldQuaternion(new THREE.Quaternion())).normalize();
+      const islandSurfacePoint = island.localToWorld(new THREE.Vector3(0,.2,0));
+      const ground = new THREE.Plane().setFromNormalAndCoplanarPoint(islandUp, islandSurfacePoint);
       const groundHit = new THREE.Vector3();
       if (!raycaster.ray.intersectPlane(ground, groundHit)) return;
       let surfaceY = .2;
@@ -1889,11 +1923,12 @@
         player.rotation.y = Math.atan2(dx, dz);
         energy = Math.max(0, energy - dt * 1.2);
       }
-      vertical -= 12 * dt; player.position.y = Math.max(island.position.y + .2, player.position.y + vertical * dt);
-      if (player.position.y <= island.position.y + .201) vertical = 0;
-      const previousIslandBob = island.position.y;
-      island.position.y = Math.sin(clock.elapsedTime * .55) * .12;
-      player.position.y += island.position.y - previousIslandBob;
+      vertical -= 12 * dt; player.position.y = Math.max(.2, player.position.y + vertical * dt);
+      if (player.position.y <= .201) vertical = 0;
+      const islandBob = Math.sin(clock.elapsedTime * .55) * .12;
+      playerIslandLongitude = (playerIslandLongitude + dt * .0018) % (Math.PI * 2);
+      playerIslandLatitude = THREE.MathUtils.clamp(playerIslandLatitude + Math.sin(clock.elapsedTime * .018) * dt * .00045, -.92, .92);
+      updatePlayerIslandSurface(islandBob);
       shoreWaves.forEach((wave,index) => {
         const pulse = .9 + Math.sin(clock.elapsedTime*1.7 + index*.65)*.12;
         wave.scale.setScalar(pulse);
@@ -1920,6 +1955,11 @@
             Math.cos(latitude) * Math.sin(longitude) * radius
           );
         });
+      }
+      const detectedRegion = climateRegionAt(playerIslandLatitude, playerIslandLongitude);
+      if (detectedRegion !== activeRegion) {
+        regionSelect.value = detectedRegion;
+        setClimateRegion(detectedRegion);
       }
       for (const oceanIsland of nearbyOceanIslands) {
         oceanIsland.longitude = (oceanIsland.longitude + dt * oceanIsland.speed) % (Math.PI * 2);
@@ -2301,11 +2341,7 @@
       }
       clouds.forEach((c, i) => { c.position.x += dt * (.12 + i * .015); if (c.position.x > 18) c.position.x = -18; });
       weatherElapsed += dt;
-      if (weatherElapsed >= 24) {
-        weatherElapsed = 0;
-        weatherIndex = (weatherIndex + 1) % climateRegions[activeRegion].sequence.length;
-        updateWeatherDisplay();
-      }
+      if (weatherElapsed >= nextWeatherChange) chooseNextWeather();
       const currentWeather = climateRegions[activeRegion].sequence[weatherIndex];
       const particlePositions = weatherGeometry.attributes.position;
       for (let i = 0; i < particlePositions.count; i++) {
@@ -2318,7 +2354,8 @@
       }
       particlePositions.needsUpdate = true;
 
-      const target = spaceView ? planetCenter : new THREE.Vector3(player.position.x, player.position.y + 1.15, player.position.z);
+      const playerWorldPosition = player.getWorldPosition(new THREE.Vector3());
+      const target = spaceView ? planetCenter : playerWorldPosition.add(new THREE.Vector3(0,1.15,0));
       const distance = spaceView ? spaceCameraDistance : 6.8, horizontal = Math.cos(pitch) * distance;
       const desired = new THREE.Vector3(
         target.x - Math.sin(yaw) * horizontal,
