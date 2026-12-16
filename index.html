@@ -282,6 +282,7 @@
       foliage.position.set(.15,.99,0); islandGroup.add(foliage);
       const normal = new THREE.Vector3(Math.cos(latitude)*Math.cos(longitude),Math.sin(latitude),Math.cos(latitude)*Math.sin(longitude)).normalize();
       islandGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
+      islandGroup.scale.setScalar([.86,1.02,.92,1.12,.9,1.05,.82,1.08][index]);
       islandGroup.position.copy(normal).multiplyScalar(37.72);
       currentGroup.add(islandGroup);
       nearbyOceanIslands.push({ group:islandGroup, latitude, longitude, speed:[.018,.012,.024,.016,.02,.014,.019,.013][index], name:nearbyIslandNames[index] });
@@ -374,7 +375,10 @@
 
     // Île flottante en couches de blocs.
     const island = new THREE.Group(); scene.add(island);
-    block(island, 0, -0.85, 0, 15, 1.8, 13, soil);
+    // Sous-face en terrasses : le dessous s'amincit vers la pointe immergée.
+    block(island, 0, -1.34, 0, 8.8, .68, 7.6, soil);
+    block(island, 0, -.88, 0, 11.8, .62, 10.2, soil);
+    block(island, 0, -.38, 0, 14.5, .52, 12.2, soil);
     block(island, 0, 0.08, 0, 15.4, 0.22, 13.4, grass);
     for (let i = 0; i < 13; i++) {
       const x = (Math.random() - .5) * 13.8, z = (Math.random() - .5) * 11.8;
@@ -1020,6 +1024,7 @@
       if (selectedMaterial === 'tilled') {
         const plot = block(island, x, .27, z, .62, .12, .62, tilled);
         plot.userData.playerPlaced = true;
+        plot.userData.buildingPart = 'tilled';
         placedBlocks.push(plot);
         buildStatus.textContent = 'Parcelle labourée !';
       } else if (['wheat', 'tomato', 'pumpkin', 'sugarcane', 'carrot'].includes(selectedMaterial)) {
