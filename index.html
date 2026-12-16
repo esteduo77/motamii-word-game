@@ -64,6 +64,11 @@
         <option value="0">Île des Vents</option>
         <option value="1">Île Corail</option>
         <option value="2">Île des Brumes</option>
+        <option value="3">Île Émeraude</option>
+        <option value="4">Île des Pins</option>
+        <option value="5">Île Dorée</option>
+        <option value="6">Île Boréale</option>
+        <option value="7">Île Azur</option>
       </select>
       <button id="currentRouteButton" type="button">🧭 Suivre le courant</button>
       <span id="navigationInfo">Navigation : sélectionne une île sur l'océan.</span>
@@ -262,8 +267,8 @@
     const nearbyOceanIslands = [];
     const nearbyIslandNames = ['Île des Vents','Île Corail','Île des Brumes','Île Émeraude','Île des Pins','Île Dorée','Île Boréale','Île Azur'];
     const nearbyIslandCoordinates = [
-      [-.82,.35],[-.55,1.05],[-.22,.55],[.18,1.12],
-      [.52,.42],[.78,1.18],[-.12,1.72],[.34,2.02]
+      [-.72,3.25],[-.52,3.62],[-.25,3.98],[.08,4.32],
+      [.38,4.68],[.65,5.02],[-.05,5.35],[.28,5.68]
     ];
     nearbyIslandCoordinates.forEach(([latitude, longitude], index) => {
       const islandGroup = new THREE.Group();
@@ -380,6 +385,21 @@
     for (let i = 0; i < 12; i++) {
       const a = i / 12 * Math.PI * 2;
       block(island, Math.cos(a) * 5.2, -1.35 - Math.random() * .5, Math.sin(a) * 4.4, .8, .7, .8, stone);
+    }
+
+    // Écume et petites vagues au contact de la ligne de flottaison.
+    const shoreWaves = [];
+    const foamMaterial = new THREE.MeshBasicMaterial({ color:0xd9fbff, transparent:true, opacity:.58 });
+    const foamGeometry = new THREE.TorusGeometry(.58,.035,5,20);
+    for (const [x,z] of [[-7.5,-5.8],[-4,-6.5],[0,-6.7],[4,-6.5],[7.5,-5.8],[7.8,-2.5],[7.8,2.5],[7.5,5.8],[4,6.5],[0,6.7],[-4,6.5],[-7.5,5.8],[-7.8,2.5],[-7.8,-2.5]]) {
+      const wave = new THREE.Mesh(foamGeometry, foamMaterial);
+      const surfaceY = -38 + Math.sqrt(Math.max(0,37.8*37.8-x*x-z*z));
+      const normal = new THREE.Vector3(x,surfaceY+38,z).normalize();
+      wave.position.set(x,surfaceY+.035,z);
+      wave.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+      wave.rotateZ(Math.PI/2);
+      island.add(wave);
+      shoreWaves.push(wave);
     }
 
     // Arbres cubiques et fleurs.
@@ -1701,6 +1721,11 @@
       const previousIslandBob = island.position.y;
       island.position.y = Math.sin(clock.elapsedTime * .55) * .12;
       player.position.y += island.position.y - previousIslandBob;
+      shoreWaves.forEach((wave,index) => {
+        const pulse = .9 + Math.sin(clock.elapsedTime*1.7 + index*.65)*.12;
+        wave.scale.setScalar(pulse);
+        wave.material.opacity = .42 + (Math.sin(clock.elapsedTime*1.7 + index*.65)+1)*.12;
+      });
       // Rotation continue de la planète et cycle jour/nuit synchronisé.
       const dayAngle = (dayNightElapsed / DAY_LENGTH_SECONDS) * Math.PI * 2;
       planet.rotation.y += dt * (Math.PI * 2 / DAY_LENGTH_SECONDS);
