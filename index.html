@@ -84,7 +84,8 @@
         <option value="east" selected>Est — tempéré</option>
         <option value="west">Ouest — sec</option>
       </select>
-      <span id="weatherInfo">Météo : 🌤️ temps clair</span>
+      <span id="weatherLocationInfo" style="display:block;font-size:10px;color:#456477;padding-top:3px">Météo réelle · recherche de la capitale…</span>
+      <span id="weatherInfo">Météo : chargement…</span>
       <span id="dayNightInfo">☀️ Jour · 12:00</span>
       <span id="currentInfo">🌊 Courants marins : 8 flux + 4 traversées · météo mondiale</span>
       <div id="electricDashboard"><strong>⚡ Réseau électrique</strong><span id="electricProduction">Production : 0 W</span><span id="electricConsumption">Consommation : 0 / 0 W</span><span id="electricStorage">Batteries : 0 / 0</span><span id="electricMeterInfo">Compteurs : aucun</span><span id="electricStatus">Aucun réseau détecté</span></div>
@@ -733,9 +734,96 @@
       island.add(c); clouds.push(c);
     }
 
-    // Météo locale de démonstration : les précipitations changent selon la région choisie.
+    // Météo réelle de la capitale du pays détecté depuis la langue/région du navigateur.
+    // Aucune géolocalisation précise ni permission de position n'est demandée.
     const regionSelect = document.getElementById('regionSelect');
     const weatherInfo = document.getElementById('weatherInfo');
+    const weatherLocationInfo = document.getElementById('weatherLocationInfo');
+    let liveWeather = null;
+    const countryCapitals = {
+      FR:['France','Paris',48.8566,2.3522], BE:['Belgique','Bruxelles',50.8503,4.3517],
+      CH:['Suisse','Berne',46.9480,7.4474], LU:['Luxembourg','Luxembourg',49.6116,6.1319],
+      MC:['Monaco','Monaco',43.7384,7.4246], DE:['Allemagne','Berlin',52.5200,13.4050],
+      ES:['Espagne','Madrid',40.4168,-3.7038], PT:['Portugal','Lisbonne',38.7223,-9.1393],
+      IT:['Italie','Rome',41.9028,12.4964], GB:['Royaume-Uni','Londres',51.5072,-0.1276],
+      IE:['Irlande','Dublin',53.3498,-6.2603], NL:['Pays-Bas','Amsterdam',52.3676,4.9041],
+      AT:['Autriche','Vienne',48.2082,16.3738], PL:['Pologne','Varsovie',52.2297,21.0122],
+      CZ:['Tchéquie','Prague',50.0755,14.4378], SK:['Slovaquie','Bratislava',48.1486,17.1077],
+      HU:['Hongrie','Budapest',47.4979,19.0402], RO:['Roumanie','Bucarest',44.4268,26.1025],
+      BG:['Bulgarie','Sofia',42.6977,23.3219], GR:['Grèce','Athènes',37.9838,23.7275],
+      SE:['Suède','Stockholm',59.3293,18.0686], NO:['Norvège','Oslo',59.9139,10.7522],
+      DK:['Danemark','Copenhague',55.6761,12.5683], FI:['Finlande','Helsinki',60.1699,24.9384],
+      IS:['Islande','Reykjavik',64.1466,-21.9426], UA:['Ukraine','Kyiv',50.4501,30.5234],
+      US:['États-Unis','Washington',38.9072,-77.0369], CA:['Canada','Ottawa',45.4215,-75.6972],
+      MX:['Mexique','Mexico',19.4326,-99.1332], BR:['Brésil','Brasília',-15.7939,-47.8828],
+      AR:['Argentine','Buenos Aires',-34.6037,-58.3816], CL:['Chili','Santiago',-33.4489,-70.6693],
+      CO:['Colombie','Bogotá',4.7110,-74.0721], PE:['Pérou','Lima',-12.0464,-77.0428],
+      MA:['Maroc','Rabat',34.0209,-6.8416], DZ:['Algérie','Alger',36.7538,3.0588],
+      TN:['Tunisie','Tunis',36.8065,10.1815], SN:['Sénégal','Dakar',14.7167,-17.4677],
+      CI:['Côte d’Ivoire','Yamoussoukro',6.8276,-5.2893], CM:['Cameroun','Yaoundé',3.8480,11.5021],
+      NG:['Nigeria','Abuja',9.0765,7.3986], KE:['Kenya','Nairobi',-1.2921,36.8219],
+      ZA:['Afrique du Sud','Pretoria',-25.7479,28.2293], EG:['Égypte','Le Caire',30.0444,31.2357],
+      TR:['Turquie','Ankara',39.9334,32.8597], RU:['Russie','Moscou',55.7558,37.6173],
+      IN:['Inde','New Delhi',28.6139,77.2090], PK:['Pakistan','Islamabad',33.6844,73.0479],
+      BD:['Bangladesh','Dacca',23.8103,90.4125], CN:['Chine','Pékin',39.9042,116.4074],
+      JP:['Japon','Tokyo',35.6762,139.6503], KR:['Corée du Sud','Séoul',37.5665,126.9780],
+      TH:['Thaïlande','Bangkok',13.7563,100.5018], VN:['Viêt Nam','Hanoï',21.0278,105.8342],
+      SG:['Singapour','Singapour',1.3521,103.8198], MY:['Malaisie','Kuala Lumpur',3.1390,101.6869],
+      ID:['Indonésie','Jakarta',-6.2088,106.8456], PH:['Philippines','Manille',14.5995,120.9842],
+      AU:['Australie','Canberra',-35.2809,149.1300], NZ:['Nouvelle-Zélande','Wellington',-41.2866,174.7756],
+      SA:['Arabie saoudite','Riyad',24.7136,46.6753], AE:['Émirats arabes unis','Abou Dabi',24.4539,54.3773],
+      QA:['Qatar','Doha',25.2854,51.5310], IL:['Israël','Jérusalem',31.7683,35.2137]
+    };
+    function getBrowserCountryCode() {
+      const locales = [...(navigator.languages || []), navigator.language || ''];
+      for (const locale of locales) {
+        const match = String(locale).match(/[-_]([A-Z]{2})(?:$|[-_])/i);
+        if (match && countryCapitals[match[1].toUpperCase()]) return match[1].toUpperCase();
+      }
+      return null;
+    }
+    function weatherDescription(code) {
+      if (code === 0) return ['☀️','ciel dégagé','clair'];
+      if (code === 1) return ['🌤️','peu nuageux','clair'];
+      if (code === 2) return ['⛅','partiellement nuageux','nuageux'];
+      if (code === 3) return ['☁️','couvert','nuageux'];
+      if (code === 45 || code === 48) return ['🌫️','brouillard','nuageux'];
+      if ([51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99].includes(code)) return ['🌧️','pluie ou averses','pluie'];
+      if ([71,73,75,77,85,86].includes(code)) return ['❄️','neige','neige'];
+      return ['🌤️','conditions variables','nuageux'];
+    }
+    function windDirectionName(degrees) {
+      return ['Nord','Nord-Est','Est','Sud-Est','Sud','Sud-Ouest','Ouest','Nord-Ouest'][Math.round(degrees / 45) % 8];
+    }
+    async function refreshLiveWeather() {
+      const countryCode = getBrowserCountryCode();
+      const capital = countryCode ? countryCapitals[countryCode] : null;
+      if (!capital) {
+        weatherLocationInfo.textContent = 'Météo réelle indisponible · région du navigateur non reconnue';
+        return;
+      }
+      const [country, city, latitude, longitude] = capital;
+      weatherLocationInfo.textContent = 'Météo réelle · ' + city + ' (' + country + ')';
+      try {
+        const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + latitude + '&longitude=' + longitude + '&current=temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_direction_10m,cloud_cover,is_day&timezone=auto';
+        const response = await fetch(url, { cache:'no-store' });
+        if (!response.ok) throw new Error('Weather service ' + response.status);
+        const data = await response.json();
+        if (!data.current) throw new Error('Current weather missing');
+        const current = data.current;
+        const [icon, description, type] = weatherDescription(current.weather_code);
+        const wind = Math.round(current.wind_speed_10m || 0);
+        liveWeather = {
+          type: wind >= 45 && type === 'clair' ? 'vent' : type,
+          text: icon + ' ' + description + ' · ' + Math.round(current.temperature_2m) + ' °C · vent ' + wind + ' km/h ' + windDirectionName(current.wind_direction_10m || 0) + ' · pluie ' + Number(current.precipitation || 0).toFixed(1) + ' mm'
+        };
+        weatherInfo.textContent = liveWeather.text;
+        updateWeatherDisplay();
+      } catch (error) {
+        weatherLocationInfo.textContent = 'Météo réelle · ' + city + ' · connexion météo indisponible';
+        console.warn('Motamii live weather:', error);
+      }
+    }
     const electricProductionInfo = document.getElementById('electricProduction');
     const electricConsumptionInfo = document.getElementById('electricConsumption');
     const electricStorageInfo = document.getElementById('electricStorage');
@@ -787,9 +875,10 @@
     }
     function updateWeatherDisplay() {
       const region = climateRegions[activeRegion];
-      const weather = region.sequence[weatherIndex];
+      const weather = liveWeather ? liveWeather.type : region.sequence[weatherIndex];
       const icons = { clair:'🌤️', pluie:'🌧️', neige:'❄️', nuageux:'☁️', vent:'💨' };
-      weatherInfo.textContent = region.name + ' · ' + icons[weather] + ' ' + weather + ' · ' + region.temperature;
+      if (liveWeather) weatherInfo.textContent = liveWeather.text;
+      else weatherInfo.textContent = region.name + ' · ' + icons[weather] + ' ' + weather + ' · ' + region.temperature;
       weatherMaterial.color.setHex(weather === 'neige' ? 0xf2fbff : weather === 'vent' ? 0xd8c28c : 0x9bdcff);
       weatherMaterial.size = weather === 'neige' ? .11 : .075;
       weatherParticles.visible = weather === 'pluie' || weather === 'neige' || weather === 'vent';
@@ -806,6 +895,8 @@
     regionSelect.disabled = true;
     regionSelect.setAttribute('aria-label','Région climatique déterminée automatiquement par la navigation');
     setClimateRegion(climateRegionAt(playerIslandLatitude, playerIslandLongitude));
+    refreshLiveWeather();
+    setInterval(refreshLiveWeather, 15 * 60 * 1000);
 
     let yaw = 0, pitch = .22, moveX = 0, moveY = 0, vertical = 0;
     const clock = new THREE.Clock();
@@ -3031,7 +3122,7 @@
       clouds.forEach((c, i) => { c.position.x += dt * (.12 + i * .015); if (c.position.x > 18) c.position.x = -18; });
       weatherElapsed += dt;
       if (weatherElapsed >= nextWeatherChange) chooseNextWeather();
-      const currentWeather = climateRegions[activeRegion].sequence[weatherIndex];
+      const currentWeather = liveWeather ? liveWeather.type : climateRegions[activeRegion].sequence[weatherIndex];
       const particlePositions = weatherGeometry.attributes.position;
       for (let i = 0; i < particlePositions.count; i++) {
         let x = particlePositions.getX(i), y = particlePositions.getY(i), z = particlePositions.getZ(i);
