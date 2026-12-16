@@ -49,6 +49,16 @@
     #navigationInfo { display:block; padding-top:4px; font-size:10px; }
     #islandNavControls { margin-top:6px; padding:7px; border:1px solid #9ab5c2; border-radius:9px; background:#eaf5f8e8; }
     #islandNavControls label { display:flex; justify-content:space-between; gap:6px; font-size:10px; font-weight:700; margin:3px 0; }
+    #islandSteeringWheel { position:relative; width:116px; height:116px; margin:7px auto 9px; border:5px solid #315d70; border-radius:50%; background:radial-gradient(circle at 50% 50%,#f4fbff 0 43%,#c7e2eb 44% 58%,#416e80 59% 64%,#e6f4f8 65%); box-shadow:inset 0 0 0 2px #fff,0 3px 7px #18394b55; touch-action:none; user-select:none; -webkit-user-select:none; cursor:grab; }
+    #islandSteeringWheel:active { cursor:grabbing; }
+    #islandSteeringWheel::before { content:''; position:absolute; inset:7px; border-radius:50%; background:repeating-conic-gradient(from -1deg,#52798a 0deg 1deg,transparent 1deg 15deg); mask:radial-gradient(circle,transparent 0 69%,#000 70%); pointer-events:none; }
+    #islandSteeringWheel .compassMark { position:absolute; z-index:2; color:#244b60; font:800 10px system-ui,sans-serif; transform:translate(-50%,-50%); pointer-events:none; }
+    #islandSteeringWheel .north { left:50%; top:13px; color:#b63838; }
+    #islandSteeringWheel .east { right:7px; top:50%; }
+    #islandSteeringWheel .south { left:50%; bottom:3px; }
+    #islandSteeringWheel .west { left:7px; top:50%; }
+    #islandSteeringNeedle { position:absolute; z-index:3; left:50%; top:50%; width:4px; height:42px; margin-left:-2px; margin-top:-39px; border-radius:5px 5px 1px 1px; background:linear-gradient(to top,#d34b36 0 50%,#315d70 50%); transform-origin:50% 39px; transform:rotate(0deg); pointer-events:none; box-shadow:0 0 2px #17364a; }
+    #islandSteeringHub { position:absolute; z-index:4; left:50%; top:50%; width:15px; height:15px; margin:-7.5px; border:2px solid #315d70; border-radius:50%; background:#f7fcff; box-shadow:0 1px 4px #18394b66; pointer-events:none; }
     #islandNavControls input[type="range"] { width:100%; margin:2px 0 5px; accent-color:#167b91; }
     #startIslandNav { width:100%; margin-top:3px; padding:7px; border:0; border-radius:8px; background:#167b91; color:white; font:700 11px system-ui,sans-serif; }
     #islandNavStatus { display:block; padding-top:4px; font-size:10px; line-height:1.35; }
@@ -92,8 +102,11 @@
       <button id="currentRouteButton" type="button">🧭 Suivre le courant</button>
       <span id="navigationInfo">Navigation : sélectionne une île sur l'océan.</span>
       <div id="islandNavControls">
-        <label for="islandHeading">Cap <span id="islandHeadingValue">000° · Nord</span></label>
-        <input id="islandHeading" type="range" min="0" max="359" value="0" step="1">
+        <label id="islandHeadingLabel">Molette de cap <span id="islandHeadingValue">000° · Nord</span></label>
+        <div id="islandSteeringWheel" role="slider" tabindex="0" aria-label="Molette de direction de l’île" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0">
+          <span class="compassMark north">N</span><span class="compassMark east">E</span><span class="compassMark south">S</span><span class="compassMark west">O</span>
+          <span id="islandSteeringNeedle"></span><span id="islandSteeringHub"></span>
+        </div>
         <label for="islandThrottle">Puissance <span id="islandThrottleValue">60 %</span></label>
         <input id="islandThrottle" type="range" min="0" max="100" value="60" step="5">
         <button id="startIslandNav" type="button">▶ Démarrer la navigation</button>
@@ -448,7 +461,8 @@
     let islandNavigationActive = false;
     let islandHeadingDegrees = 0;
     let islandThrottle = .6;
-    const islandHeadingInput = document.getElementById('islandHeading');
+    const islandSteeringWheel = document.getElementById('islandSteeringWheel');
+    const islandSteeringNeedle = document.getElementById('islandSteeringNeedle');
     const islandThrottleInput = document.getElementById('islandThrottle');
     const islandHeadingValue = document.getElementById('islandHeadingValue');
     const islandThrottleValue = document.getElementById('islandThrottleValue');
@@ -467,11 +481,12 @@
     function aimAtSelectedIsland() {
       const target = nearbyOceanIslands[Number(islandDestination.value)] || nearbyOceanIslands[0];
       islandHeadingDegrees = Math.round(bearingToIsland(target)) % 360;
-      islandHeadingInput.value = String(islandHeadingDegrees);
       refreshIslandNavigationUI();
     }
     function refreshIslandNavigationUI() {
       islandHeadingValue.textContent = String(islandHeadingDegrees).padStart(3,'0') + '° · ' + compassName(islandHeadingDegrees);
+      islandSteeringNeedle.style.transform = 'rotate(' + islandHeadingDegrees + 'deg)';
+      islandSteeringWheel.setAttribute('aria-valuenow', String(islandHeadingDegrees));
       islandThrottleValue.textContent = Math.round(islandThrottle*100) + ' %';
       startIslandNav.textContent = islandNavigationActive ? 'Ⅱ Mettre la navigation en pause' : '▶ Démarrer la navigation';
       const target = nearbyOceanIslands[Number(islandDestination.value)] || nearbyOceanIslands[0];
@@ -479,9 +494,28 @@
         ? 'En navigation vers ' + target.name + ' · cap ' + islandHeadingDegrees + '° · puissance ' + Math.round(islandThrottle*100) + ' %.'
         : 'Île à l’arrêt · ' + target.name + ' sélectionnée.';
     }
-    islandHeadingInput.addEventListener('input', () => {
-      islandHeadingDegrees = Number(islandHeadingInput.value);
+    function setIslandHeadingFromPointer(event) {
+      const rect = islandSteeringWheel.getBoundingClientRect();
+      const dx = event.clientX - (rect.left + rect.width / 2);
+      const dy = event.clientY - (rect.top + rect.height / 2);
+      islandHeadingDegrees = (Math.round(Math.atan2(dx, -dy) * 180 / Math.PI) + 360) % 360;
       refreshIslandNavigationUI();
+    }
+    islandSteeringWheel.addEventListener('pointerdown', event => {
+      event.preventDefault();
+      islandSteeringWheel.setPointerCapture(event.pointerId);
+      setIslandHeadingFromPointer(event);
+    });
+    islandSteeringWheel.addEventListener('pointermove', event => {
+      if (islandSteeringWheel.hasPointerCapture(event.pointerId)) setIslandHeadingFromPointer(event);
+    });
+    islandSteeringWheel.addEventListener('pointerup', event => {
+      if (islandSteeringWheel.hasPointerCapture(event.pointerId)) islandSteeringWheel.releasePointerCapture(event.pointerId);
+    });
+    islandSteeringWheel.addEventListener('pointercancel', () => {});
+    islandSteeringWheel.addEventListener('keydown', event => {
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') { event.preventDefault(); islandHeadingDegrees = (islandHeadingDegrees + 355) % 360; refreshIslandNavigationUI(); }
+      if (event.key === 'ArrowRight' || event.key === 'ArrowUp') { event.preventDefault(); islandHeadingDegrees = (islandHeadingDegrees + 5) % 360; refreshIslandNavigationUI(); }
     });
     islandThrottleInput.addEventListener('input', () => {
       islandThrottle = Number(islandThrottleInput.value)/100;
