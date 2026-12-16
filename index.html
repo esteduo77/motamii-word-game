@@ -749,7 +749,7 @@
     }
     saveProgressButton.addEventListener('click', () => {
       saveProgress();
-      buildStatus.textContent = 'Progression sauvegardée sur cet appareil (inventaire, énergie, position et région). Les constructions, machines et cultures sont aussi sauvegardées sur cet appareil.';
+      buildStatus.textContent = 'Sauvegarde effectuée sur cet appareil : inventaire, énergie, position, constructions et cultures. Attention : les objets transportés et certains états internes des machines ne sont pas encore restaurés.';
     });
     const buildMaterials = { grass, soil, stone, water, wood, concrete, sand, glass, plank: wood, brick: concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     // Les portes et fenêtres sont assemblées avec des pièces en blocs.
@@ -2425,7 +2425,7 @@
     const progressRestored = restoreProgress();
     updateInventory();
     updateEnergy();
-    if (progressRestored) buildStatus.textContent = 'Progression précédente restaurée. Les constructions ne sont pas encore sauvegardées.';
+    if (progressRestored) buildStatus.textContent = 'Progression restaurée : constructions et cultures retrouvées. Certains états internes des machines et objets sur les tapis ne sont pas encore restaurés.';
     setInterval(saveProgress, 8000);
     addEventListener('pagehide', saveProgress);
     animate();
