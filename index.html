@@ -118,6 +118,8 @@
       <button data-material="camera" class="material" type="button">Caméra de surveillance</button>
       <button id="electricMode" type="button">Actionner interrupteur</button>
       <button data-material="solar" class="material" type="button">Panneau solaire</button>
+      <button data-material="solarFarm" class="material" type="button">Centrale solaire industrielle</button>
+      <button data-material="windFarm" class="material" type="button">Parc éolien</button>
       <button data-material="wind" class="material" type="button">Éolienne</button>
       <button data-material="hydroPlant" class="material" type="button">Centrale hydraulique</button>
       <button data-material="irrigation" class="material" type="button">Canal d’irrigation</button>
@@ -1670,6 +1672,26 @@
         panel.userData.buildingPart = 'solar';
         placedBlocks.push(panel);
         buildStatus.textContent = 'Panneau solaire posé ! Il alimente les appareils reliés au réseau électrique.';
+      } else if (selectedMaterial === 'solarFarm') {
+        const farm = new THREE.Group();
+        farm.position.set(x, .2, z);
+        island.add(farm);
+        for (let row = 0; row < 3; row++) {
+          for (let col = 0; col < 3; col++) {
+            const panel = new THREE.Group();
+            panel.position.set((col - 1) * .78, .12, (row - 1) * .72);
+            farm.add(panel);
+            block(panel, 0, .20, 0, .68, .06, .56, solarCell);
+            block(panel, 0, .245, 0, .62, .018, .50, solarGrid, false);
+            const support = block(panel, 0, .08, 0, .08, .16, .08, turbineWhite);
+            panel.rotation.x = -.20;
+          }
+        }
+        farm.userData.electricSource = 'solarFarm';
+        farm.userData.playerPlaced = true;
+        farm.userData.buildingPart = 'solarFarm';
+        placedBlocks.push(farm);
+        buildStatus.textContent = 'Centrale solaire industrielle posée ! Elle produit jusqu’à 55 W pendant la journée.';
       } else if (selectedMaterial === 'wind') {
         const turbine = new THREE.Group();
         turbine.position.set(x, .2, z);
@@ -1692,6 +1714,32 @@
         turbine.userData.buildingPart = 'wind';
         placedBlocks.push(turbine);
         buildStatus.textContent = 'Éolienne posée ! Son rotor tourne et elle alimente les appareils reliés au réseau.';
+      } else if (selectedMaterial === 'windFarm') {
+        const farm = new THREE.Group();
+        farm.position.set(x, .2, z);
+        island.add(farm);
+        for (let turbineIndex = 0; turbineIndex < 3; turbineIndex++) {
+          const turbine = new THREE.Group();
+          turbine.position.set((turbineIndex - 1) * 1.65, 0, 0);
+          farm.add(turbine);
+          block(turbine, 0, .72, 0, .12, 1.44, .12, turbineWhite);
+          block(turbine, 0, 1.50, 0, .34, .18, .18, turbineWhite);
+          const rotor = new THREE.Group();
+          rotor.position.set(0, 1.50, .12);
+          turbine.add(rotor);
+          block(rotor, 0, 0, 0, .14, .14, .14, turbineHub);
+          for (let bladeIndex = 0; bladeIndex < 3; bladeIndex++) {
+            const angle = bladeIndex * Math.PI * 2 / 3;
+            const blade = block(rotor, Math.sin(angle) * .36, Math.cos(angle) * .36, .04, .09, .66, .08, turbineWhite);
+            blade.rotation.z = -angle;
+          }
+          turbine.userData.windRotor = rotor;
+        }
+        farm.userData.electricSource = 'windFarm';
+        farm.userData.playerPlaced = true;
+        farm.userData.buildingPart = 'windFarm';
+        placedBlocks.push(farm);
+        buildStatus.textContent = 'Parc éolien posé ! Ses trois turbines produisent ensemble jusqu’à 24 W.';
       } else if (selectedMaterial === 'hydroPlant') {
         const plant = new THREE.Group();
         plant.position.set(x, .2, z);
@@ -2009,7 +2057,9 @@
       const daylight = .25 + .75 * Math.max(0, Math.sin((clock.elapsedTime / 240) * Math.PI * 2));
       const generatedWatts = generators.reduce((sum, source) => {
         if (source.userData.electricSource === 'solar') return sum + 8 * daylight;
+        if (source.userData.electricSource === 'solarFarm') return sum + 55 * daylight;
         if (source.userData.electricSource === 'wind') return sum + 6 * (.75 + .25 * Math.sin(clock.elapsedTime * .17 + source.position.x));
+        if (source.userData.electricSource === 'windFarm') return sum + 24 * (.75 + .25 * Math.sin(clock.elapsedTime * .17 + source.position.x));
         if (source.userData.electricSource === 'hydro') {
           const hasCurrent = placedBlocks.some(item => item.userData.waterCurrent && Math.hypot(item.position.x - source.position.x, item.position.z - source.position.z) <= 2.5);
           return sum + (hasCurrent ? 30 : 0);
@@ -2079,6 +2129,8 @@
       for (const node of nodes) {
         if (!consumers.some(consumer => consumer.node === node)) node.userData.hasPower = finalPowered.has(node);
         if (node.userData.hydroWheel) node.userData.hydroWheel.rotation.z += node.userData.hasPower ? .12 : .012;
+        if (node.userData.windRotor) node.userData.windRotor.rotation.z += .035;
+        if (node.userData.children?.length && (node.userData.buildingPart === 'windFarm')) node.children.forEach(turbine => { if (turbine.userData.windRotor) turbine.userData.windRotor.rotation.z += .035; });
         if (node.userData.electricLamp) {
           const on = node.userData.hasPower;
           node.userData.bulb.material.emissiveIntensity = on ? 1.8 : 0;
