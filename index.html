@@ -1059,22 +1059,35 @@
         return;
       }
       const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(island.position.y + .2));
-      const hit = new THREE.Vector3();
-      if (!raycaster.ray.intersectPlane(ground, hit)) return;
-      const x = Math.round(hit.x / .65) * .65;
-      const z = Math.round(hit.z / .65) * .65;
-      if (Math.abs(x) > 7.0 || Math.abs(z) > 6.0) {
-        buildStatus.textContent = 'Choisis un emplacement sur l’île';
+      const groundHit = new THREE.Vector3();
+      if (!raycaster.ray.intersectPlane(ground, groundHit)) return;
+      let surfaceY = .2;
+      const blockHits = raycaster.intersectObjects(placedBlocks, true);
+      if (blockHits.length) {
+        const topHit = blockHits.find(hit => hit.face && hit.face.normal.y > .5);
+        if (topHit) {
+          const localTop = island.worldToLocal(topHit.point.clone());
+          surfaceY = Math.max(.2, localTop.y);
+        }
+      }
+      const localGroundHit = island.worldToLocal(groundHit.clone());
+      const x = Math.round(localGroundHit.x / .65) * .65;
+      const z = Math.round(localGroundHit.z / .65) * .65;
+      const isBasicBlock = Object.prototype.hasOwnProperty.call(buildMaterials, selectedMaterial);
+      const targetLevel = isBasicBlock ? surfaceY + .31 : surfaceY;
+      if (Math.abs(x) > 7.0 || Math.abs(z) > 6.0 || targetLevel > 8) {
+        buildStatus.textContent = 'Choisis un emplacement valide sur l’île';
         return;
       }
       const plantingCrop = ['wheat','tomato','pumpkin','sugarcane','carrot'].includes(selectedMaterial);
       const occupiedCell = placedBlocks.some(object =>
         Math.abs(object.position.x - x) < .24 &&
         Math.abs(object.position.z - z) < .24 &&
+        Math.abs(object.position.y - (isBasicBlock ? targetLevel : .2)) < .30 &&
         !(plantingCrop && object.userData.buildingPart === 'tilled')
       );
       if (occupiedCell) {
-        buildStatus.textContent = 'Cette case est déjà occupée. Choisis une autre case.';
+        buildStatus.textContent = 'Cette case et cette hauteur sont déjà occupées.';
         return;
       }
       if (placeMode && selectedCraftedItem) {
@@ -1690,7 +1703,7 @@
         placedBlocks.push(chest);
         buildStatus.textContent = 'Coffre posé ! Choisis « Déposer » puis touche-le.';
       } else {
-        const cube = block(island, x, .51, z, .62, .62, .62, buildMaterials[selectedMaterial]);
+        const cube = block(island, x, targetLevel, z, .62, .62, .62, buildMaterials[selectedMaterial]);
         cube.userData.playerPlaced = true;
         if (['wood', 'sand', 'glass'].includes(selectedMaterial)) cube.userData.resourceType = selectedMaterial;
         placedBlocks.push(cube);
