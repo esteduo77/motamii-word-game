@@ -169,7 +169,7 @@
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9bd9ef);
-    scene.fog = new THREE.Fog(0x9bd9ef, 22, 65);
+    scene.fog = new THREE.Fog(0x9bd9ef, 85, 230);
 
     const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 500);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
@@ -223,6 +223,16 @@
     ocean.position.copy(planetCenter);
     ocean.rotation.y = planet.rotation.y;
     scene.add(ocean);
+    // En vue depuis l'île, une mer lointaine prolonge visuellement l'océan
+    // jusqu'à l'horizon. Elle est masquée en vue spatiale pour révéler le globe.
+    const horizonSea = new THREE.Mesh(
+      new THREE.CircleGeometry(520, 96),
+      new THREE.MeshBasicMaterial({ color:0x167da8, side:THREE.DoubleSide, depthWrite:true })
+    );
+    horizonSea.rotation.x = -Math.PI / 2;
+    horizonSea.position.y = -1.48;
+    horizonSea.renderOrder = 1;
+    scene.add(horizonSea);
 
     // Trois grands courants marins suivent la courbure de l'océan.
     // Les rubans et leurs marqueurs restent à la surface, jamais en orbite.
@@ -266,11 +276,20 @@
     // Îles voisines de démonstration : elles reposent sur la surface de l'océan.
     // Leur déplacement suit le courant marin associé, sans orbite autour de la planète.
     const nearbyOceanIslands = [];
-    const nearbyIslandNames = ['Île des Vents','Île Corail','Île des Brumes','Île Émeraude','Île des Pins','Île Dorée','Île Boréale','Île Azur'];
-    const nearbyIslandCoordinates = [
-      [-.72,3.0],[-.52,3.25],[-.25,3.5],[.08,3.75],
-      [.38,4.0],[.65,4.25],[-.05,4.5],[.28,4.75]
-    ];
+    const namedIslandNames = ['Île des Vents','Île Corail','Île des Brumes','Île Émeraude','Île des Pins','Île Dorée','Île Boréale','Île Azur'];
+    // Huit îles proches de l'horizon local, puis un réseau d'îles réparties
+    // sur toutes les latitudes et longitudes de la planète.
+    const nearbyIslandCoordinates = [];
+    for (let i = 0; i < 8; i++) {
+      nearbyIslandCoordinates.push([1.30 + (i % 3) * .018, i * Math.PI / 4]);
+    }
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < 40; i++) {
+      const y = 1 - 2 * ((i + .5) / 40);
+      const latitude = Math.asin(y);
+      const longitude = (i * goldenAngle + .7) % (Math.PI * 2);
+      nearbyIslandCoordinates.push([latitude, longitude]);
+    }
     nearbyIslandCoordinates.forEach(([latitude, longitude], index) => {
       const islandGroup = new THREE.Group();
       const base = new THREE.Mesh(new THREE.BoxGeometry(2.5, .62, 1.9), new THREE.MeshStandardMaterial({ color:0x79543b, roughness:1 }));
@@ -283,12 +302,20 @@
       foliage.position.set(.15,.99,0); islandGroup.add(foliage);
       const normal = new THREE.Vector3(Math.cos(latitude)*Math.cos(longitude),Math.sin(latitude),Math.cos(latitude)*Math.sin(longitude)).normalize();
       islandGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
-      islandGroup.scale.setScalar([.86,1.02,.92,1.12,.9,1.05,.82,1.08][index]);
+      islandGroup.scale.setScalar(index < 8 ? .78 + (index % 4) * .09 : .72 + (index % 5) * .075);
       islandGroup.position.copy(normal).multiplyScalar(37.72);
       currentGroup.add(islandGroup);
-      nearbyOceanIslands.push({ group:islandGroup, latitude, longitude, speed:[.018,.012,.024,.016,.02,.014,.019,.013][index], name:nearbyIslandNames[index] });
+      const name = namedIslandNames[index] || ('Île ' + String(index + 1).padStart(2,'0'));
+      nearbyOceanIslands.push({ group:islandGroup, latitude, longitude, speed:.010 + (index % 7) * .0024, name });
     });
     const islandDestination = document.getElementById('islandDestination');
+    islandDestination.replaceChildren();
+    nearbyOceanIslands.forEach((entry, index) => {
+      const option = document.createElement('option');
+      option.value = String(index);
+      option.textContent = entry.name;
+      islandDestination.appendChild(option);
+    });
     const currentRouteButton = document.getElementById('currentRouteButton');
     const navigationInfo = document.getElementById('navigationInfo');
     let routeMode = 'follow';
@@ -346,7 +373,8 @@
       spaceView = !spaceView;
       spaceViewButton.textContent = spaceView ? '🏝️ Retour sur l’île' : '🌌 Vue planète entière';
       spaceZoomPanel.hidden = !spaceView;
-      scene.fog = spaceView ? null : new THREE.Fog(0x9bd9ef, 22, 65);
+      scene.fog = spaceView ? null : new THREE.Fog(0x9bd9ef, 85, 230);
+      horizonSea.visible = !spaceView;
       if (spaceView) { yaw = .55; pitch = .22; }
     });
 
