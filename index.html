@@ -1062,17 +1062,17 @@
       const groundHit = new THREE.Vector3();
       if (!raycaster.ray.intersectPlane(ground, groundHit)) return;
       let surfaceY = .2;
+      let placementPoint = island.worldToLocal(groundHit.clone());
       const blockHits = raycaster.intersectObjects(placedBlocks, true);
       if (blockHits.length) {
         const topHit = blockHits.find(hit => hit.face && hit.face.normal.y > .5);
         if (topHit) {
-          const localTop = island.worldToLocal(topHit.point.clone());
-          surfaceY = Math.max(.2, localTop.y);
+          placementPoint = island.worldToLocal(topHit.point.clone());
+          surfaceY = Math.max(.2, placementPoint.y);
         }
       }
-      const localGroundHit = island.worldToLocal(groundHit.clone());
-      const x = Math.round(localGroundHit.x / .65) * .65;
-      const z = Math.round(localGroundHit.z / .65) * .65;
+      const x = Math.round(placementPoint.x / .65) * .65;
+      const z = Math.round(placementPoint.z / .65) * .65;
       const isBasicBlock = Object.prototype.hasOwnProperty.call(buildMaterials, selectedMaterial);
       const targetLevel = isBasicBlock ? surfaceY + .31 : surfaceY;
       if (Math.abs(x) > 7.0 || Math.abs(z) > 6.0 || targetLevel > 8) {
