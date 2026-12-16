@@ -14,6 +14,8 @@
     /* Les commandes doivent rester au-dessus du canvas WebGL, même sur Safari iPad. */
     #joystick, #jump, #buildbar, #worldPanel { position: absolute; z-index: 11; pointer-events: auto; }
     #playerIslandLabel { z-index: 20; }
+    /* Garantit que toutes les commandes du HUD reçoivent les interactions tactiles sur iPad. */
+    #hud button, #hud select, #hud input, #inventory { pointer-events: auto; touch-action: manipulation; }
     #brand { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 16px; padding: 9px 13px; border-radius: 14px; background: #ffffffc9; box-shadow: 0 3px 14px #31566b20; }
     #brand strong { display: block; font-size: 15px; letter-spacing: .04em; }
     #brand span { font-size: 11px; opacity: .8; }
