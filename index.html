@@ -41,6 +41,8 @@
     #spaceZoomPanel[hidden] { display:none; }
     #spaceZoomPanel label, #spaceZoomValue { display:block; font-size:10px; }
     #spaceZoom { width:100%; margin:5px 0; accent-color:#244b70; }
+    #playerIslandLabel { position:fixed; z-index:20; display:none; transform:translate(-50%,-100%); padding:5px 9px; border:1px solid #b9e8ff; border-radius:12px; background:#123b58eF; color:#fff; font:700 11px system-ui,sans-serif; white-space:nowrap; box-shadow:0 2px 10px #001b35aa; pointer-events:none; }
+    #playerIslandLabel::after { content:''; position:absolute; left:50%; bottom:-6px; width:10px; height:10px; background:#123b58; border-right:1px solid #b9e8ff; border-bottom:1px solid #b9e8ff; transform:translateX(-50%) rotate(45deg); }
     @media (max-width:560px) { #worldPanel { top:76px; right:10px; width:155px; } #help { top:190px; } }
     @media (pointer:fine) { #joystick, #jump { opacity: .72; } }
   </style>
@@ -48,6 +50,7 @@
 <body>
   <div id="hud">
     <div id="brand"><strong>MOTAMII</strong><span>Prototype • Monde-planète</span></div>
+    <div id="playerIslandLabel">🏝️ Ton île</div>
     <div id="worldPanel">
       <strong>🌍 Monde de Motamii</strong>
       <label for="regionSelect">Région climatique · automatique</label>
@@ -2398,6 +2401,23 @@
       );
       camera.position.lerp(desired, 1 - Math.pow(.001, dt));
       camera.lookAt(target);
+      // Étiquette spatiale ancrée à la position réelle de l'île du joueur.
+      const islandLabel = document.getElementById('playerIslandLabel');
+      if (spaceView) {
+        const islandLabelPosition = island.getWorldPosition(new THREE.Vector3());
+        const islandUp = new THREE.Vector3(0,1,0).applyQuaternion(island.getWorldQuaternion(new THREE.Quaternion()));
+        islandLabelPosition.addScaledVector(islandUp, 2.5);
+        islandLabelPosition.project(camera);
+        const labelVisible = islandLabelPosition.z > -1 && islandLabelPosition.z < 1 &&
+          Math.abs(islandLabelPosition.x) < 1.15 && Math.abs(islandLabelPosition.y) < 1.15;
+        islandLabel.style.display = labelVisible ? 'block' : 'none';
+        if (labelVisible) {
+          islandLabel.style.left = ((islandLabelPosition.x * .5 + .5) * innerWidth) + 'px';
+          islandLabel.style.top = ((-islandLabelPosition.y * .5 + .5) * innerHeight) + 'px';
+        }
+      } else {
+        islandLabel.style.display = 'none';
+      }
       renderer.render(scene, camera);
     }
     const progressRestored = restoreProgress();
