@@ -113,6 +113,20 @@
       <button data-material="column" class="material" type="button">Colonne décorative</button>
       <button data-material="door" class="material" type="button">Porte en bois</button>
       <button data-material="window" class="material" type="button">Fenêtre</button>
+      <button data-material="wideWindow" class="material" type="button">Grande fenêtre</button>
+      <button data-material="roundWindow" class="material" type="button">Fenêtre ronde</button>
+      <button data-material="shutterWindow" class="material" type="button">Fenêtre avec volets</button>
+      <button data-material="glassBlue" class="material" type="button">Vitre bleue</button>
+      <button data-material="glassGreen" class="material" type="button">Vitre verte</button>
+      <button data-material="glassAmber" class="material" type="button">Vitre ambrée</button>
+      <button data-material="glassPurple" class="material" type="button">Vitre violette</button>
+      <button data-material="glassWhite" class="material" type="button">Vitre dépoli</button>
+      <button data-material="doubleDoor" class="material" type="button">Porte double</button>
+      <button data-material="glassDoor" class="material" type="button">Porte vitrée</button>
+      <button data-material="slidingDoor" class="material" type="button">Porte coulissante</button>
+      <button data-material="arch" class="material" type="button">Arche décorative</button>
+      <button data-material="flowerBox" class="material" type="button">Jardinière</button>
+      <button data-material="lantern" class="material" type="button">Lanterne</button>
       <button data-material="fence" class="material" type="button">Clôture en bois</button>
       <button data-material="barrier" class="material" type="button">Barrière</button>
       <button data-material="wire" class="material" type="button">Câble électrique</button>
@@ -482,6 +496,11 @@
     const tintedGlass = new THREE.MeshStandardMaterial({ color: 0x326b88, transparent: true, opacity: .58, roughness: .12 });
     const darkWood = mat(0x503329);
     const lightPlank = mat(0xc99a62);
+    const glassBlue = new THREE.MeshStandardMaterial({ color: 0x55bde8, transparent: true, opacity: .58, roughness: .12 });
+    const glassGreen = new THREE.MeshStandardMaterial({ color: 0x62c99b, transparent: true, opacity: .58, roughness: .12 });
+    const glassAmber = new THREE.MeshStandardMaterial({ color: 0xe9a64b, transparent: true, opacity: .58, roughness: .12 });
+    const glassPurple = new THREE.MeshStandardMaterial({ color: 0x9d82dc, transparent: true, opacity: .58, roughness: .12 });
+    const glassWhite = new THREE.MeshStandardMaterial({ color: 0xeaf5f5, transparent: true, opacity: .38, roughness: .2 });
     const tilled = mat(0x68452f), cropGreen = mat(0x4c9a43), cropLight = mat(0x79bd4c);
     const wheatGold = mat(0xd7b34b), tomatoRed = mat(0xd94135), pumpkinOrange = mat(0xe8872d);
     const carrotOrange = mat(0xf28a2e), leaf = mat(0x398b55), leaf2 = mat(0x58a94d), flower = mat(0xffd36b);
@@ -824,7 +843,7 @@
       saveProgress();
       buildStatus.textContent = 'Sauvegarde effectuée sur cet appareil : inventaire, énergie, position, constructions, cultures, batteries, réservoirs, contenu des coffres et associations des machines.';
     });
-    const buildMaterials = { grass, soil, stone, water, wood, concrete, sand, glass, brickBlock, marble, metalBlock, copperBlock, basalt, obsidian, sandstone, clayBlock, iceBlock, tintedGlass, darkWood, lightPlank, stairs: wood, slab: concrete, ramp: sandstone, roof: brickBlock, column: marble, plank: wood, brick: concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
+    const buildMaterials = { grass, soil, stone, water, wood, concrete, sand, glass, brickBlock, marble, metalBlock, copperBlock, basalt, obsidian, sandstone, clayBlock, iceBlock, tintedGlass, darkWood, lightPlank, glassBlue, glassGreen, glassAmber, glassPurple, glassWhite, wideWindow: glass, roundWindow: glass, shutterWindow: glass, doubleDoor: wood, glassDoor: glass, slidingDoor: glass, arch: marble, flowerBox: wood, lantern: metalBlock, stairs: wood, slab: concrete, ramp: sandstone, roof: brickBlock, column: marble, plank: wood, brick: concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     // Les portes et fenêtres sont assemblées avec des pièces en blocs.
     const placedBlocks = [];
     const persistGeometryTypes = new Set(['BoxGeometry','CylinderGeometry','SphereGeometry','TorusGeometry','ConeGeometry','PlaneGeometry']);
@@ -1400,6 +1419,76 @@
         windowBlock.userData.buildingPart = 'window';
         placedBlocks.push(windowBlock);
         buildStatus.textContent = 'Fenêtre posée avec une vitre en verre !';
+      } else if (['wideWindow','roundWindow','shutterWindow'].includes(selectedMaterial)) {
+        const win = new THREE.Group();
+        win.position.set(x, .2, z);
+        island.add(win);
+        const pane = selectedMaterial === 'wideWindow' ? [.56,.42] : selectedMaterial === 'roundWindow' ? [.42,.42] : [.40,.44];
+        block(win, 0, .51, 0, .62, .62, .10, darkWood);
+        if (selectedMaterial === 'roundWindow') {
+          const glassDisc = new THREE.Mesh(new THREE.CircleGeometry(.20, 20), glass);
+          glassDisc.position.set(0,.51,.06); win.add(glassDisc);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(.23,.035,8,24), lightPlank);
+          ring.position.set(0,.51,.085); win.add(ring);
+        } else {
+          block(win,0,.51,.058,pane[0],pane[1],.035,glass,false);
+          block(win,0,.51,.08,.035,pane[1],.025,lightPlank,false);
+          block(win,0,.51,.08,pane[0],.035,.025,lightPlank,false);
+        }
+        if (selectedMaterial === 'shutterWindow') {
+          block(win,-.27,.51,.10,.10,.54,.12,darkWood);
+          block(win,.27,.51,.10,.10,.54,.12,darkWood);
+          for (let k=0;k<3;k++) {
+            block(win,-.27,.34+k*.16,.17,.10,.035,.025,lightPlank,false);
+            block(win,.27,.34+k*.16,.17,.10,.035,.025,lightPlank,false);
+          }
+        }
+        win.userData.playerPlaced=true; win.userData.buildingPart=selectedMaterial; placedBlocks.push(win);
+        buildStatus.textContent = selectedMaterial === 'wideWindow' ? 'Grande fenêtre posée !' : selectedMaterial === 'roundWindow' ? 'Fenêtre ronde posée !' : 'Fenêtre avec volets posée !';
+      } else if (['glassBlue','glassGreen','glassAmber','glassPurple','glassWhite'].includes(selectedMaterial)) {
+        const pane = block(island,x,targetLevel,z,.62,.62,.12,buildMaterials[selectedMaterial],false);
+        pane.userData.playerPlaced=true; pane.userData.buildingPart=selectedMaterial; placedBlocks.push(pane);
+        buildStatus.textContent='Vitre colorée posée : '+selectedMaterial+'.';
+      } else if (['doubleDoor','glassDoor','slidingDoor'].includes(selectedMaterial)) {
+        const door = new THREE.Group(); door.position.set(x,.2,z); island.add(door);
+        if (selectedMaterial === 'doubleDoor') {
+          block(door,-.15,.62,0,.28,1.18,.12,wood);
+          block(door,.15,.62,0,.28,1.18,.12,darkWood);
+          block(door,-.04,.62,.08,.035,.12,.025,wheatGold,false);
+          block(door,.04,.62,.08,.035,.12,.025,wheatGold,false);
+        } else if (selectedMaterial === 'glassDoor') {
+          block(door,0,.62,0,.56,1.18,.12,darkWood);
+          block(door,0,.66,.07,.42,.90,.035,glassBlue,false);
+          block(door,0,.62,.10,.035,1.0,.025,lightPlank,false);
+        } else {
+          block(door,-.14,.62,0,.27,1.18,.12,lightPlank);
+          block(door,.14,.62,.025,.27,1.18,.12,darkWood);
+          block(door,.14,.62,.10,.025,.16,.025,wheatGold,false);
+        }
+        door.userData.playerPlaced=true; door.userData.buildingPart=selectedMaterial; placedBlocks.push(door);
+        buildStatus.textContent='Nouvelle porte posée !';
+      } else if (selectedMaterial === 'arch') {
+        const arch = new THREE.Group(); arch.position.set(x,.2,z); island.add(arch);
+        block(arch,-.24,.55,0,.14,1.10,.14,marble);
+        block(arch,.24,.55,0,.14,1.10,.14,marble);
+        block(arch,0,1.08,0,.62,.16,.14,marble);
+        arch.userData.playerPlaced=true; arch.userData.buildingPart='arch'; placedBlocks.push(arch);
+        buildStatus.textContent='Arche décorative posée !';
+      } else if (selectedMaterial === 'flowerBox') {
+        const box = new THREE.Group(); box.position.set(x,.2,z); island.add(box);
+        block(box,0,.20,0,.62,.36,.38,darkWood);
+        for (let k=0;k<3;k++) {
+          block(box,-.18+k*.18,.48,0,.10,.20,.10,k===1?tomatoRed:cropGreen);
+        }
+        box.userData.playerPlaced=true; box.userData.buildingPart='flowerBox'; placedBlocks.push(box);
+        buildStatus.textContent='Jardinière décorative posée !';
+      } else if (selectedMaterial === 'lantern') {
+        const lamp = new THREE.Group(); lamp.position.set(x,.2,z); island.add(lamp);
+        block(lamp,0,.40,0,.12,.70,.12,metalBlock);
+        block(lamp,0,.78,0,.34,.22,.34,glassAmber,false);
+        const glow = new THREE.PointLight(0xffc36b,.65,4); glow.position.set(0,.78,0); lamp.add(glow);
+        lamp.userData.playerPlaced=true; lamp.userData.buildingPart='lantern'; placedBlocks.push(lamp);
+        buildStatus.textContent='Lanterne décorative posée !';
       } else if (selectedMaterial === 'fence') {
         const fence = new THREE.Group();
         fence.position.set(x, .2, z);
