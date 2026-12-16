@@ -28,6 +28,7 @@
     #energyTrack { height: 7px; margin-top: 5px; overflow: hidden; border-radius: 8px; background: #d7e1e5; }
     #energyFill { height: 100%; width: 50%; border-radius: inherit; background: #e6ad3b; transition: width .2s; }
     #energyLabel { display: block; margin-top: 2px; font-size: 10px; }
+    #saveProgress { margin-top:6px; width:100%; border:0; border-radius:8px; padding:7px 9px; background:#245d78; color:white; font:700 11px system-ui,sans-serif; touch-action:manipulation; }
     #status { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: #ffffffad; padding: 6px 10px; border-radius: 20px; font-size: 10px; white-space: nowrap; }
     #worldPanel { position:absolute; top:76px; right:14px; width:min(220px,48vw); padding:9px 11px; border-radius:12px; background:#ffffffd9; box-shadow:0 3px 14px #31566b20; font-size:11px; line-height:1.45; pointer-events:auto; }
     #worldPanel strong { display:block; margin-bottom:4px; }
@@ -158,7 +159,7 @@
       <button id="harvestMode" type="button">Récolter</button>
       <button id="removeMode" type="button">Retirer</button>
     </div>
-    <div id="inventory"><strong>Inventaire</strong><span id="inventoryItems">Blé 0 · Tomates 0 · Citrouilles 0 · Canne 0 · Carottes 0</span><span id="craftedItems">Fabriqués : Pain 0 · Sauce 0 · Soupe 0</span><div id="energyTrack"><div id="energyFill"></div></div><span id="energyLabel">Énergie : 50 / 100</span></div>
+    <div id="inventory"><strong>Inventaire</strong><span id="inventoryItems">Blé 0 · Tomates 0 · Citrouilles 0 · Canne 0 · Carottes 0</span><span id="craftedItems">Fabriqués : Pain 0 · Sauce 0 · Soupe 0</span><div id="energyTrack"><div id="energyFill"></div></div><span id="energyLabel">Énergie : 50 / 100</span><button id="saveProgress" type="button">Sauvegarder la progression</button></div>
     <div id="joystick"><div id="stick"></div></div>
     <button id="jump" aria-label="Sauter">SAUT</button>
     <div id="status">Explore ta première île</div>
@@ -565,11 +566,55 @@
       energy = THREE.MathUtils.clamp(energy, 0, 100);
       energyFill.style.width = energy + '%';
       energyLabel.textContent = `Énergie : ${Math.round(energy)} / 100`;
+      saveProgress();
     }
     function updateInventory() {
       inventoryItems.textContent = Object.keys(inventory).map(type => `${cropNames[type]} ${inventory[type]}`).join(' · ');
       craftedItems.textContent = 'Fabriqués : ' + Object.keys(crafted).map(type => `${recipeNames[type]} ${crafted[type]}`).join(' · ');
+      saveProgress();
     }
+    const saveProgressButton = document.getElementById('saveProgress');
+    const progressStorageKey = 'motamii-progress-v1';
+    function saveProgress() {
+      try {
+        const snapshot = {
+          version: 1,
+          inventory: { ...inventory },
+          crafted: { ...crafted },
+          energy,
+          player: { x: player.position.x, y: player.position.y, z: player.position.z },
+          region: regionSelect.value
+        };
+        localStorage.setItem(progressStorageKey, JSON.stringify(snapshot));
+      } catch (error) {
+        if (saveProgressButton) buildStatus.textContent = 'Sauvegarde indisponible sur ce navigateur.';
+      }
+    }
+    function restoreProgress() {
+      try {
+        const raw = localStorage.getItem(progressStorageKey);
+        if (!raw) return false;
+        const snapshot = JSON.parse(raw);
+        if (!snapshot || snapshot.version !== 1) return false;
+        for (const key of Object.keys(inventory)) inventory[key] = Math.max(0, Math.floor(Number(snapshot.inventory?.[key]) || 0));
+        for (const key of Object.keys(crafted)) crafted[key] = Math.max(0, Math.floor(Number(snapshot.crafted?.[key]) || 0));
+        energy = THREE.MathUtils.clamp(Number(snapshot.energy) || 0, 0, 100);
+        if (snapshot.player && [snapshot.player.x, snapshot.player.y, snapshot.player.z].every(Number.isFinite)) {
+          player.position.set(THREE.MathUtils.clamp(snapshot.player.x, -5.5, 5.5), THREE.MathUtils.clamp(snapshot.player.y, .2, 4), THREE.MathUtils.clamp(snapshot.player.z, -4.5, 4.5));
+        }
+        if (['north','south','east','west'].includes(snapshot.region)) {
+          regionSelect.value = snapshot.region;
+          setClimateRegion(snapshot.region);
+        }
+        return true;
+      } catch (error) {
+        return false;
+      }
+    }
+    saveProgressButton.addEventListener('click', () => {
+      saveProgress();
+      buildStatus.textContent = 'Progression sauvegardée sur cet appareil (inventaire, énergie, position et région). Les constructions ne sont pas encore sauvegardées.';
+    });
     const buildMaterials = { grass, soil, stone, water, wood, concrete, sand, glass, plank: wood, brick: concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     // Les portes et fenêtres sont assemblées avec des pièces en blocs.
     const placedBlocks = [];
@@ -2150,8 +2195,12 @@
       camera.lookAt(target);
       renderer.render(scene, camera);
     }
+    const progressRestored = restoreProgress();
     updateInventory();
     updateEnergy();
+    if (progressRestored) buildStatus.textContent = 'Progression précédente restaurée. Les constructions ne sont pas encore sauvegardées.';
+    setInterval(saveProgress, 8000);
+    addEventListener('pagehide', saveProgress);
     animate();
 
     addEventListener('resize', () => {
