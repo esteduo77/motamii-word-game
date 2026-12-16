@@ -66,7 +66,7 @@
       <span id="weatherInfo">Météo : 🌤️ temps clair</span>
       <span id="dayNightInfo">☀️ Jour · 12:00</span>
       <span id="currentInfo">🌊 Courants marins : 8 flux + 4 traversées · météo mondiale</span>
-      <div id="electricDashboard"><strong>⚡ Réseau électrique</strong><span id="electricProduction">Production : 0 W</span><span id="electricConsumption">Consommation : 0 / 0 W</span><span id="electricStorage">Batteries : 0 / 0</span><span id="electricStatus">Aucun réseau détecté</span></div>
+      <div id="electricDashboard"><strong>⚡ Réseau électrique</strong><span id="electricProduction">Production : 0 W</span><span id="electricConsumption">Consommation : 0 / 0 W</span><span id="electricStorage">Batteries : 0 / 0</span><span id="electricMeterInfo">Compteurs : aucun</span><span id="electricStatus">Aucun réseau détecté</span></div>
       <label for="islandDestination">Destination maritime</label>
       <select id="islandDestination">
         <option value="0">Île des Vents</option>
@@ -105,6 +105,8 @@
       <button data-material="undergroundWire" class="material" type="button">Câble souterrain</button>
       <button data-material="substation" class="material" type="button">Sous-station électrique</button>
       <button data-material="switch" class="material" type="button">Interrupteur</button>
+      <button data-material="breaker" class="material" type="button">Disjoncteur automatique</button>
+      <button data-material="meter" class="material" type="button">Compteur électrique</button>
       <button data-material="lamp" class="material" type="button">Lampe</button>
       <button data-material="battery" class="material" type="button">Batterie</button>
       <button data-material="fan" class="material" type="button">Ventilateur</button>
@@ -562,6 +564,7 @@
     const electricConsumptionInfo = document.getElementById('electricConsumption');
     const electricStorageInfo = document.getElementById('electricStorage');
     const electricStatusInfo = document.getElementById('electricStatus');
+    const electricMeterInfo = document.getElementById('electricMeterInfo');
     const weatherPositions = new Float32Array(420 * 3);
     for (let i = 0; i < 420; i++) {
       weatherPositions[i*3] = (Math.random() - .5) * 28;
@@ -1524,6 +1527,35 @@
         device.userData.playerPlaced = true; device.userData.buildingPart = 'switch';
         placedBlocks.push(device);
         buildStatus.textContent = 'Interrupteur posé ! Relie-le avec des câbles pour commander une lampe.';
+      } else if (selectedMaterial === 'breaker') {
+        const device = new THREE.Group();
+        device.position.set(x, .2, z);
+        island.add(device);
+        block(device, 0, .28, 0, .58, .56, .48, concrete);
+        block(device, 0, .60, 0, .34, .12, .30, turbineHub);
+        const lever = block(device, 0, .82, .04, .12, .34, .12, turbineWhite);
+        device.userData.switchLever = lever;
+        device.userData.electricSwitch = true;
+        device.userData.automaticBreaker = true;
+        device.userData.breakerCapacity = 12;
+        device.userData.closed = false;
+        device.userData.playerPlaced = true;
+        device.userData.buildingPart = 'breaker';
+        placedBlocks.push(device);
+        buildStatus.textContent = 'Disjoncteur posé ! Il coupe automatiquement le circuit si la demande dépasse 12 W. Utilise Actionner interrupteur pour le réarmer.';
+      } else if (selectedMaterial === 'meter') {
+        const meter = new THREE.Group();
+        meter.position.set(x, .2, z);
+        island.add(meter);
+        block(meter, 0, .38, 0, .52, .72, .24, concrete);
+        block(meter, 0, .45, .135, .34, .24, .025, solarCell, false);
+        block(meter, 0, .45, .155, .08, .08, .018, solarGrid, false);
+        block(meter, 0, .16, .14, .22, .06, .025, turbineHub, false);
+        meter.userData.electricMeter = true;
+        meter.userData.playerPlaced = true;
+        meter.userData.buildingPart = 'meter';
+        placedBlocks.push(meter);
+        buildStatus.textContent = 'Compteur posé ! Il mesure la production, la consommation et la puissance disponible du réseau auquel il est relié.';
       } else if (selectedMaterial === 'lamp') {
         const device = new THREE.Group(); device.position.set(x, .2, z); island.add(device);
         block(device, 0, .08, 0, .48, .12, .48, concrete);
@@ -2115,7 +2147,7 @@
     // Réseau électrique : les batteries stockent l'énergie et peuvent alimenter le réseau sans production.
     let electricNetworkTimer = 0;
     function updateElectricNetwork(dt) {
-      const nodes = placedBlocks.filter(item => item.userData.electricSource || item.userData.electricWire || item.userData.electricTransformer || item.userData.electricSwitch || item.userData.electricLamp || item.userData.electricBattery || item.userData.electricFan || item.userData.electricDoor || item.userData.electricWorkshop || item.userData.productionMachine || item.userData.electricSprinkler || item.userData.securityCamera || item.userData.farmMachine);
+      const nodes = placedBlocks.filter(item => item.userData.electricSource || item.userData.electricWire || item.userData.electricTransformer || item.userData.electricSwitch || item.userData.electricLamp || item.userData.electricBattery || item.userData.electricFan || item.userData.electricDoor || item.userData.electricWorkshop || item.userData.productionMachine || item.userData.electricSprinkler || item.userData.securityCamera || item.userData.farmMachine || item.userData.electricMeter);
       const near = (a, b) => { const distance = Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z); return distance <= (a.userData.electricHighVoltage || b.userData.electricHighVoltage || a.userData.electricTransformer || b.userData.electricTransformer ? 3.5 : .95); };
       const canPass = node => !(node.userData.electricSwitch && node.userData.closed);
       const flood = seeds => {
@@ -2165,6 +2197,9 @@
           node.userData.electricWorkshop || node.userData.productionMachine ? 1 : 2;
         return { node, demand, priority };
       }).sort((a,b) => a.priority - b.priority);
+      const totalDemandWatts = consumers.reduce((sum, consumer) => sum + consumer.demand, 0);
+      const overloadedBreakers = nodes.filter(node => node.userData.automaticBreaker && connectedNetwork.has(node) && totalDemandWatts > (node.userData.breakerCapacity || 12));
+      for (const breaker of overloadedBreakers) breaker.userData.closed = true;
       const storedEnergy = batteries.reduce((sum,battery) => sum + Math.max(0,battery.userData.charge || 0),0);
       const batteryPower = Math.min(10, storedEnergy / Math.max(dt,.001));
       let availableWatts = generatedWatts + batteryPower;
@@ -2182,13 +2217,14 @@
       }
       const batteryDraw = Math.max(0, consumedWatts - generatedWatts);
       const batteryCharge = Math.max(0, generatedWatts - consumedWatts);
-      const totalDemandWatts = consumers.reduce((sum, consumer) => sum + consumer.demand, 0);
       const totalBatteryCapacity = batteries.reduce((sum, battery) => sum + (battery.userData.capacity || 100), 0);
       const currentStoredEnergy = batteries.reduce((sum, battery) => sum + Math.max(0, battery.userData.charge || 0), 0);
       electricProductionInfo.textContent = 'Production : ' + generatedWatts.toFixed(1) + ' W';
       electricConsumptionInfo.textContent = 'Consommation : ' + consumedWatts.toFixed(1) + ' / ' + totalDemandWatts.toFixed(1) + ' W';
       electricStorageInfo.textContent = 'Batteries : ' + currentStoredEnergy.toFixed(0) + ' / ' + totalBatteryCapacity.toFixed(0);
-      electricStatusInfo.textContent = consumers.length === 0 && generators.length === 0 && batteries.length === 0 ? 'Aucun réseau détecté' : (consumedWatts + .001 < totalDemandWatts ? '⚠️ Puissance insuffisante' : '✓ Réseau équilibré');
+      const meterCount = nodes.filter(node => node.userData.electricMeter && connectedNetwork.has(node)).length;
+      electricMeterInfo.textContent = meterCount ? 'Compteurs : ' + meterCount + ' · ' + generatedWatts.toFixed(1) + ' W produits · ' + consumedWatts.toFixed(1) + ' W utilisés' : 'Compteurs : aucun compteur raccordé';
+      electricStatusInfo.textContent = overloadedBreakers.length ? '⛔ Disjoncteur déclenché : surcharge (' + totalDemandWatts.toFixed(1) + ' / ' + overloadedBreakers[0].userData.breakerCapacity + ' W)' : (consumers.length === 0 && generators.length === 0 && batteries.length === 0 ? 'Aucun réseau détecté' : (consumedWatts + .001 < totalDemandWatts ? '⚠️ Puissance insuffisante' : '✓ Réseau équilibré'));
       let remainingDraw = batteryDraw * dt;
       for (const battery of batteries) {
         const take = Math.min(battery.userData.charge || 0, remainingDraw);
