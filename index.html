@@ -14,6 +14,9 @@
     #brand { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 16px; padding: 9px 13px; border-radius: 14px; background: #ffffffc9; box-shadow: 0 3px 14px #31566b20; }
     #brand strong { display: block; font-size: 15px; letter-spacing: .04em; }
     #brand span { font-size: 11px; opacity: .8; }
+    #electricDashboard { margin-top: 7px; padding: 7px 8px; border: 1px solid #9ab5c2; border-radius: 10px; background: #eaf5f8e8; font-size: 10px; line-height: 1.45; }
+    #electricDashboard strong { display: block; margin-bottom: 3px; font-size: 11px; }
+    #electricDashboard span { display: block; }
     #help { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; max-width: 190px; text-align: right; padding: 9px 12px; border-radius: 14px; background: #ffffffb8; font-size: 11px; line-height: 1.4; }
     #joystick { pointer-events: auto; position: absolute; left: max(22px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom)); width: 116px; height: 116px; border-radius: 50%; background: #ffffff70; border: 2px solid #ffffffb8; box-shadow: inset 0 0 0 1px #47738a20; touch-action: none; }
     #stick { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: #ffffffdf; border: 2px solid #54839a; box-shadow: 0 3px 9px #294c5b35; }
@@ -63,6 +66,7 @@
       <span id="weatherInfo">Météo : 🌤️ temps clair</span>
       <span id="dayNightInfo">☀️ Jour · 12:00</span>
       <span id="currentInfo">🌊 Courants marins : 8 flux + 4 traversées · météo mondiale</span>
+      <div id="electricDashboard"><strong>⚡ Réseau électrique</strong><span id="electricProduction">Production : 0 W</span><span id="electricConsumption">Consommation : 0 / 0 W</span><span id="electricStorage">Batteries : 0 / 0</span><span id="electricStatus">Aucun réseau détecté</span></div>
       <label for="islandDestination">Destination maritime</label>
       <select id="islandDestination">
         <option value="0">Île des Vents</option>
@@ -546,6 +550,10 @@
     // Météo locale de démonstration : les précipitations changent selon la région choisie.
     const regionSelect = document.getElementById('regionSelect');
     const weatherInfo = document.getElementById('weatherInfo');
+    const electricProductionInfo = document.getElementById('electricProduction');
+    const electricConsumptionInfo = document.getElementById('electricConsumption');
+    const electricStorageInfo = document.getElementById('electricStorage');
+    const electricStatusInfo = document.getElementById('electricStatus');
     const weatherPositions = new Float32Array(420 * 3);
     for (let i = 0; i < 420; i++) {
       weatherPositions[i*3] = (Math.random() - .5) * 28;
@@ -1984,6 +1992,13 @@
       }
       const batteryDraw = Math.max(0, consumedWatts - generatedWatts);
       const batteryCharge = Math.max(0, generatedWatts - consumedWatts);
+      const totalDemandWatts = consumers.reduce((sum, consumer) => sum + consumer.demand, 0);
+      const totalBatteryCapacity = batteries.reduce((sum, battery) => sum + (battery.userData.capacity || 100), 0);
+      const currentStoredEnergy = batteries.reduce((sum, battery) => sum + Math.max(0, battery.userData.charge || 0), 0);
+      electricProductionInfo.textContent = 'Production : ' + generatedWatts.toFixed(1) + ' W';
+      electricConsumptionInfo.textContent = 'Consommation : ' + consumedWatts.toFixed(1) + ' / ' + totalDemandWatts.toFixed(1) + ' W';
+      electricStorageInfo.textContent = 'Batteries : ' + currentStoredEnergy.toFixed(0) + ' / ' + totalBatteryCapacity.toFixed(0);
+      electricStatusInfo.textContent = consumers.length === 0 && generators.length === 0 && batteries.length === 0 ? 'Aucun réseau détecté' : (consumedWatts + .001 < totalDemandWatts ? '⚠️ Puissance insuffisante' : '✓ Réseau équilibré');
       let remainingDraw = batteryDraw * dt;
       for (const battery of batteries) {
         const take = Math.min(battery.userData.charge || 0, remainingDraw);
