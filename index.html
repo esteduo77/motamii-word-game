@@ -37,6 +37,7 @@
     #energyFill { height: 100%; width: 50%; border-radius: inherit; background: #e6ad3b; transition: width .2s; }
     #energyLabel { display: block; margin-top: 2px; font-size: 10px; }
     #saveProgress { margin-top:6px; width:100%; border:0; border-radius:8px; padding:7px 9px; background:#245d78; color:white; font:700 11px system-ui,sans-serif; touch-action:manipulation; }
+    #movementDebug { position:fixed; z-index:30; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); padding:6px 9px; border-radius:9px; background:#102b3ddd; color:#fff; font:11px system-ui,sans-serif; pointer-events:none; white-space:nowrap; }
     #status { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: #ffffffad; padding: 6px 10px; border-radius: 20px; font-size: 10px; white-space: nowrap; }
     #worldPanel { position:absolute; top:76px; right:14px; width:min(220px,48vw); padding:9px 11px; border-radius:12px; background:#ffffffd9; box-shadow:0 3px 14px #31566b20; font-size:11px; line-height:1.45; pointer-events:auto; }
     #worldPanel strong { display:block; margin-bottom:4px; }
@@ -221,6 +222,7 @@
     <div id="inventory"><strong>Inventaire</strong><span id="inventoryItems">Blé 0 · Tomates 0 · Citrouilles 0 · Canne 0 · Carottes 0</span><span id="craftedItems">Fabriqués : Pain 0 · Sauce 0 · Soupe 0</span><div id="energyTrack"><div id="energyFill"></div></div><span id="energyLabel">Énergie : 50 / 100</span><button id="saveProgress" type="button">Sauvegarder la progression</button></div>
     <div id="joystick"><div id="stick"></div></div>
     <button id="jump" aria-label="Sauter">SAUT</button>
+    <div id="movementDebug" aria-live="polite">Commandes : en attente</div>
     <div id="status">Explore ta première île</div>
   </div>
   <script type="module">
@@ -2456,6 +2458,8 @@
       let forward = Math.max(-1, Math.min(1, -moveY + (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0)));
       let side = Math.max(-1, Math.min(1, moveX + (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0)));
       const moveLength = Math.hypot(forward, side);
+      const movementDebug = document.getElementById("movementDebug");
+      movementDebug.textContent = `Joystick ${moveX.toFixed(2)} / ${moveY.toFixed(2)} · Déplacement ${forward.toFixed(2)} / ${side.toFixed(2)} · Joueur ${player.position.x.toFixed(1)} / ${player.position.z.toFixed(1)}`;
       if (moveLength > 1) { forward /= moveLength; side /= moveLength; }
       const speed = 3.6;
       const dx = (Math.sin(yaw) * forward + Math.cos(yaw) * side) * speed * dt;
