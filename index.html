@@ -2115,7 +2115,7 @@
               }
             }
           } else {
-            machine.userData.workshopTimer = 0;
+            // Conserve l'avancement : l'atelier reprendra là où il s'était arrêté.
           }
         }
         if (machine.userData.productionMachine) {
@@ -2155,7 +2155,7 @@
               }
             }
           } else {
-            machine.userData.machineTimer = 0;
+            // Conserve le temps de fabrication si le courant ou les matériaux manquent.
           }
         }
         if (machine.userData.farmMachine) {
