@@ -583,7 +583,8 @@
           crafted: { ...crafted },
           energy,
           player: { x: player.position.x, y: player.position.y, z: player.position.z },
-          region: regionSelect.value
+          region: regionSelect.value,
+          placedObjects: placedBlocks.map(serializePlacedObject).filter(Boolean)
         };
         localStorage.setItem(progressStorageKey, JSON.stringify(snapshot));
       } catch (error) {
@@ -606,6 +607,10 @@
           regionSelect.value = snapshot.region;
           setClimateRegion(snapshot.region);
         }
+        for (const savedObject of (Array.isArray(snapshot.placedObjects) ? snapshot.placedObjects : []).slice(0,500)) {
+          const restored = restorePlacedObject(savedObject,island);
+          if (restored) placedBlocks.push(restored);
+        }
         return true;
       } catch (error) {
         return false;
@@ -613,11 +618,50 @@
     }
     saveProgressButton.addEventListener('click', () => {
       saveProgress();
-      buildStatus.textContent = 'Progression sauvegardée sur cet appareil (inventaire, énergie, position et région). Les constructions ne sont pas encore sauvegardées.';
+      buildStatus.textContent = 'Progression sauvegardée sur cet appareil (inventaire, énergie, position et région). Les constructions, machines et cultures sont aussi sauvegardées sur cet appareil.';
     });
     const buildMaterials = { grass, soil, stone, water, wood, concrete, sand, glass, plank: wood, brick: concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     // Les portes et fenêtres sont assemblées avec des pièces en blocs.
     const placedBlocks = [];
+    const persistGeometryTypes = new Set(['BoxGeometry','CylinderGeometry','SphereGeometry','TorusGeometry','ConeGeometry','PlaneGeometry']);
+    function serializePlacedObject(object) {
+      const data = { type: object.isMesh ? 'mesh' : 'group', position: object.position.toArray(), rotation: object.rotation.toArray(), scale: object.scale.toArray(), visible: object.visible, userData: {} };
+      for (const [key,value] of Object.entries(object.userData || {})) {
+        if (['slats','cargo','machineRotor','workshopLight','inputBelt','outputBelt'].includes(key)) continue;
+        if (value === null || ['string','number','boolean'].includes(typeof value)) data.userData[key] = value;
+      }
+      if (object.isMesh) {
+        if (!persistGeometryTypes.has(object.geometry.type)) return null;
+        data.geometry = { type: object.geometry.type, parameters: object.geometry.parameters || {} };
+        const material = Array.isArray(object.material) ? object.material[0] : object.material;
+        data.material = { color: material.color ? material.color.getHex() : 0xffffff, emissive: material.emissive ? material.emissive.getHex() : 0, emissiveIntensity: material.emissiveIntensity || 0, roughness: material.roughness === undefined ? 1 : material.roughness, metalness: material.metalness || 0, opacity: material.opacity === undefined ? 1 : material.opacity, transparent: !!material.transparent, wireframe: !!material.wireframe };
+        data.castShadow = object.castShadow; data.receiveShadow = object.receiveShadow;
+      }
+      data.children = object.children.map(serializePlacedObject).filter(Boolean);
+      return data;
+    }
+    function restorePlacedObject(data,parent) {
+      let object;
+      if (data.type === 'mesh' && data.geometry) {
+        const p = data.geometry.parameters || {}; let geometry;
+        if (data.geometry.type === 'BoxGeometry') geometry = new THREE.BoxGeometry(p.width,p.height,p.depth,p.widthSegments,p.heightSegments,p.depthSegments);
+        else if (data.geometry.type === 'CylinderGeometry') geometry = new THREE.CylinderGeometry(p.radiusTop,p.radiusBottom,p.height,p.radialSegments,p.heightSegments,p.openEnded,p.thetaStart,p.thetaLength);
+        else if (data.geometry.type === 'SphereGeometry') geometry = new THREE.SphereGeometry(p.radius,p.widthSegments,p.heightSegments,p.phiStart,p.phiLength,p.thetaStart,p.thetaLength);
+        else if (data.geometry.type === 'TorusGeometry') geometry = new THREE.TorusGeometry(p.radius,p.tube,p.radialSegments,p.tubularSegments,p.arc);
+        else if (data.geometry.type === 'ConeGeometry') geometry = new THREE.ConeGeometry(p.radius,p.height,p.radialSegments,p.heightSegments,p.openEnded,p.thetaStart,p.thetaLength);
+        else if (data.geometry.type === 'PlaneGeometry') geometry = new THREE.PlaneGeometry(p.width,p.height,p.widthSegments,p.heightSegments);
+        else return null;
+        const m = data.material || {};
+        const material = new THREE.MeshStandardMaterial({ color:m.color === undefined ? 0xffffff : m.color, emissive:m.emissive || 0, emissiveIntensity:m.emissiveIntensity || 0, roughness:m.roughness === undefined ? 1 : m.roughness, metalness:m.metalness || 0, opacity:m.opacity === undefined ? 1 : m.opacity, transparent:!!m.transparent, wireframe:!!m.wireframe });
+        object = new THREE.Mesh(geometry,material); object.castShadow = !!data.castShadow; object.receiveShadow = !!data.receiveShadow;
+      } else object = new THREE.Group();
+      if (Array.isArray(data.position)) object.position.fromArray(data.position);
+      if (Array.isArray(data.rotation)) object.rotation.fromArray(data.rotation);
+      if (Array.isArray(data.scale)) object.scale.fromArray(data.scale);
+      object.visible = data.visible !== false; Object.assign(object.userData,data.userData || {}); parent.add(object);
+      for (const child of data.children || []) restorePlacedObject(child,object);
+      return object;
+    }
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
     const buildStatus = document.getElementById('status');
