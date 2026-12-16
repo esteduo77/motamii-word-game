@@ -211,7 +211,7 @@
     const planetCenter = new THREE.Vector3(0, -38, 0);
     // Les îles des joueurs flottent à la surface de cette mer.
     const ocean = new THREE.Mesh(
-      new THREE.SphereGeometry(36.45, 96, 64),
+      new THREE.SphereGeometry(37.8, 96, 64),
       new THREE.MeshStandardMaterial({ color:0x167da8, roughness:.34, metalness:.08, emissive:0x062b45, emissiveIntensity:.18 })
     );
     ocean.position.copy(planetCenter);
@@ -230,7 +230,7 @@
     ];
     [-.62, 0, .62].forEach((latitude, index) => {
       const points = [];
-      const radius = 36.53;
+      const radius = 37.9;
       for (let step = 0; step <= 160; step++) {
         const longitude = (step / 160) * Math.PI * 2;
         points.push(new THREE.Vector3(
@@ -260,25 +260,26 @@
     // Îles voisines de démonstration : elles reposent sur la surface de l'océan.
     // Leur déplacement suit le courant marin associé, sans orbite autour de la planète.
     const nearbyOceanIslands = [];
-    const nearbyIslandNames = ['Île des Vents', 'Île Corail', 'Île des Brumes'];
-    const nearbyIslandLatitudes = [-.62, 0, .62];
-    const nearbyIslandLongitudes = [.35, 2.45, 4.65];
-    nearbyIslandLatitudes.forEach((latitude, index) => {
+    const nearbyIslandNames = ['Île des Vents','Île Corail','Île des Brumes','Île Émeraude','Île des Pins','Île Dorée','Île Boréale','Île Azur'];
+    const nearbyIslandCoordinates = [
+      [-.82,.35],[-.55,1.05],[-.22,.55],[.18,1.12],
+      [.52,.42],[.78,1.18],[-.12,1.72],[.34,2.02]
+    ];
+    nearbyIslandCoordinates.forEach(([latitude, longitude], index) => {
       const islandGroup = new THREE.Group();
-      const base = new THREE.Mesh(new THREE.BoxGeometry(2.5, .48, 1.9), new THREE.MeshStandardMaterial({ color:0x79543b, roughness:1 }));
-      base.position.y = -.12; islandGroup.add(base);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2.5, .62, 1.9), new THREE.MeshStandardMaterial({ color:0x79543b, roughness:1 }));
+      base.position.y = -.16; islandGroup.add(base);
       const top = new THREE.Mesh(new THREE.BoxGeometry(2.65, .16, 2.05), new THREE.MeshStandardMaterial({ color:0x65b95b, roughness:1 }));
       top.position.y = .19; islandGroup.add(top);
-      const treeTrunk = new THREE.Mesh(new THREE.BoxGeometry(.13,.55,.13), new THREE.MeshStandardMaterial({color:0x80502e}));
-      treeTrunk.position.set(.15,.53,0); islandGroup.add(treeTrunk);
-      const treeTop = new THREE.Mesh(new THREE.BoxGeometry(.65,.5,.65), new THREE.MeshStandardMaterial({color:0x268b52}));
-      treeTop.position.set(.15,.99,0); islandGroup.add(treeTop);
-      const normal = new THREE.Vector3(Math.cos(latitude)*Math.cos(nearbyIslandLongitudes[index]),Math.sin(latitude),Math.cos(latitude)*Math.sin(nearbyIslandLongitudes[index])).normalize();
+      const trunk = new THREE.Mesh(new THREE.BoxGeometry(.13,.55,.13), new THREE.MeshStandardMaterial({color:0x80502e}));
+      trunk.position.set(.15,.53,0); islandGroup.add(trunk);
+      const foliage = new THREE.Mesh(new THREE.BoxGeometry(.65,.5,.65), new THREE.MeshStandardMaterial({color:0x268b52}));
+      foliage.position.set(.15,.99,0); islandGroup.add(foliage);
+      const normal = new THREE.Vector3(Math.cos(latitude)*Math.cos(longitude),Math.sin(latitude),Math.cos(latitude)*Math.sin(longitude)).normalize();
       islandGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
-      const radius = 36.62;
-      islandGroup.position.copy(normal).multiplyScalar(radius);
+      islandGroup.position.copy(normal).multiplyScalar(37.72);
       currentGroup.add(islandGroup);
-      nearbyOceanIslands.push({ group:islandGroup, latitude, longitude:nearbyIslandLongitudes[index], speed:[.018,.012,.024][index], name:nearbyIslandNames[index] });
+      nearbyOceanIslands.push({ group:islandGroup, latitude, longitude, speed:[.018,.012,.024,.016,.02,.014,.019,.013][index], name:nearbyIslandNames[index] });
     });
     const islandDestination = document.getElementById('islandDestination');
     const currentRouteButton = document.getElementById('currentRouteButton');
@@ -368,7 +369,7 @@
 
     // Île flottante en couches de blocs.
     const island = new THREE.Group(); scene.add(island);
-    block(island, 0, -0.55, 0, 15, 1.2, 13, soil);
+    block(island, 0, -0.85, 0, 15, 1.8, 13, soil);
     block(island, 0, 0.08, 0, 15.4, 0.22, 13.4, grass);
     for (let i = 0; i < 13; i++) {
       const x = (Math.random() - .5) * 13.8, z = (Math.random() - .5) * 11.8;
@@ -519,7 +520,7 @@
     addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; });
     addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
     document.getElementById('jump').addEventListener('pointerdown', () => {
-      if (player.position.y <= .21 && energy >= 10) { vertical = 5.2; energy -= 10; updateEnergy(); }
+      if (player.position.y <= island.position.y + .21 && energy >= 10) { vertical = 5.2; energy -= 10; updateEnergy(); }
       else if (energy < 10) buildStatus.textContent = 'Pas assez d’énergie pour sauter : utilise un aliment fabriqué.';
     });
 
@@ -948,6 +949,16 @@
       const z = Math.round(hit.z / .65) * .65;
       if (Math.abs(x) > 7.0 || Math.abs(z) > 6.0) {
         buildStatus.textContent = 'Choisis un emplacement sur l’île';
+        return;
+      }
+      const plantingCrop = ['wheat','tomato','pumpkin','sugarcane','carrot'].includes(selectedMaterial);
+      const occupiedCell = placedBlocks.some(object =>
+        Math.abs(object.position.x - x) < .24 &&
+        Math.abs(object.position.z - z) < .24 &&
+        !(plantingCrop && object.userData.buildingPart === 'tilled')
+      );
+      if (occupiedCell) {
+        buildStatus.textContent = 'Cette case est déjà occupée. Choisis une autre case.';
         return;
       }
       if (placeMode && selectedCraftedItem) {
@@ -1672,9 +1683,11 @@
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), .04);
-      const forward = Math.max(-1, Math.min(1, -moveY + (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0)));
-      const side = Math.max(-1, Math.min(1, moveX + (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0)));
-      const speed = 4.1;
+      let forward = Math.max(-1, Math.min(1, -moveY + (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0)));
+      let side = Math.max(-1, Math.min(1, moveX + (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0)));
+      const moveLength = Math.hypot(forward, side);
+      if (moveLength > 1) { forward /= moveLength; side /= moveLength; }
+      const speed = 3.6;
       const dx = (Math.sin(yaw) * forward + Math.cos(yaw) * side) * speed * dt;
       const dz = (Math.cos(yaw) * forward - Math.sin(yaw) * side) * speed * dt;
       player.position.x = THREE.MathUtils.clamp(player.position.x + dx, -6.7, 6.7);
@@ -1683,9 +1696,11 @@
         player.rotation.y = Math.atan2(dx, dz);
         energy = Math.max(0, energy - dt * 1.2);
       }
-      vertical -= 12 * dt; player.position.y = Math.max(.2, player.position.y + vertical * dt);
-      if (player.position.y <= .2) vertical = 0;
+      vertical -= 12 * dt; player.position.y = Math.max(island.position.y + .2, player.position.y + vertical * dt);
+      if (player.position.y <= island.position.y + .201) vertical = 0;
+      const previousIslandBob = island.position.y;
       island.position.y = Math.sin(clock.elapsedTime * .55) * .12;
+      player.position.y += island.position.y - previousIslandBob;
       // Rotation continue de la planète et cycle jour/nuit synchronisé.
       const dayAngle = (dayNightElapsed / DAY_LENGTH_SECONDS) * Math.PI * 2;
       planet.rotation.y += dt * (Math.PI * 2 / DAY_LENGTH_SECONDS);
@@ -1696,7 +1711,7 @@
         track.markers.forEach((marker, index) => {
           const longitude = ((clock.elapsedTime * track.speed + track.offset + index / track.markers.length) % 1) * Math.PI * 2;
           const latitude = track.latitude;
-          const radius = 36.72;
+          const radius = 38.02;
           marker.position.set(
             Math.cos(latitude) * Math.cos(longitude) * radius,
             Math.sin(latitude) * radius,
@@ -1711,7 +1726,7 @@
           Math.sin(oceanIsland.latitude),
           Math.cos(oceanIsland.latitude) * Math.sin(oceanIsland.longitude)
         ).normalize();
-        oceanIsland.group.position.copy(normal).multiplyScalar(36.62);
+        oceanIsland.group.position.copy(normal).multiplyScalar(37.72);
         oceanIsland.group.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
       }
       dayNightElapsed = (dayNightElapsed + dt) % DAY_LENGTH_SECONDS;
