@@ -2536,7 +2536,9 @@
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), .04);
       let forward = Math.max(-1, Math.min(1, -moveY + (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0)));
-      let side = Math.max(-1, Math.min(1, moveX + (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0)));
+      // Le repère caméra regarde vers +Z : son côté droit correspond à -X monde.
+      // On inverse donc l'axe horizontal du joystick et les touches gauche/droite.
+      let side = Math.max(-1, Math.min(1, -moveX + (keys.a || keys.arrowleft ? 1 : 0) - (keys.d || keys.arrowright ? 1 : 0)));
       const moveLength = Math.hypot(forward, side);
       const movementDebug = document.getElementById("movementDebug");
       movementDebug.textContent = `Joystick ${moveX.toFixed(2)} / ${moveY.toFixed(2)} · Déplacement ${forward.toFixed(2)} / ${side.toFixed(2)} · Joueur ${player.position.x.toFixed(1)} / ${player.position.z.toFixed(1)}`;
