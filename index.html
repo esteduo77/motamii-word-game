@@ -127,6 +127,12 @@
       <button data-material="arch" class="material" type="button">Arche décorative</button>
       <button data-material="flowerBox" class="material" type="button">Jardinière</button>
       <button data-material="lantern" class="material" type="button">Lanterne</button>
+      <button data-material="spiralStairs" class="material" type="button">Escalier en colimaçon</button>
+      <button data-material="balcony" class="material" type="button">Balcon</button>
+      <button data-material="railing" class="material" type="button">Garde-corps</button>
+      <button data-material="chimney" class="material" type="button">Cheminée</button>
+      <button data-material="roofRidge" class="material" type="button">Faîtage de toit</button>
+      <button data-material="roofTile" class="material" type="button">Tuile de toit</button>
       <button data-material="fence" class="material" type="button">Clôture en bois</button>
       <button data-material="barrier" class="material" type="button">Barrière</button>
       <button data-material="wire" class="material" type="button">Câble électrique</button>
@@ -843,7 +849,7 @@
       saveProgress();
       buildStatus.textContent = 'Sauvegarde effectuée sur cet appareil : inventaire, énergie, position, constructions, cultures, batteries, réservoirs, contenu des coffres et associations des machines.';
     });
-    const buildMaterials = { grass, soil, stone, water, wood, concrete, sand, glass, brickBlock, marble, metalBlock, copperBlock, basalt, obsidian, sandstone, clayBlock, iceBlock, tintedGlass, darkWood, lightPlank, glassBlue, glassGreen, glassAmber, glassPurple, glassWhite, wideWindow: glass, roundWindow: glass, shutterWindow: glass, doubleDoor: wood, glassDoor: glass, slidingDoor: glass, arch: marble, flowerBox: wood, lantern: metalBlock, stairs: wood, slab: concrete, ramp: sandstone, roof: brickBlock, column: marble, plank: wood, brick: concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
+    const buildMaterials = { grass, soil, stone, water, wood, concrete, sand, glass, brickBlock, marble, metalBlock, copperBlock, basalt, obsidian, sandstone, clayBlock, iceBlock, tintedGlass, darkWood, lightPlank, glassBlue, glassGreen, glassAmber, glassPurple, glassWhite, wideWindow: glass, roundWindow: glass, shutterWindow: glass, doubleDoor: wood, glassDoor: glass, slidingDoor: glass, arch: marble, flowerBox: wood, lantern: metalBlock, spiralStairs: wood, balcony: wood, railing: metalBlock, chimney: brickBlock, roofRidge: brickBlock, roofTile: brickBlock, stairs: wood, slab: concrete, ramp: sandstone, roof: brickBlock, column: marble, plank: wood, brick: concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     // Les portes et fenêtres sont assemblées avec des pièces en blocs.
     const placedBlocks = [];
     const persistGeometryTypes = new Set(['BoxGeometry','CylinderGeometry','SphereGeometry','TorusGeometry','ConeGeometry','PlaneGeometry']);
@@ -2205,11 +2211,42 @@
         chest.userData.storage = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, wood: 0, sand: 0, glass: 0, plank: 0, brick: 0, table: 0 };
         placedBlocks.push(chest);
         buildStatus.textContent = 'Coffre posé ! Choisis « Déposer » puis touche-le.';
-      } else if (['stairs','slab','ramp','roof','column'].includes(selectedMaterial)) {
+      } else if (['stairs','slab','ramp','roof','column','spiralStairs','balcony','railing','chimney','roofRidge','roofTile'].includes(selectedMaterial)) {
         const structure = new THREE.Group();
         structure.position.set(x, targetLevel, z);
         island.add(structure);
-        if (selectedMaterial === 'slab') {
+        if (selectedMaterial === 'spiralStairs') {
+          // Six marches progressives autour d'un axe central.
+          for (let k=0;k<6;k++) {
+            const step = block(structure, Math.cos(k*Math.PI/3)*.19, -.22+k*.085, Math.sin(k*Math.PI/3)*.19, .30, .09, .24, wood);
+            step.rotation.y = -k*Math.PI/3;
+          }
+          block(structure,0,.03,0,.13,.62,.13,metalBlock);
+        } else if (selectedMaterial === 'balcony') {
+          block(structure,0,-.20,.12,.62,.12,.86,wood);
+          for (const px of [-.27,.27]) {
+            block(structure,px,.08,.48,.07,.55,.07,metalBlock);
+            block(structure,px,.08,-.24,.07,.55,.07,metalBlock);
+          }
+          for (const pz of [-.24,.48]) block(structure,0,.08,pz,.54,.07,.07,metalBlock);
+          block(structure,0,.34,.12,.62,.07,.07,wood);
+        } else if (selectedMaterial === 'railing') {
+          for (const px of [-.27,-.09,.09,.27]) block(structure,px,.02,0,.055,.62,.055,metalBlock);
+          block(structure,0,.29,0,.62,.07,.09,metalBlock);
+          block(structure,0,-.24,0,.62,.06,.09,metalBlock);
+        } else if (selectedMaterial === 'chimney') {
+          block(structure,0,.02,0,.38,.72,.38,brickBlock);
+          block(structure,0,.42,0,.50,.10,.50,basalt);
+          block(structure,0,.18,.196,.24,.20,.025,darkWood,false);
+        } else if (selectedMaterial === 'roofRidge') {
+          block(structure,0,0,0,.18,.18,.72,brickBlock);
+          block(structure,-.10,-.04,0,.12,.12,.72,lightPlank);
+          block(structure,.10,-.04,0,.12,.12,.72,lightPlank);
+        } else if (selectedMaterial === 'roofTile') {
+          const tile = block(structure,0,-.12,0,.62,.12,.62,brickBlock);
+          tile.rotation.x=-.22;
+          for (let k=-1;k<=1;k++) block(structure,k*.18,-.045,.02,.025,.035,.58,darkWood,false);
+        } else if (selectedMaterial === 'slab') {
           block(structure, 0, -.21, 0, .62, .20, .62, concrete);
         } else if (selectedMaterial === 'stairs') {
           // Trois marches cubiques, orientées vers l'avant de la case.
@@ -2232,7 +2269,7 @@
         structure.userData.playerPlaced = true;
         structure.userData.buildingPart = selectedMaterial;
         placedBlocks.push(structure);
-        buildStatus.textContent = ({stairs:'Escalier ajouté ! Les marches permettent de monter entre les niveaux.',slab:'Dalle ajoutée : demi-hauteur pour créer des planchers.',ramp:'Rampe ajoutée !',roof:'Toit incliné ajouté !',column:'Colonne décorative ajoutée !'})[selectedMaterial];
+        buildStatus.textContent = ({stairs:'Escalier ajouté !',slab:'Dalle ajoutée !',ramp:'Rampe ajoutée !',roof:'Toit incliné ajouté !',column:'Colonne décorative ajoutée !',spiralStairs:'Escalier en colimaçon posé !',balcony:'Balcon posé !',railing:'Garde-corps posé !',chimney:'Cheminée posée !',roofRidge:'Faîtage ajouté !',roofTile:'Tuile de toit posée !'})[selectedMaterial];
       } else {
         const cube = block(island, x, targetLevel, z, .62, .62, .62, buildMaterials[selectedMaterial]);
         cube.userData.playerPlaced = true;
