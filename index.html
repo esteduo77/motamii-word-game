@@ -119,6 +119,7 @@
       <button id="electricMode" type="button">Actionner interrupteur</button>
       <button data-material="solar" class="material" type="button">Panneau solaire</button>
       <button data-material="wind" class="material" type="button">Éolienne</button>
+      <button data-material="hydroPlant" class="material" type="button">Centrale hydraulique</button>
       <button data-material="irrigation" class="material" type="button">Canal d’irrigation</button>
       <button data-material="watermill" class="material" type="button">Moulin à eau</button>
       <button data-material="conveyor" class="material" type="button">Tapis roulant</button>
@@ -1691,6 +1692,27 @@
         turbine.userData.buildingPart = 'wind';
         placedBlocks.push(turbine);
         buildStatus.textContent = 'Éolienne posée ! Son rotor tourne et elle alimente les appareils reliés au réseau.';
+      } else if (selectedMaterial === 'hydroPlant') {
+        const plant = new THREE.Group();
+        plant.position.set(x, .2, z);
+        island.add(plant);
+        block(plant, 0, .28, 0, 1.05, .56, .82, concrete);
+        block(plant, 0, .62, -.08, .72, .12, .56, turbineHub);
+        const wheel = new THREE.Group();
+        wheel.position.set(0, .42, .48);
+        plant.add(wheel);
+        block(wheel, 0, 0, 0, .16, .16, .16, turbineHub);
+        for (let bladeIndex = 0; bladeIndex < 6; bladeIndex++) {
+          const angle = bladeIndex * Math.PI / 3;
+          const blade = block(wheel, Math.sin(angle) * .34, Math.cos(angle) * .34, 0, .10, .30, .12, turbineWhite);
+          blade.rotation.z = -angle;
+        }
+        plant.userData.electricSource = 'hydro';
+        plant.userData.hydroWheel = wheel;
+        plant.userData.playerPlaced = true;
+        plant.userData.buildingPart = 'hydroPlant';
+        placedBlocks.push(plant);
+        buildStatus.textContent = 'Centrale hydraulique posée ! Place un courant d’eau à proximité pour produire jusqu’à 30 W.';
       } else if (selectedMaterial === 'water') {
         const current = new THREE.Group();
         current.position.set(x, .2, z);
@@ -1988,6 +2010,10 @@
       const generatedWatts = generators.reduce((sum, source) => {
         if (source.userData.electricSource === 'solar') return sum + 8 * daylight;
         if (source.userData.electricSource === 'wind') return sum + 6 * (.75 + .25 * Math.sin(clock.elapsedTime * .17 + source.position.x));
+        if (source.userData.electricSource === 'hydro') {
+          const hasCurrent = placedBlocks.some(item => item.userData.waterCurrent && Math.hypot(item.position.x - source.position.x, item.position.z - source.position.z) <= 2.5);
+          return sum + (hasCurrent ? 30 : 0);
+        }
         return sum + 0;
       }, 0);
       const consumers = nodes.filter(node => connectedNetwork.has(node) && (
@@ -2052,6 +2078,7 @@
       }
       for (const node of nodes) {
         if (!consumers.some(consumer => consumer.node === node)) node.userData.hasPower = finalPowered.has(node);
+        if (node.userData.hydroWheel) node.userData.hydroWheel.rotation.z += node.userData.hasPower ? .12 : .012;
         if (node.userData.electricLamp) {
           const on = node.userData.hasPower;
           node.userData.bulb.material.emissiveIntensity = on ? 1.8 : 0;
