@@ -101,6 +101,8 @@
       <button data-material="wire" class="material" type="button">Câble électrique</button>
       <button data-material="transformer" class="material" type="button">Transformateur</button>
       <button data-material="powerline" class="material" type="button">Ligne haute tension</button>
+      <button data-material="undergroundWire" class="material" type="button">Câble souterrain</button>
+      <button data-material="substation" class="material" type="button">Sous-station électrique</button>
       <button data-material="switch" class="material" type="button">Interrupteur</button>
       <button data-material="lamp" class="material" type="button">Lampe</button>
       <button data-material="battery" class="material" type="button">Batterie</button>
@@ -1403,6 +1405,41 @@
         cable.userData.buildingPart = 'wire';
         placedBlocks.push(cable);
         buildStatus.textContent = 'Câble électrique posé ! Relie visuellement tes installations.';
+      } else if (selectedMaterial === 'undergroundWire') {
+        const cable = new THREE.Group();
+        cable.position.set(x, .2, z);
+        island.add(cable);
+        // Le conducteur est enterré sous le niveau du sol ; deux petits regards signalent ses extrémités.
+        block(cable, 0, -.10, 0, .92, .045, .10, wireMaterial, false);
+        for (const side of [-.42, .42]) {
+          block(cable, side, -.015, 0, .16, .055, .16, concrete);
+          block(cable, side, .018, 0, .10, .018, .10, turbineHub, false);
+        }
+        cable.userData.electricWire = true;
+        cable.userData.playerPlaced = true;
+        cable.userData.buildingPart = 'undergroundWire';
+        placedBlocks.push(cable);
+        buildStatus.textContent = 'Câble souterrain posé ! Il relie les équipements sans ligne visible au-dessus du sol.';
+      } else if (selectedMaterial === 'substation') {
+        const station = new THREE.Group();
+        station.position.set(x, .2, z);
+        island.add(station);
+        block(station, 0, .12, 0, 1.65, .24, 1.20, concrete);
+        block(station, 0, .32, 0, 1.35, .18, .92, turbineHub);
+        for (const side of [-.48, 0, .48]) {
+          block(station, side, .66, 0, .24, .52, .48, concrete);
+          block(station, side, .95, 0, .16, .10, .16, wireMaterial);
+          for (const offset of [-.14, .14]) {
+            block(station, side + offset, 1.10, 0, .045, .22, .045, turbineWhite);
+          }
+        }
+        block(station, 0, .38, -.53, .52, .16, .12, wireMaterial);
+        station.userData.electricTransformer = true;
+        station.userData.electricHighVoltage = true;
+        station.userData.playerPlaced = true;
+        station.userData.buildingPart = 'substation';
+        placedBlocks.push(station);
+        buildStatus.textContent = 'Sous-station posée ! Elle sert de point de liaison entre les lignes haute tension et le réseau local.';
       } else if (selectedMaterial === 'transformer') {
         const transformer = new THREE.Group();
         transformer.position.set(x, .2, z);
