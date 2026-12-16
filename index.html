@@ -2523,8 +2523,10 @@
         if (node.userData.children?.length && (node.userData.buildingPart === 'windFarm')) node.children.forEach(turbine => { if (turbine.userData.windRotor) turbine.userData.windRotor.rotation.z += .035; });
         if (node.userData.electricLamp) {
           const on = node.userData.hasPower;
-          node.userData.bulb.material.emissiveIntensity = on ? 1.8 : 0;
-          node.userData.glow.intensity = on ? 1.35 : 0;
+          // Une lampe restaurée depuis une ancienne sauvegarde peut ne pas avoir
+          // ses références visuelles bulb/glow : ne jamais bloquer toute l'animation.
+          if (node.userData.bulb?.material) node.userData.bulb.material.emissiveIntensity = on ? 1.8 : 0;
+          if (node.userData.glow) node.userData.glow.intensity = on ? 1.35 : 0;
         }
         if (node.userData.electricDoor) node.userData.doorTarget = node.userData.hasPower ? 1 : 0;
         if (node.userData.electricSprinkler) node.userData.sprinklerHead.rotation.y += node.userData.hasPower ? .035 : 0;
