@@ -99,6 +99,8 @@
       <button data-material="fence" class="material" type="button">Clôture en bois</button>
       <button data-material="barrier" class="material" type="button">Barrière</button>
       <button data-material="wire" class="material" type="button">Câble électrique</button>
+      <button data-material="transformer" class="material" type="button">Transformateur</button>
+      <button data-material="powerline" class="material" type="button">Ligne haute tension</button>
       <button data-material="switch" class="material" type="button">Interrupteur</button>
       <button data-material="lamp" class="material" type="button">Lampe</button>
       <button data-material="battery" class="material" type="button">Batterie</button>
@@ -1398,6 +1400,35 @@
         cable.userData.buildingPart = 'wire';
         placedBlocks.push(cable);
         buildStatus.textContent = 'Câble électrique posé ! Relie visuellement tes installations.';
+      } else if (selectedMaterial === 'transformer') {
+        const transformer = new THREE.Group();
+        transformer.position.set(x, .2, z);
+        island.add(transformer);
+        block(transformer, 0, .34, 0, .72, .68, .58, concrete);
+        block(transformer, 0, .72, 0, .48, .12, .42, turbineHub);
+        for (const side of [-.22, .22]) {
+          block(transformer, side, .86, 0, .08, .18, .08, wireMaterial);
+        }
+        transformer.userData.electricTransformer = true;
+        transformer.userData.playerPlaced = true;
+        transformer.userData.buildingPart = 'transformer';
+        placedBlocks.push(transformer);
+        buildStatus.textContent = 'Transformateur posé ! Relie les lignes haute tension ici, puis raccorde tes appareils avec des câbles classiques.';
+      } else if (selectedMaterial === 'powerline') {
+        const line = new THREE.Group();
+        line.position.set(x, .2, z);
+        island.add(line);
+        block(line, 0, .82, 0, 1.65, .055, .055, wireMaterial, false);
+        block(line, -.72, .28, 0, .12, .56, .12, concrete);
+        block(line, .72, .28, 0, .12, .56, .12, concrete);
+        block(line, -.72, .58, 0, .22, .055, .18, turbineHub);
+        block(line, .72, .58, 0, .22, .055, .18, turbineHub);
+        line.userData.electricWire = true;
+        line.userData.electricHighVoltage = true;
+        line.userData.playerPlaced = true;
+        line.userData.buildingPart = 'powerline';
+        placedBlocks.push(line);
+        buildStatus.textContent = 'Ligne haute tension posée ! Espace les supports jusqu’à 3,5 mètres et relie-les aux transformateurs.';
       } else if (selectedMaterial === 'switch') {
         const device = new THREE.Group(); device.position.set(x, .2, z); island.add(device);
         block(device, 0, .20, 0, .42, .38, .32, concrete);
@@ -1931,8 +1962,8 @@
     // Réseau électrique : les batteries stockent l'énergie et peuvent alimenter le réseau sans production.
     let electricNetworkTimer = 0;
     function updateElectricNetwork(dt) {
-      const nodes = placedBlocks.filter(item => item.userData.electricSource || item.userData.electricWire || item.userData.electricSwitch || item.userData.electricLamp || item.userData.electricBattery || item.userData.electricFan || item.userData.electricDoor || item.userData.electricWorkshop || item.userData.productionMachine || item.userData.electricSprinkler || item.userData.securityCamera || item.userData.farmMachine);
-      const near = (a, b) => Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z) <= .95;
+      const nodes = placedBlocks.filter(item => item.userData.electricSource || item.userData.electricWire || item.userData.electricTransformer || item.userData.electricSwitch || item.userData.electricLamp || item.userData.electricBattery || item.userData.electricFan || item.userData.electricDoor || item.userData.electricWorkshop || item.userData.productionMachine || item.userData.electricSprinkler || item.userData.securityCamera || item.userData.farmMachine);
+      const near = (a, b) => { const distance = Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z); return distance <= (a.userData.electricHighVoltage || b.userData.electricHighVoltage || a.userData.electricTransformer || b.userData.electricTransformer ? 3.5 : .95); };
       const canPass = node => !(node.userData.electricSwitch && node.userData.closed);
       const flood = seeds => {
         const reached = new Set(seeds), queue = [...seeds];
