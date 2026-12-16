@@ -448,6 +448,9 @@
     }
     updatePlayerIslandSurface();
     currentGroup.add(island);
+    // L'horizon marin suit désormais le point de vue de l'île sur la sphère.
+    island.add(horizonSea);
+    horizonSea.position.set(0,-1.48,0);
     // Sous-face en terrasses : le dessous s'amincit vers la pointe immergée.
     block(island, 0, -1.34, 0, 8.8, .68, 7.6, soil);
     block(island, 0, -.88, 0, 11.8, .62, 10.2, soil);
@@ -1987,7 +1990,8 @@
       sunVisual.visible = true;
       moon.visible = true;
       const isDay = sunHeight > -.05;
-      sun.position.set(Math.cos(dayAngle) * 32, 4 + sunHeight * 28, 12);
+      const islandWorldPosition = island.getWorldPosition(new THREE.Vector3());
+      sun.position.copy(islandWorldPosition).addScaledVector(sunDirection, 45);
       sun.intensity = (.12 + daylight * 2.08) * (sun.userData.weatherDimmer || 1);
       skyLight.intensity = .22 + daylight * 1.78;
       skyLight.color.setHex(daylight < .18 ? 0x7186b5 : 0xe5f8ff);
