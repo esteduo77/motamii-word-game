@@ -457,6 +457,19 @@
     function compassName(degrees) {
       return ['Nord','Nord-Est','Est','Sud-Est','Sud','Sud-Ouest','Ouest','Nord-Ouest'][Math.round(degrees/45)%8];
     }
+    function bearingToIsland(target) {
+      const dLon = target.longitude - playerIslandLongitude;
+      const y = Math.sin(dLon) * Math.cos(target.latitude);
+      const x = Math.cos(playerIslandLatitude) * Math.sin(target.latitude) -
+        Math.sin(playerIslandLatitude) * Math.cos(target.latitude) * Math.cos(dLon);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+    function aimAtSelectedIsland() {
+      const target = nearbyOceanIslands[Number(islandDestination.value)] || nearbyOceanIslands[0];
+      islandHeadingDegrees = Math.round(bearingToIsland(target)) % 360;
+      islandHeadingInput.value = String(islandHeadingDegrees);
+      refreshIslandNavigationUI();
+    }
     function refreshIslandNavigationUI() {
       islandHeadingValue.textContent = String(islandHeadingDegrees).padStart(3,'0') + '° · ' + compassName(islandHeadingDegrees);
       islandThrottleValue.textContent = Math.round(islandThrottle*100) + ' %';
@@ -488,8 +501,8 @@
     });
     islandDestination.addEventListener('change', () => {
       const target = nearbyOceanIslands[Number(islandDestination.value)] || nearbyOceanIslands[0];
-      navigationInfo.textContent = 'Destination : ' + target.name + ' · île flottante sur la mer.';
-      refreshIslandNavigationUI();
+      navigationInfo.textContent = 'Destination : ' + target.name + ' · cap calculé automatiquement.';
+      aimAtSelectedIsland();
     });
     refreshIslandNavigationUI();
 
@@ -2541,12 +2554,13 @@
       if (player.position.y <= .201) vertical = 0;
       const islandBob = Math.sin(clock.elapsedTime * .55) * .12;
       // Navigation sphérique de l'île entière : cap au compas + puissance + dérive du courant.
-      const currentStrength = routeMode === 'follow' ? .00032 : .00010;
+      const currentStrength = routeMode === 'follow' ? .00045 : .00014;
       let latitudeStep = 0;
       let longitudeStep = dt * currentStrength;
       if (islandNavigationActive && islandThrottle > 0) {
         const headingRadians = islandHeadingDegrees * Math.PI / 180;
-        const angularSpeed = .00115 * islandThrottle;
+        // Vitesse augmentée pour rendre la navigation perceptible en quelques secondes.
+        const angularSpeed = .0125 * islandThrottle;
         latitudeStep += Math.cos(headingRadians) * angularSpeed * dt;
         const safeCosLatitude = Math.max(.18, Math.cos(playerIslandLatitude));
         longitudeStep += Math.sin(headingRadians) * angularSpeed * dt / safeCosLatitude;
