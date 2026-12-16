@@ -609,7 +609,10 @@
         }
         for (const savedObject of (Array.isArray(snapshot.placedObjects) ? snapshot.placedObjects : []).slice(0,500)) {
           const restored = restorePlacedObject(savedObject,island);
-          if (restored) placedBlocks.push(restored);
+          if (restored) {
+            if (restored.userData.conveyor) restored.userData.cargo = [];
+            placedBlocks.push(restored);
+          }
         }
         return true;
       } catch (error) {
