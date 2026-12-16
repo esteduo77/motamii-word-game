@@ -47,6 +47,11 @@
     #spaceZoomPanel { padding-top:7px; }
     #currentRouteButton { width:100%; margin-top:5px; padding:7px 6px; border:0; border-radius:8px; background:#167b91; color:white; font:700 11px system-ui,sans-serif; cursor:pointer; }
     #navigationInfo { display:block; padding-top:4px; font-size:10px; }
+    #islandNavControls { margin-top:6px; padding:7px; border:1px solid #9ab5c2; border-radius:9px; background:#eaf5f8e8; }
+    #islandNavControls label { display:flex; justify-content:space-between; gap:6px; font-size:10px; font-weight:700; margin:3px 0; }
+    #islandNavControls input[type="range"] { width:100%; margin:2px 0 5px; accent-color:#167b91; }
+    #startIslandNav { width:100%; margin-top:3px; padding:7px; border:0; border-radius:8px; background:#167b91; color:white; font:700 11px system-ui,sans-serif; }
+    #islandNavStatus { display:block; padding-top:4px; font-size:10px; line-height:1.35; }
     #spaceZoomPanel[hidden] { display:none; }
     #spaceZoomPanel label, #spaceZoomValue { display:block; font-size:10px; }
     #spaceZoom { width:100%; margin:5px 0; accent-color:#244b70; }
@@ -86,6 +91,14 @@
       </select>
       <button id="currentRouteButton" type="button">🧭 Suivre le courant</button>
       <span id="navigationInfo">Navigation : sélectionne une île sur l'océan.</span>
+      <div id="islandNavControls">
+        <label for="islandHeading">Cap <span id="islandHeadingValue">000° · Nord</span></label>
+        <input id="islandHeading" type="range" min="0" max="359" value="0" step="1">
+        <label for="islandThrottle">Puissance <span id="islandThrottleValue">60 %</span></label>
+        <input id="islandThrottle" type="range" min="0" max="100" value="60" step="5">
+        <button id="startIslandNav" type="button">▶ Démarrer la navigation</button>
+        <span id="islandNavStatus">Île à l'arrêt · règle ton cap puis démarre.</span>
+      </div>
       <button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
       <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="65" max="185" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button></div>
     </div>
@@ -432,18 +445,53 @@
     const currentRouteButton = document.getElementById('currentRouteButton');
     const navigationInfo = document.getElementById('navigationInfo');
     let routeMode = 'follow';
+    let islandNavigationActive = false;
+    let islandHeadingDegrees = 0;
+    let islandThrottle = .6;
+    const islandHeadingInput = document.getElementById('islandHeading');
+    const islandThrottleInput = document.getElementById('islandThrottle');
+    const islandHeadingValue = document.getElementById('islandHeadingValue');
+    const islandThrottleValue = document.getElementById('islandThrottleValue');
+    const startIslandNav = document.getElementById('startIslandNav');
+    const islandNavStatus = document.getElementById('islandNavStatus');
+    function compassName(degrees) {
+      return ['Nord','Nord-Est','Est','Sud-Est','Sud','Sud-Ouest','Ouest','Nord-Ouest'][Math.round(degrees/45)%8];
+    }
+    function refreshIslandNavigationUI() {
+      islandHeadingValue.textContent = String(islandHeadingDegrees).padStart(3,'0') + '° · ' + compassName(islandHeadingDegrees);
+      islandThrottleValue.textContent = Math.round(islandThrottle*100) + ' %';
+      startIslandNav.textContent = islandNavigationActive ? 'Ⅱ Mettre la navigation en pause' : '▶ Démarrer la navigation';
+      const target = nearbyOceanIslands[Number(islandDestination.value)] || nearbyOceanIslands[0];
+      islandNavStatus.textContent = islandNavigationActive
+        ? 'En navigation vers ' + target.name + ' · cap ' + islandHeadingDegrees + '° · puissance ' + Math.round(islandThrottle*100) + ' %.'
+        : 'Île à l’arrêt · ' + target.name + ' sélectionnée.';
+    }
+    islandHeadingInput.addEventListener('input', () => {
+      islandHeadingDegrees = Number(islandHeadingInput.value);
+      refreshIslandNavigationUI();
+    });
+    islandThrottleInput.addEventListener('input', () => {
+      islandThrottle = Number(islandThrottleInput.value)/100;
+      refreshIslandNavigationUI();
+    });
+    startIslandNav.addEventListener('click', () => {
+      islandNavigationActive = !islandNavigationActive;
+      refreshIslandNavigationUI();
+    });
     currentRouteButton.addEventListener('click', () => {
       routeMode = routeMode === 'follow' ? 'cross' : 'follow';
       currentRouteButton.textContent = routeMode === 'follow' ? '🧭 Suivre le courant' : '↗️ Traverser le courant';
-      const target = nearbyOceanIslands[Number(islandDestination.value)] || nearbyOceanIslands[0];
       navigationInfo.textContent = routeMode === 'follow'
-        ? 'Route vers ' + target.name + ' : navigation dans le sens du courant.'
-        : 'Route vers ' + target.name + ' : traversée du courant, trajectoire plus directe.';
+        ? 'Courant favorable sélectionné pour la navigation.'
+        : 'Traversée directe sélectionnée : courant moins influent.';
+      refreshIslandNavigationUI();
     });
     islandDestination.addEventListener('change', () => {
       const target = nearbyOceanIslands[Number(islandDestination.value)] || nearbyOceanIslands[0];
-      navigationInfo.textContent = 'Destination : ' + target.name + ' · île dérivant sur la mer.';
+      navigationInfo.textContent = 'Destination : ' + target.name + ' · île flottante sur la mer.';
+      refreshIslandNavigationUI();
     });
+    refreshIslandNavigationUI();
 
     // Décor spatial : étoiles lointaines, lune en orbite et soleil visible.
     const starPositions = new Float32Array(1800 * 3);
@@ -2492,8 +2540,23 @@
       vertical -= 12 * dt; player.position.y = Math.max(.2, player.position.y + vertical * dt);
       if (player.position.y <= .201) vertical = 0;
       const islandBob = Math.sin(clock.elapsedTime * .55) * .12;
-      playerIslandLongitude = (playerIslandLongitude + dt * .0018) % (Math.PI * 2);
-      playerIslandLatitude = .78 * Math.sin(clock.elapsedTime * .00055);
+      // Navigation sphérique de l'île entière : cap au compas + puissance + dérive du courant.
+      const currentStrength = routeMode === 'follow' ? .00032 : .00010;
+      let latitudeStep = 0;
+      let longitudeStep = dt * currentStrength;
+      if (islandNavigationActive && islandThrottle > 0) {
+        const headingRadians = islandHeadingDegrees * Math.PI / 180;
+        const angularSpeed = .00115 * islandThrottle;
+        latitudeStep += Math.cos(headingRadians) * angularSpeed * dt;
+        const safeCosLatitude = Math.max(.18, Math.cos(playerIslandLatitude));
+        longitudeStep += Math.sin(headingRadians) * angularSpeed * dt / safeCosLatitude;
+      }
+      playerIslandLatitude = THREE.MathUtils.clamp(playerIslandLatitude + latitudeStep, -1.42, 1.42);
+      playerIslandLongitude = (playerIslandLongitude + longitudeStep) % (Math.PI * 2);
+      if (playerIslandLongitude < 0) playerIslandLongitude += Math.PI * 2;
+      if (islandNavigationActive && islandThrottle > 0) {
+        islandNavStatus.textContent = 'En navigation · cap ' + islandHeadingDegrees + '° · ' + (islandThrottle*100).toFixed(0) + ' % · courant ' + (routeMode === 'follow' ? 'favorable' : 'traversé') + '.';
+      }
       updatePlayerIslandSurface(islandBob);
       shoreWaves.forEach((wave,index) => {
         const pulse = .9 + Math.sin(clock.elapsedTime*1.7 + index*.65)*.12;
