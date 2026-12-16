@@ -708,7 +708,9 @@
           player: { x: player.position.x, y: player.position.y, z: player.position.z },
           region: regionSelect.value,
           islandNavigation: { latitude: playerIslandLatitude, longitude: playerIslandLongitude },
-          placedObjects: placedBlocks.map(serializePlacedObject).filter(Boolean)
+          placedObjects: placedBlocks.map((object, index) => { if (!object.userData.saveId) object.userData.saveId = 'placed-' + index; return serializePlacedObject(object); }).filter(Boolean),
+          machineLinks: placedBlocks.filter(object => object.userData.inputBelt && object.userData.saveId && object.userData.inputBelt.userData.saveId).map(object => ({ machineId: object.userData.saveId, conveyorId: object.userData.inputBelt.userData.saveId })),
+          chestRoutes: Object.entries(chestRoutes).filter(([, chest]) => chest && chest.userData.saveId).map(([type, chest]) => ({ type, chestId: chest.userData.saveId }))
         };
         localStorage.setItem(progressStorageKey, JSON.stringify(snapshot));
       } catch (error) {
@@ -735,6 +737,7 @@
         const restoredRegion = climateRegionAt(playerIslandLatitude, playerIslandLongitude);
         regionSelect.value = restoredRegion;
         setClimateRegion(restoredRegion);
+        const restoredById = new Map();
         for (const savedObject of (Array.isArray(snapshot.placedObjects) ? snapshot.placedObjects : []).slice(0,500)) {
           const restored = restorePlacedObject(savedObject,island);
           if (restored) {
@@ -743,7 +746,16 @@
               restored.userData.cargo = restored.userData.cargo.slice(0, 6);
             }
             placedBlocks.push(restored);
+            if (restored.userData.saveId) restoredById.set(restored.userData.saveId, restored);
           }
+        }
+        for (const link of Array.isArray(snapshot.machineLinks) ? snapshot.machineLinks : []) {
+          const machine = restoredById.get(link.machineId), conveyor = restoredById.get(link.conveyorId);
+          if (machine && conveyor && conveyor.userData.conveyor) machine.userData.inputBelt = conveyor;
+        }
+        for (const route of Array.isArray(snapshot.chestRoutes) ? snapshot.chestRoutes : []) {
+          const chest = restoredById.get(route.chestId);
+          if (chest && chest.userData.chest && typeof route.type === 'string') chestRoutes[route.type] = chest;
         }
         return true;
       } catch (error) {
@@ -752,7 +764,7 @@
     }
     saveProgressButton.addEventListener('click', () => {
       saveProgress();
-      buildStatus.textContent = 'Sauvegarde effectuée sur cet appareil : inventaire, énergie, position, constructions, cultures, batteries, réservoirs et chargements des tapis.';
+      buildStatus.textContent = 'Sauvegarde effectuée sur cet appareil : inventaire, énergie, position, constructions, cultures, batteries, réservoirs, contenu des coffres et associations des machines.';
     });
     const buildMaterials = { grass, soil, stone, water, wood, concrete, sand, glass, plank: wood, brick: concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     // Les portes et fenêtres sont assemblées avec des pièces en blocs.
@@ -771,6 +783,7 @@
         data.material = { color: material.color ? material.color.getHex() : 0xffffff, emissive: material.emissive ? material.emissive.getHex() : 0, emissiveIntensity: material.emissiveIntensity || 0, roughness: material.roughness === undefined ? 1 : material.roughness, metalness: material.metalness || 0, opacity: material.opacity === undefined ? 1 : material.opacity, transparent: !!material.transparent, wireframe: !!material.wireframe };
         data.castShadow = object.castShadow; data.receiveShadow = object.receiveShadow;
       }
+      if (object.userData && object.userData.storage && typeof object.userData.storage === 'object') data.userData.storage = { ...object.userData.storage };
       data.children = object.children.map(serializePlacedObject).filter(Boolean);
       return data;
     }
@@ -2432,7 +2445,7 @@
     const progressRestored = restoreProgress();
     updateInventory();
     updateEnergy();
-    if (progressRestored) buildStatus.textContent = 'Progression restaurée : constructions, cultures, batteries, réservoirs et objets sur les tapis retrouvés. Les connexions entre machines et convoyeurs peuvent nécessiter une nouvelle association.';
+    if (progressRestored) buildStatus.textContent = 'Progression restaurée : constructions, cultures, batteries, réservoirs, contenu des coffres, tapis et associations machines-convoyeurs retrouvés.';
     setInterval(saveProgress, 8000);
     addEventListener('pagehide', saveProgress);
     animate();
