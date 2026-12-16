@@ -94,6 +94,18 @@
       <button data-material="concrete" class="material" type="button">Béton</button>
       <button data-material="sand" class="material" type="button">Sable</button>
       <button data-material="glass" class="material" type="button">Verre</button>
+      <button data-material="brickBlock" class="material" type="button">Brique rouge</button>
+      <button data-material="marble" class="material" type="button">Marbre</button>
+      <button data-material="metalBlock" class="material" type="button">Métal</button>
+      <button data-material="copperBlock" class="material" type="button">Cuivre</button>
+      <button data-material="basalt" class="material" type="button">Basalte</button>
+      <button data-material="obsidian" class="material" type="button">Obsidienne</button>
+      <button data-material="sandstone" class="material" type="button">Grès</button>
+      <button data-material="clayBlock" class="material" type="button">Argile</button>
+      <button data-material="iceBlock" class="material" type="button">Glace</button>
+      <button data-material="tintedGlass" class="material" type="button">Verre teinté</button>
+      <button data-material="darkWood" class="material" type="button">Bois sombre</button>
+      <button data-material="lightPlank" class="material" type="button">Planches claires</button>
       <button data-material="door" class="material" type="button">Porte en bois</button>
       <button data-material="window" class="material" type="button">Fenêtre</button>
       <button data-material="fence" class="material" type="button">Clôture en bois</button>
@@ -452,6 +464,19 @@
     const concrete = mat(0xaeb6bd);
     const sand = mat(0xd8c18a);
     const glass = new THREE.MeshStandardMaterial({ color: 0x9fe5ef, transparent: true, opacity: .48, roughness: .12 });
+    // Nouveaux matériaux de construction : couleurs et propriétés restent sauvegardées avec chaque bloc.
+    const brickBlock = mat(0xa94e3d);
+    const marble = new THREE.MeshStandardMaterial({ color: 0xd8d5cf, roughness: .28, metalness: .04 });
+    const metalBlock = new THREE.MeshStandardMaterial({ color: 0x87939d, roughness: .32, metalness: .78 });
+    const copperBlock = new THREE.MeshStandardMaterial({ color: 0xb86c43, roughness: .38, metalness: .68 });
+    const basalt = mat(0x454b55);
+    const obsidian = new THREE.MeshStandardMaterial({ color: 0x252238, roughness: .2, metalness: .32 });
+    const sandstone = mat(0xc69b61);
+    const clayBlock = mat(0xb96e59);
+    const iceBlock = new THREE.MeshStandardMaterial({ color: 0x9bdff5, transparent: true, opacity: .62, roughness: .16, metalness: .05 });
+    const tintedGlass = new THREE.MeshStandardMaterial({ color: 0x326b88, transparent: true, opacity: .58, roughness: .12 });
+    const darkWood = mat(0x503329);
+    const lightPlank = mat(0xc99a62);
     const tilled = mat(0x68452f), cropGreen = mat(0x4c9a43), cropLight = mat(0x79bd4c);
     const wheatGold = mat(0xd7b34b), tomatoRed = mat(0xd94135), pumpkinOrange = mat(0xe8872d);
     const carrotOrange = mat(0xf28a2e), leaf = mat(0x398b55), leaf2 = mat(0x58a94d), flower = mat(0xffd36b);
@@ -794,7 +819,7 @@
       saveProgress();
       buildStatus.textContent = 'Sauvegarde effectuée sur cet appareil : inventaire, énergie, position, constructions, cultures, batteries, réservoirs, contenu des coffres et associations des machines.';
     });
-    const buildMaterials = { grass, soil, stone, water, wood, concrete, sand, glass, plank: wood, brick: concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
+    const buildMaterials = { grass, soil, stone, water, wood, concrete, sand, glass, brickBlock, marble, metalBlock, copperBlock, basalt, obsidian, sandstone, clayBlock, iceBlock, tintedGlass, darkWood, lightPlank, plank: wood, brick: concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     // Les portes et fenêtres sont assemblées avec des pièces en blocs.
     const placedBlocks = [];
     const persistGeometryTypes = new Set(['BoxGeometry','CylinderGeometry','SphereGeometry','TorusGeometry','ConeGeometry','PlaneGeometry']);
