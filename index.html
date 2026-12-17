@@ -467,6 +467,7 @@
           else accountMessageText('Salon connecté : les personnages se synchronisent entre les joueurs.');
           await loadRoomWorld();
           await loadPersistentPlayerIsland();
+          await updateWorldIslandLastSeen();
           await loadWorldIslandDirectory();
           renderRoomPresence();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
@@ -735,21 +736,30 @@
         marker.userData.ownerId = row.id;
         marker.userData.nickname = row.nickname || 'Joueur Motamii';
         marker.userData.updatedAt = row.updated_at || null;
+        marker.userData.lastSeenAt = row.last_seen_at || null;
         worldIslandMarkerMeshes.set(row.id, marker);
         worldIslandMarkers.add(marker);
       }
       marker.userData.nickname = row.nickname || 'Joueur Motamii';
       marker.userData.updatedAt = row.updated_at || null;
+      marker.userData.lastSeenAt = row.last_seen_at || null;
       const lat = THREE.MathUtils.clamp(Number(row.latitude), -Math.PI / 2, Math.PI / 2);
       const lon = Number(row.longitude);
       const normal = new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)).normalize();
       marker.position.copy(normal).multiplyScalar(ISLAND_SURFACE_RADIUS + .025);
       marker.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
     }
+    async function updateWorldIslandLastSeen() {
+      if (!motamiiUser || !roomChannelSubscribed) return;
+      const { error } = await supabase.from('motamii_world_island_directory')
+        .update({ last_seen_at: new Date().toISOString() })
+        .eq('owner_id', motamiiUser.id);
+      if (error) console.warn('Motamii presence heartbeat:', error.message);
+    }
     async function loadWorldIslandDirectory() {
       if (!motamiiUser) return;
       const { data, error } = await supabase.from('motamii_world_island_directory')
-        .select('id,nickname,latitude,longitude,updated_at')
+        .select('id,nickname,latitude,longitude,updated_at,last_seen_at')
         .order('updated_at', { ascending: false })
         .limit(500);
       if (error) { accountMessageText('Carte des îles indisponible : ' + error.message); return; }
@@ -911,6 +921,13 @@
     const visitWorldIslandButton = document.getElementById('visitWorldIslandButton');
     const returnWorldViewButton = document.getElementById('returnWorldViewButton');
     const worldIslandInfo = document.getElementById('worldIslandInfo');
+    function getWorldIslandProfileText(marker) {
+      const nickname = marker?.userData?.nickname || 'Joueur Motamii';
+      const lastSeen = marker?.userData?.lastSeenAt ? new Date(marker.userData.lastSeenAt) : null;
+      const online = lastSeen && (Date.now() - lastSeen.getTime()) < 90000;
+      const activity = lastSeen ? (online ? 'En ligne' : 'Vu ' + lastSeen.toLocaleString()) : 'Statut inconnu';
+      return '👤 ' + nickname + ' · ' + (online ? '🟢 ' : '⚪ ') + activity;
+    }
     function stopVisitingWorldIsland() {
       if (visitIslandMarker) visitIslandMarker.scale.setScalar(1);
       visitIslandMarker = null;
@@ -926,7 +943,7 @@
       visitIslandMarker.scale.setScalar(5);
       returnWorldViewButton.hidden = false;
       visitWorldIslandButton.hidden = true;
-      worldIslandInfo.textContent = '🏝️ Visite de l’île de ' + (visitIslandMarker.userData.nickname || 'Joueur Motamii') + ' · ton île reste à sa place.';
+      worldIslandInfo.textContent = getWorldIslandProfileText(visitIslandMarker) + ' · ton île reste à sa place.';
     });
     returnWorldViewButton.addEventListener('click', stopVisitingWorldIsland);
     const spaceViewButton = document.getElementById('spaceViewButton');
@@ -1966,7 +1983,7 @@
           visitIslandMarker = selected;
           const nickname = selected.userData.nickname || 'Joueur Motamii';
           const updated = selected.userData.updatedAt ? new Date(selected.userData.updatedAt).toLocaleString() : 'date inconnue';
-          worldIslandInfo.textContent = '🏝️ Île de ' + nickname + ' · dernière sauvegarde : ' + updated;
+          worldIslandInfo.textContent = getWorldIslandProfileText(selected) + ' · île sauvegardée : ' + updated;
           visitWorldIslandButton.hidden = false;
         } else {
           worldIslandInfo.textContent = '🌍 Touche une île pour voir son propriétaire.';
@@ -3284,7 +3301,7 @@
         islandCloudTimer += dt;
         if (islandCloudTimer >= 5) { islandCloudTimer = 0; savePersistentPlayerIsland().catch(() => {}); }
         worldIslandDirectoryTimer += dt;
-        if (worldIslandDirectoryTimer >= 30) { worldIslandDirectoryTimer = 0; loadWorldIslandDirectory().catch(() => {}); }
+        if (worldIslandDirectoryTimer >= 30) { worldIslandDirectoryTimer = 0; updateWorldIslandLastSeen().catch(() => {}); loadWorldIslandDirectory().catch(() => {}); }
         if (networkPresenceTimer >= 10) {
           networkPresenceTimer = 0;
           publishPlayerPresence().then(({ error }) => { if (error) accountMessageText('Présence interrompue : ' + error.message); }).catch(() => {});
