@@ -128,7 +128,7 @@
         <span id="islandNavStatus">Île à l'arrêt · règle ton cap puis démarre.</span>
       </div>
       <button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
-      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button><div id="worldIslandInfo" style="margin-top:7px;padding:7px;border-radius:8px;background:#102b40;color:#fff;font-size:11px">🌍 Touche une île pour voir son propriétaire.</div><button id="visitWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#287b62;color:white;font-weight:700">🔎 Visiter cette île</button><button id="returnWorldViewButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#244b70;color:white;font-weight:700">🌍 Retour au globe</button></div>
+      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button><div id="worldIslandInfo" style="margin-top:7px;padding:7px;border-radius:8px;background:#102b40;color:#fff;font-size:11px">🌍 Touche une île pour voir son propriétaire.</div><button id="visitWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#287b62;color:white;font-weight:700">🔎 Visiter cette île</button><button id="exploreWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#267a9c;color:white;font-weight:700">🚶 Explorer en marchant</button><button id="returnWorldViewButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#244b70;color:white;font-weight:700">🌍 Retour au globe</button></div>
     </div>
     <div id="help">Fais glisser le doigt pour regarder autour.<br>Utilise le joystick pour avancer.</div>
     <div id="buildbar" aria-label="Outils de construction">
@@ -920,8 +920,12 @@
     let spaceView = false, spaceCameraDistance = 112;
     let visitIslandMarker = null;
     let visitIslandBuildGroup = null;
+    let isVisitingWorldIsland = false;
+    let savedHomePlayerState = null;
+    let savedVisitUiState = null;
     const visitWorldIslandButton = document.getElementById('visitWorldIslandButton');
     const returnWorldViewButton = document.getElementById('returnWorldViewButton');
+    const exploreWorldIslandButton = document.getElementById('exploreWorldIslandButton');
     const worldIslandInfo = document.getElementById('worldIslandInfo');
     function getWorldIslandProfileText(marker) {
       const nickname = marker?.userData?.nickname || 'Joueur Motamii';
@@ -930,6 +934,22 @@
       const activity = lastSeen ? (online ? 'En ligne' : 'Vu ' + lastSeen.toLocaleString()) : 'Statut inconnu';
       return '👤 ' + nickname + ' · ' + (online ? '🟢 ' : '⚪ ') + activity;
     }
+    function leaveVisitedIslandWalk() {
+      if (!isVisitingWorldIsland) return;
+      if (player.parent) player.parent.remove(player);
+      const home = savedHomePlayerState;
+      if (home?.parent) home.parent.add(player);
+      if (home) { player.position.copy(home.position); player.rotation.copy(home.rotation); player.scale.copy(home.scale); }
+      player.visible = false;
+      isVisitingWorldIsland = false;
+      savedHomePlayerState = null;
+      if (savedVisitUiState) {
+        document.getElementById('buildbar').style.display = savedVisitUiState.buildbarDisplay;
+        document.getElementById('inventory').style.display = savedVisitUiState.inventoryDisplay;
+      }
+      savedVisitUiState = null;
+      exploreWorldIslandButton.hidden = true;
+    }
     function clearVisitedIslandBuild() {
       if (visitIslandBuildGroup?.parent) visitIslandBuildGroup.parent.remove(visitIslandBuildGroup);
       if (visitIslandBuildGroup) visitIslandBuildGroup.traverse(part => { part.geometry?.dispose?.(); if (Array.isArray(part.material)) part.material.forEach(m => m.dispose?.()); else part.material?.dispose?.(); });
@@ -937,6 +957,7 @@
       if (visitIslandMarker?.userData?.miniatureParts) visitIslandMarker.userData.miniatureParts.forEach(part => { part.visible = true; });
     }
     function stopVisitingWorldIsland() {
+      leaveVisitedIslandWalk();
       clearVisitedIslandBuild();
       if (visitIslandMarker) visitIslandMarker.scale.setScalar(1);
       visitIslandMarker = null;
@@ -960,6 +981,11 @@
         clearVisitedIslandBuild();
         const buildGroup = new THREE.Group();
         buildGroup.name = 'MotamiiVisitedPlayerBuild';
+        // Terrain de base : le sol de l’île n’est pas stocké dans les blocs construits.
+        block(buildGroup, 0, -1.34, 0, 8.8, .68, 7.6, soil);
+        block(buildGroup, 0, -.88, 0, 11.8, .62, 10.2, soil);
+        block(buildGroup, 0, -.38, 0, 14.5, .52, 12.2, soil);
+        block(buildGroup, 0, .08, 0, 15.4, .22, 13.4, grass);
         for (const savedObject of data.island_build.placedObjects.slice(0, 120)) {
           try { restorePlacedObject(savedObject, buildGroup); } catch (restoreError) { console.warn('Objet de visite ignoré:', restoreError); }
         }
@@ -972,10 +998,30 @@
         spaceZoomValue.textContent = 'Distance : 14';
         returnWorldViewButton.hidden = false;
         visitWorldIslandButton.hidden = true;
-        worldIslandInfo.textContent = getWorldIslandProfileText(marker) + ' · visite de son île construite. Ton île reste à sa place.';
+        exploreWorldIslandButton.hidden = false;
+        worldIslandInfo.textContent = getWorldIslandProfileText(marker) + ' · île chargée. Tu peux maintenant l’explorer à pied.';
       } catch (error) {
         worldIslandInfo.textContent = '⚠️ ' + (error.message || 'Impossible de charger cette île.');
       } finally { visitWorldIslandButton.disabled = false; }
+    });
+    exploreWorldIslandButton.addEventListener('click', () => {
+      if (!visitIslandMarker || !visitIslandBuildGroup || !spaceView || isVisitingWorldIsland) return;
+      savedHomePlayerState = { parent: player.parent, position: player.position.clone(), rotation: player.rotation.clone(), scale: player.scale.clone() };
+      savedVisitUiState = { buildbarDisplay: document.getElementById('buildbar').style.display, inventoryDisplay: document.getElementById('inventory').style.display };
+      player.parent?.remove(player);
+      visitIslandBuildGroup.add(player);
+      player.position.set(0, .2, 2);
+      player.rotation.set(0, 0, 0);
+      player.scale.setScalar(1);
+      player.visible = true;
+      isVisitingWorldIsland = true;
+      document.getElementById('buildbar').style.display = 'none';
+      document.getElementById('inventory').style.display = 'none';
+      spaceCameraDistance = 6.8;
+      spaceZoom.value = '7';
+      spaceZoomValue.textContent = 'Exploration à pied';
+      exploreWorldIslandButton.hidden = true;
+      worldIslandInfo.textContent = getWorldIslandProfileText(visitIslandMarker) + ' · joystick pour marcher, glisse sur l’écran pour regarder. Visite en lecture seule.';
     });
     returnWorldViewButton.addEventListener('click', stopVisitingWorldIsland);
     const spaceViewButton = document.getElementById('spaceViewButton');
@@ -998,6 +1044,7 @@
       spaceZoomValue.textContent = 'Distance : ' + Math.round(spaceCameraDistance);
     }, { passive:false });
     spaceViewButton.addEventListener('click', () => {
+      if (isVisitingWorldIsland || visitIslandBuildGroup) stopVisitingWorldIsland();
       spaceView = !spaceView;
       if (!spaceView) {
         if (visitIslandMarker) visitIslandMarker.scale.setScalar(1);
@@ -1164,7 +1211,7 @@
       saveProgress(); accountMessageText('Ton île personnelle a été restaurée depuis le cloud.');
     }
     async function savePersistentPlayerIsland() {
-      if (!activeRoom || !motamiiUser || islandCloudSaveInFlight) return;
+      if (!activeRoom || !motamiiUser || islandCloudSaveInFlight || isVisitingWorldIsland) return;
       islandCloudSaveInFlight = true;
       try {
         const snapshot = makePersistentIslandSnapshot();
@@ -1173,7 +1220,7 @@
       } finally { islandCloudSaveInFlight = false; }
     }
     async function publishPlayerState() {
-      if (!roomChannel || !roomChannelSubscribed || !motamiiUser) return;
+      if (!roomChannel || !roomChannelSubscribed || !motamiiUser || isVisitingWorldIsland) return;
       const result = await roomChannel.send({ type: 'broadcast', event: 'player_state', payload: { user_id: motamiiUser.id, island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, player_x: player.position.x, player_y: player.position.y, player_z: player.position.z, player_yaw: player.rotation.y } });
       if (result !== 'ok' && result?.status !== 'ok') accountMessageText('Position non synchronisée : vérifie la connexion du salon.');
     }
@@ -2003,6 +2050,7 @@
     let tapStart = null;
     renderer.domElement.addEventListener('pointerdown', e => { tapStart = { x: e.clientX, y: e.clientY }; });
     renderer.domElement.addEventListener('pointerup', e => {
+      if (isVisitingWorldIsland) { tapStart = null; return; }
       if (spaceView && tapStart && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) <= 9) {
         const rect = renderer.domElement.getBoundingClientRect();
         pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
@@ -3332,7 +3380,7 @@
         networkPresenceTimer += dt;
         networkStateTimer += dt;
         islandCloudTimer += dt;
-        if (islandCloudTimer >= 5) { islandCloudTimer = 0; savePersistentPlayerIsland().catch(() => {}); }
+        if (islandCloudTimer >= 5) { islandCloudTimer = 0; if (!isVisitingWorldIsland) savePersistentPlayerIsland().catch(() => {}); }
         worldIslandDirectoryTimer += dt;
         if (worldIslandDirectoryTimer >= 30) { worldIslandDirectoryTimer = 0; updateWorldIslandLastSeen().catch(() => {}); loadWorldIslandDirectory().catch(() => {}); }
         if (networkPresenceTimer >= 10) {
@@ -3341,7 +3389,7 @@
         }
         if (networkStateTimer >= .1) {
           networkStateTimer = 0;
-          publishPlayerState().catch(() => {});
+          if (!isVisitingWorldIsland) publishPlayerState().catch(() => {});
         }
       }
       for (const remote of remotePlayers.values()) {
@@ -3363,12 +3411,13 @@
       player.position.z = THREE.MathUtils.clamp(player.position.z + dz, -5.7, 5.7);
       if (Math.abs(forward) + Math.abs(side) > .08) {
         player.rotation.y = Math.atan2(dx, dz);
-        energy = Math.max(0, energy - dt * 1.2);
+        if (!isVisitingWorldIsland) energy = Math.max(0, energy - dt * 1.2);
       }
       vertical -= 12 * dt; player.position.y = Math.max(.2, player.position.y + vertical * dt);
       if (player.position.y <= .201) vertical = 0;
       const islandBob = Math.sin(clock.elapsedTime * .55) * .12;
       // Navigation sphérique de l'île entière : cap au compas + puissance + dérive du courant.
+      if (!isVisitingWorldIsland) {
       const currentStrength = routeMode === 'follow' ? .00045 : .00014;
       let latitudeStep = 0;
       let longitudeStep = dt * currentStrength;
@@ -3387,6 +3436,7 @@
         islandNavStatus.textContent = 'En navigation · cap ' + islandHeadingDegrees + '° · ' + (islandThrottle*100).toFixed(0) + ' % · courant ' + (routeMode === 'follow' ? 'favorable' : 'traversé') + '.';
       }
       updatePlayerIslandSurface(islandBob);
+      }
       shoreWaves.forEach((wave,index) => {
         const pulse = .9 + Math.sin(clock.elapsedTime*1.7 + index*.65)*.12;
         wave.scale.setScalar(pulse);
@@ -3829,18 +3879,21 @@
 
       const playerWorldPosition = player.getWorldPosition(new THREE.Vector3());
       let target = spaceView ? planetCenter : playerWorldPosition.add(new THREE.Vector3(0,1.15,0));
-      const visitingWorldIsland = spaceView && visitIslandMarker;
-      if (visitingWorldIsland) {
+      const visitingWorldIsland = spaceView && visitIslandMarker && visitIslandBuildGroup;
+      const walkingVisit = !!(visitingWorldIsland && isVisitingWorldIsland);
+      const islandFrame = walkingVisit ? visitIslandMarker.getWorldQuaternion(new THREE.Quaternion()) : null;
+      if (walkingVisit) {
+        const islandUp = new THREE.Vector3(0,1,0).applyQuaternion(islandFrame).normalize();
+        target = player.getWorldPosition(new THREE.Vector3()).addScaledVector(islandUp, 1.15);
+      } else if (visitingWorldIsland) {
         target = visitIslandMarker.getWorldPosition(new THREE.Vector3());
         const islandUp = new THREE.Vector3(0,1,0).applyQuaternion(visitIslandMarker.getWorldQuaternion(new THREE.Quaternion())).normalize();
         target.addScaledVector(islandUp, .55);
       }
-      const distance = spaceView ? (visitingWorldIsland ? spaceCameraDistance : spaceCameraDistance) : 6.8, horizontal = Math.cos(pitch) * distance;
-      const desired = new THREE.Vector3(
-        target.x - Math.sin(yaw) * horizontal,
-        target.y + Math.sin(pitch) * distance + (spaceView ? 0 : 2.0),
-        target.z - Math.cos(yaw) * horizontal
-      );
+      const distance = walkingVisit ? 6.8 : (spaceView ? spaceCameraDistance : 6.8), horizontal = Math.cos(pitch) * distance;
+      let cameraOffset = new THREE.Vector3(-Math.sin(yaw) * horizontal, Math.sin(pitch) * distance + (spaceView ? 0 : 2.0), -Math.cos(yaw) * horizontal);
+      if (walkingVisit) cameraOffset.applyQuaternion(islandFrame);
+      const desired = target.clone().add(cameraOffset);
       camera.position.lerp(desired, 1 - Math.pow(.001, dt));
       camera.lookAt(target);
       // Étiquette spatiale ancrée à la position réelle de l'île du joueur.
