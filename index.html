@@ -437,6 +437,8 @@
     let personalIslandWorldSnapshot = null;
     let roomChannel = null;
     let roomChannelSubscribed = false;
+    let roomLeaderCandidateId = null;
+    let roomLeaderCandidateSince = 0;
     let networkPresenceTimer = 0;
     let networkStateTimer = 0;
     let islandCloudTimer = 0;
@@ -640,12 +642,28 @@
     });
 
     function getRoomSimulationLeaderId() {
-      if (!roomChannel || !roomChannelSubscribed || !motamiiUser) return null;
+      if (!roomChannel || !roomChannelSubscribed || !motamiiUser) {
+        roomLeaderCandidateId = null;
+        roomLeaderCandidateSince = 0;
+        return null;
+      }
       const state = roomChannel.presenceState();
       const ids = [...new Set(Object.values(state).flat().map(player => player.user_id).filter(Boolean))].sort();
-      // An empty Presence state means the election is not ready yet.
-      // Never elect each client as its own leader during that gap.
-      return ids[0] || null;
+      const candidateId = ids[0] || null;
+      // Pause shared simulation while Presence settles or the elected player changes.
+      // Every client applies the same deterministic election and waits before resuming.
+      if (!candidateId) {
+        roomLeaderCandidateId = null;
+        roomLeaderCandidateSince = 0;
+        return null;
+      }
+      if (candidateId !== roomLeaderCandidateId) {
+        roomLeaderCandidateId = candidateId;
+        roomLeaderCandidateSince = Date.now();
+        return null;
+      }
+      if (Date.now() - roomLeaderCandidateSince < 1800) return null;
+      return candidateId;
     }
     function isRoomSimulationLeader() {
       // Personal/offline play keeps its local simulation.
