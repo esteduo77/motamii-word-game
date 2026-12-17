@@ -732,7 +732,6 @@
       if (!motamiiUser) return;
       const { data, error } = await supabase.from('motamii_world_island_directory')
         .select('id,latitude,longitude,updated_at')
-        .neq('owner_id', motamiiUser.id)
         .order('updated_at', { ascending: false })
         .limit(500);
       if (error) { accountMessageText('Carte des îles indisponible : ' + error.message); return; }
