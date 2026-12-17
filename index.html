@@ -285,6 +285,15 @@
             <button id="closeAccount" class="secondary" type="button">Fermer</button>
           </div>
         </form>
+        <form id="recoveryForm" hidden>
+          <label for="recoveryPassword">Nouveau mot de passe</label>
+          <input id="recoveryPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="8 caractères minimum" />
+          <label for="recoveryPasswordConfirm">Confirmer le nouveau mot de passe</label>
+          <input id="recoveryPasswordConfirm" type="password" minlength="8" autocomplete="new-password" required placeholder="Répète ton mot de passe" />
+          <div id="accountActions">
+            <button type="submit">Enregistrer le nouveau mot de passe</button>
+          </div>
+        </form>
         <div id="signedInArea" hidden>
           <strong id="accountIdentity">Connecté à Motamii</strong>
           <section id="sharedProfile" aria-labelledby="sharedProfileTitle">
@@ -344,6 +353,9 @@
     );
     const accountModal = document.getElementById('accountModal');
     const authForm = document.getElementById('authForm');
+    const recoveryForm = document.getElementById('recoveryForm');
+    const recoveryPassword = document.getElementById('recoveryPassword');
+    const recoveryPasswordConfirm = document.getElementById('recoveryPasswordConfirm');
     const authNickname = document.getElementById('authNickname');
     const authEmail = document.getElementById('authEmail');
     const authPassword = document.getElementById('authPassword');
@@ -361,6 +373,7 @@
     const roomPlayers = document.getElementById('roomPlayers');
     const roomCodeLabel = document.getElementById('roomCodeLabel');
     let authMode = 'signin';
+    let isPasswordRecovery = false;
     let motamiiUser = null;
     let activeRoom = null;
     let roomChannel = null;
@@ -456,8 +469,9 @@
 
     function updateAccountUI(user) {
       motamiiUser = user || null;
-      const connected = !!motamiiUser;
-      authForm.hidden = connected;
+      const connected = !!motamiiUser && !isPasswordRecovery;
+      authForm.hidden = connected || isPasswordRecovery;
+      recoveryForm.hidden = !isPasswordRecovery;
       signedInArea.hidden = !connected;
       authNickname.required = authMode === 'signup';
       authNickname.style.display = authMode === 'signup' && !connected ? 'block' : 'none';
@@ -495,6 +509,34 @@
     document.getElementById('closeSignedIn').addEventListener('click', closeAccount);
     accountModal.addEventListener('click', event => { if (event.target === accountModal) closeAccount(); });
     authModeToggle.addEventListener('click', () => setAuthMode(authMode === 'signin' ? 'signup' : 'signin'));
+
+    recoveryForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const password = recoveryPassword.value;
+      if (password.length < 8) {
+        accountMessageText('Le nouveau mot de passe doit contenir au moins 8 caractères.');
+        return;
+      }
+      if (password !== recoveryPasswordConfirm.value) {
+        accountMessageText('Les deux mots de passe ne correspondent pas.');
+        return;
+      }
+      const submit = recoveryForm.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      try {
+        const { data, error } = await supabase.auth.updateUser({ password });
+        if (error) throw error;
+        isPasswordRecovery = false;
+        recoveryPassword.value = '';
+        recoveryPasswordConfirm.value = '';
+        updateAccountUI(data.user);
+        accountMessageText('Ton mot de passe Motamii a été mis à jour.');
+      } catch (error) {
+        accountMessageText(error.message || 'Impossible de modifier le mot de passe.');
+      } finally {
+        submit.disabled = false;
+      }
+    });
 
     authForm.addEventListener('submit', async event => {
       event.preventDefault();
@@ -623,8 +665,14 @@
       else { updateAccountUI(null); accountMessageText('Tu es déconnecté de Motamii.'); }
     });
     supabase.auth.onAuthStateChange((event, session) => {
+      isPasswordRecovery = event === 'PASSWORD_RECOVERY';
       updateAccountUI(session?.user || null);
-      if (event === 'SIGNED_IN') accountMessageText('Connexion réussie. Bienvenue sur Motamii !');
+      if (isPasswordRecovery) {
+        openAccount();
+        accountMessageText('Choisis un nouveau mot de passe pour ton compte Motamii.');
+      } else if (event === 'SIGNED_IN') {
+        accountMessageText('Connexion réussie. Bienvenue sur Motamii !');
+      }
     });
     supabase.auth.getSession().then(({ data, error }) => {
       if (error) accountMessageText('Session indisponible : ' + error.message);
