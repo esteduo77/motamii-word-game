@@ -477,6 +477,7 @@
       });
     }
     document.getElementById('createRoom').addEventListener('click', async () => {
+      if (activeRoom) { accountMessageText('Quitte ton salon actuel avant d’en créer un autre.'); return; }
       const button = document.getElementById('createRoom');
       button.disabled = true;
       try {
@@ -492,6 +493,7 @@
       finally { button.disabled = false; }
     });
     document.getElementById('joinRoom').addEventListener('click', async () => {
+      if (activeRoom) { accountMessageText('Quitte ton salon actuel avant d’en rejoindre un autre.'); return; }
       const button = document.getElementById('joinRoom');
       button.disabled = true;
       try {
@@ -507,6 +509,7 @@
     document.getElementById('leaveRoom').addEventListener('click', async () => {
       if (!activeRoom) return;
       try {
+        await savePersistentPlayerIsland();
         const { error } = await supabase.rpc('motamii_leave_game_room', { p_room_id: activeRoom.room_id });
         if (error) throw error;
         if (roomChannel) await supabase.removeChannel(roomChannel);
@@ -521,6 +524,8 @@
         try { await supabase.rpc('motamii_leave_game_room', { p_room_id: activeRoom.room_id }); } catch {}
       }
       if (roomChannel) await supabase.removeChannel(roomChannel);
+      if (personalIslandWorldSnapshot) applyRemoteWorldSnapshot(personalIslandWorldSnapshot);
+      personalIslandWorldSnapshot = null;
       roomChannel = null; roomChannelSubscribed = false; activeRoom = null; clearRemotePlayers();
       const { error } = await supabase.auth.signOut();
       if (error) accountMessageText(error.message);
