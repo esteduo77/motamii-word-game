@@ -309,15 +309,18 @@
     const planetColors = [];
     const planetPositions = planetGeometry.attributes.position;
     for (let i = 0; i < planetPositions.count; i++) {
-      const x = planetPositions.getX(i), y = planetPositions.getY(i), z = planetPositions.getZ(i);
-      const latitude = y / PLANET_RADIUS;
-      const longitude = Math.atan2(z, x);
-      // Motamii est une planète-océan : pas de continents, la mer couvre le globe.
-      // De légères variations bleues donnent du relief à l'eau sans masquer les îles.
-      const wave = Math.sin(longitude * 13 + latitude * 8) * Math.cos(latitude * 17 - longitude * 4);
-      const color = new THREE.Color(wave > .35 ? 0x126f98 : 0x075477);
-      const variation = .96 + .04 * Math.sin(x * .17 + z * .13) * Math.cos(y * .12);
-      color.multiplyScalar(variation);
+      const nx = planetPositions.getX(i) / PLANET_RADIUS;
+      const ny = planetPositions.getY(i) / PLANET_RADIUS;
+      const nz = planetPositions.getZ(i) / PLANET_RADIUS;
+      // Relief océanique doux, calculé sur la sphère pour éviter les coutures aux pôles.
+      // Les variations restent subtiles : pas de taches nuageuses ni de faux continents.
+      const swellA = Math.sin(nx * 8.5 + nz * 5.2 + ny * 3.4);
+      const swellB = Math.sin(nz * 13.0 - ny * 7.0 + nx * 2.8);
+      const swellC = Math.cos(nx * 4.0 - ny * 10.0 + nz * 9.0);
+      const depth = (swellA * .48 + swellB * .22 + swellC * .16);
+      const color = new THREE.Color(0x075477).lerp(new THREE.Color(0x117fa5), THREE.MathUtils.clamp(.43 + depth * .24, .12, .78));
+      const latitudeLight = .94 + .06 * (1 - Math.abs(ny));
+      color.multiplyScalar(latitudeLight);
       planetColors.push(color.r, color.g, color.b);
     }
     planetGeometry.setAttribute('color', new THREE.Float32BufferAttribute(planetColors, 3));
@@ -329,11 +332,25 @@
     // Centre de la planète et océan global.
     const planetCenter = new THREE.Vector3(0, -34.3, 0);
     // Les îles des joueurs flottent à la surface de cette mer.
+    const oceanGeometry = new THREE.SphereGeometry(OCEAN_RADIUS, 160, 112);
+    const oceanColors = [];
+    const oceanPositions = oceanGeometry.attributes.position;
+    for (let i = 0; i < oceanPositions.count; i++) {
+      const nx = oceanPositions.getX(i) / OCEAN_RADIUS;
+      const ny = oceanPositions.getY(i) / OCEAN_RADIUS;
+      const nz = oceanPositions.getZ(i) / OCEAN_RADIUS;
+      const longWave = Math.sin(nx * 22 + nz * 13 + ny * 5);
+      const crossWave = Math.cos(nz * 27 - nx * 9 + ny * 11);
+      const glint = Math.max(0, longWave * .55 + crossWave * .22 - .42);
+      const color = new THREE.Color(0x087ca8).lerp(new THREE.Color(0x31b7d0), glint * .34);
+      oceanColors.push(color.r, color.g, color.b);
+    }
+    oceanGeometry.setAttribute('color', new THREE.Float32BufferAttribute(oceanColors, 3));
     const ocean = new THREE.Mesh(
-      new THREE.SphereGeometry(OCEAN_RADIUS, 96, 64),
-      new THREE.MeshBasicMaterial({ color:0x1689b8, transparent:true, opacity:.38, depthWrite:false, side:THREE.FrontSide, toneMapped:false })
+      oceanGeometry,
+      new THREE.MeshBasicMaterial({ vertexColors:true, transparent:true, opacity:.24, depthWrite:false, side:THREE.FrontSide, toneMapped:false })
     );
-    // L'océan est une enveloppe translucide : le globe terrestre reste visible dessous en vue espace.
+    // Fine couche bleutée semi-transparente : la profondeur reste visible sous la surface.
     ocean.renderOrder = 2;
     ocean.position.copy(planetCenter);
     ocean.rotation.y = planet.rotation.y;
