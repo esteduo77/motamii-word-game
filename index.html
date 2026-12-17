@@ -639,6 +639,16 @@
       }
     });
 
+    function getRoomSimulationLeaderId() {
+      if (!roomChannel || !roomChannelSubscribed || !motamiiUser) return null;
+      const state = roomChannel.presenceState();
+      const ids = [...new Set(Object.values(state).flat().map(player => player.user_id).filter(Boolean))].sort();
+      return ids[0] || motamiiUser.id;
+    }
+    function isRoomSimulationLeader() {
+      if (!roomChannelSubscribed || !roomChannel || !motamiiUser) return true;
+      return getRoomSimulationLeaderId() === motamiiUser.id;
+    }
     function renderRoomPresence() {
       if (!roomChannel || !activeRoom) return;
       const state = roomChannel.presenceState();
@@ -3942,6 +3952,9 @@
       const hh = String(capitalClock.getUTCHours()).padStart(2, '0');
       const mm = String(capitalClock.getUTCMinutes()).padStart(2, '0');
       dayNightInfo.textContent = (isDay ? '☀️ Jour · ' : '🌙 Nuit · ') + hh + ':' + mm + (capitalDisplayName ? ' · ' + capitalDisplayName : '');
+      // Une seule session par salon simule les machines, réseaux et cultures.
+      // Les autres clients affichent les instantanés diffusés par le responsable.
+      if (isRoomSimulationLeader()) {
       waterNetworkTimer += dt;
       electricNetworkTimer += dt;
       if (electricNetworkTimer >= .25) {
@@ -4287,6 +4300,7 @@
           crop.scale.y = .35 + .65 * crop.userData.growth;
           if (crop.userData.growth >= 1) buildStatus.textContent = 'Une plantation est mûre : tu peux la récolter !';
         }
+      }
       }
       clouds.forEach((c, i) => { c.position.x += dt * (.12 + i * .015); if (c.position.x > 18) c.position.x = -18; });
       weatherElapsed += dt;
