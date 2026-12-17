@@ -1425,7 +1425,7 @@
         // Restore sleep data from the cloud snapshot as well as local storage.
         // Older snapshots safely start a fresh sleep day instead of inheriting another session's state.
         sleepHours = Number.isFinite(snapshot.sleepHours) ? THREE.MathUtils.clamp(snapshot.sleepHours, 0, 8) : 0;
-        sleepDayKey = typeof snapshot.sleepDayKey === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(snapshot.sleepDayKey) ? snapshot.sleepDayKey : new Date().toISOString().slice(0,10);
+        sleepDayKey = typeof snapshot.sleepDayKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(snapshot.sleepDayKey) ? snapshot.sleepDayKey : new Date().toISOString().slice(0,10);
         if (snapshot.player && [snapshot.player.x,snapshot.player.y,snapshot.player.z].every(Number.isFinite)) player.position.set(THREE.MathUtils.clamp(snapshot.player.x,-6.7,6.7),THREE.MathUtils.clamp(snapshot.player.y,.2,4),THREE.MathUtils.clamp(snapshot.player.z,-5.7,5.7));
         updateInventory(); updateEnergy();
       }
