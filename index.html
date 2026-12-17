@@ -715,6 +715,9 @@
     document.getElementById('leaveRoom').addEventListener('click', async () => {
       if (!activeRoom) return;
       try {
+        // Flush the debounce timer and wait until the newest shared build is persisted.
+        clearTimeout(worldSyncTimer);
+        if (roomWorldPublishPending || roomWorldPublishPromise) await publishRoomWorld();
         await savePersistentPlayerIsland();
         const { error } = await supabase.rpc('motamii_leave_game_room', { p_room_id: activeRoom.room_id });
         if (error) throw error;
@@ -1537,7 +1540,7 @@
             if (error) {
               roomWorldPublishPending = false;
               accountMessageText('Sauvegarde partagée impossible : ' + error.message);
-              break;
+              throw error;
             }
             if (channel === roomChannel && roomChannelSubscribed && activeRoom?.room_id === roomId) {
               const result = await channel.send({ type: 'broadcast', event: 'world_snapshot', payload: { sender_id: senderId, snapshot } });
