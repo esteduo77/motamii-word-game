@@ -705,20 +705,35 @@
     worldIslandMarkers.visible = false;
     currentGroup.add(worldIslandMarkers);
     const worldIslandMarkerMeshes = new Map();
-    const worldIslandMarkerMaterial = new THREE.MeshBasicMaterial({ color: 0xffd66b, toneMapped: false });
-    const worldIslandMarkerGlow = new THREE.MeshBasicMaterial({ color: 0x46d9ff, transparent: true, opacity: .7, side: THREE.DoubleSide, depthWrite: false });
+    const worldIslandSand = new THREE.MeshStandardMaterial({ color: 0xd9bd83, roughness: 1 });
+    const worldIslandGrass = new THREE.MeshStandardMaterial({ color: 0x55a94e, roughness: 1 });
+    const worldIslandRock = new THREE.MeshStandardMaterial({ color: 0x777f8b, roughness: 1 });
+    const worldIslandTree = new THREE.MeshStandardMaterial({ color: 0x286b3b, roughness: 1 });
     function updateWorldIslandMarker(row) {
       if (!row?.id || !Number.isFinite(Number(row.latitude)) || !Number.isFinite(Number(row.longitude))) return;
       let marker = worldIslandMarkerMeshes.get(row.id);
       if (!marker) {
+        // Petite île 3D lisible à l'échelle du globe : plage, relief, rochers et arbres.
         marker = new THREE.Group();
-        const beacon = new THREE.Mesh(new THREE.SphereGeometry(.105, 12, 8), worldIslandMarkerMaterial);
-        beacon.position.y = .12;
-        const ring = new THREE.Mesh(new THREE.RingGeometry(.13, .19, 20), worldIslandMarkerGlow);
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.y = .025;
-        marker.add(beacon, ring);
+        const beach = new THREE.Mesh(new THREE.CylinderGeometry(.24, .29, .075, 12), worldIslandSand);
+        beach.position.y = .025;
+        const land = new THREE.Mesh(new THREE.SphereGeometry(.235, 12, 8), worldIslandGrass);
+        land.scale.set(1, .48, .82);
+        land.position.y = .105;
+        const hill = new THREE.Mesh(new THREE.ConeGeometry(.105, .17, 7), worldIslandGrass);
+        hill.position.set(-.025, .205, .015);
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(.055, 0), worldIslandRock);
+        rock.position.set(.13, .105, -.075);
+        marker.add(beach, land, hill, rock);
+        for (const [x,z] of [[-.12,-.07],[.105,.09]]) {
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.012,.018,.105,5), worldIslandSand);
+          trunk.position.set(x,.17,z);
+          const crown = new THREE.Mesh(new THREE.ConeGeometry(.065,.15,6), worldIslandTree);
+          crown.position.set(x,.285,z);
+          marker.add(trunk,crown);
+        }
         marker.userData.ownerId = row.id;
+        marker.userData.updatedAt = row.updated_at || null;
         worldIslandMarkerMeshes.set(row.id, marker);
         worldIslandMarkers.add(marker);
       }
