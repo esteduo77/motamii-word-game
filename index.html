@@ -2570,6 +2570,7 @@
           for (const type of Object.keys(inventory)) { target.userData.storage[type] += inventory[type]; total += inventory[type]; inventory[type] = 0; }
           target.userData.storage.table = (target.userData.storage.table || 0) + crafted.table;
           total += crafted.table; crafted.table = 0;
+          scheduleRoomWorldSync();
           updateInventory();
           buildStatus.textContent = total ? `${total} ressource(s) déposée(s) dans le coffre !` : 'Ton inventaire est vide';
         } else {
