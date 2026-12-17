@@ -393,7 +393,7 @@
       const points = [];
       for (let step = 0; step <= 100; step++) {
         const latitude = -Math.PI/2 + step/100*Math.PI;
-        points.push(new THREE.Vector3(Math.cos(latitude)*Math.cos(longitude)*37.9, Math.sin(latitude)*WORLD_SURFACE_RADIUS, Math.cos(latitude)*Math.sin(longitude)*WORLD_SURFACE_RADIUS));
+        points.push(new THREE.Vector3(Math.cos(latitude)*Math.cos(longitude)*WORLD_SURFACE_RADIUS, Math.sin(latitude)*WORLD_SURFACE_RADIUS, Math.cos(latitude)*Math.sin(longitude)*WORLD_SURFACE_RADIUS));
       }
       const path = new THREE.CatmullRomCurve3(points);
       currentGroup.add(new THREE.Mesh(new THREE.TubeGeometry(path,100,.045,4,false),new THREE.MeshBasicMaterial({color:0x65dff5,transparent:true,opacity:.48})));
@@ -3177,7 +3177,7 @@
       if (spaceView) {
         const islandLabelPosition = island.getWorldPosition(new THREE.Vector3());
         const islandUp = new THREE.Vector3(0,1,0).applyQuaternion(island.getWorldQuaternion(new THREE.Quaternion()));
-        islandLabelPosition.addScaledVector(islandUp, .16);
+        islandLabelPosition.addScaledVector(islandUp, .025);
         islandLabelPosition.project(camera);
         const labelVisible = islandLabelPosition.z > -1 && islandLabelPosition.z < 1 &&
           Math.abs(islandLabelPosition.x) < 1.15 && Math.abs(islandLabelPosition.y) < 1.15;
