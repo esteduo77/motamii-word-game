@@ -65,8 +65,13 @@
     #inventoryWindow footer { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 12px; background:#6b5036; color:#fff; font-size:11px; }
     #inventoryWindow footer button { border:0; border-radius:6px; padding:8px 12px; background:#d8e8d8; color:#244b36; font-weight:800; }
     #navigationToggle { width:100%; margin-top:7px; padding:9px; display:flex; justify-content:space-between; border:1px solid #87a7b4; border-radius:9px; background:#dcecf2; color:#21465a; font:800 12px system-ui,sans-serif; }
+    #navigationPanel { position:absolute; z-index:12; top:clamp(190px,28vh,260px); right:14px; width:min(220px,48vw); max-height:calc(100dvh - 275px); overflow-y:auto; overscroll-behavior:contain; padding:9px 11px; border:1px solid #8baab6; border-radius:12px; background:#eaf5f8ed; box-shadow:0 3px 14px #31566b20; font-size:11px; line-height:1.45; pointer-events:auto; }
+    #navigationPanel > strong { display:block; margin-bottom:5px; font-size:12px; }
+    #navigationPanel #navigationToggle { margin-top:0; }
+    #navigationContent { margin-top:7px; padding:8px; border:1px solid #9ab5c2; border-radius:10px; background:#f5fbfd; }
+    #navigationContent select { width:100%; margin:4px 0; padding:7px; border:1px solid #9ab5c2; border-radius:8px; background:white; color:#23475a; font:700 11px system-ui,sans-serif; }
     #navigationContent[hidden] { display:none; }
-    #navigationContent { margin-top:6px; padding:8px; border:1px solid #8baab6; border-radius:10px; background:#e8f4f7; }
+    #navigationContent button { touch-action:manipulation; }
     #islandSteeringWheel { width:132px; height:132px; margin:9px auto 10px; }
     @media(max-width:560px) { #inventoryGrid { grid-template-columns:repeat(4,minmax(0,1fr)); } #inventoryWindow { max-height:84vh; } }
     #movementDebug { position:fixed; z-index:30; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); padding:6px 9px; border-radius:9px; background:#102b3ddd; color:#fff; font:11px system-ui,sans-serif; pointer-events:none; white-space:nowrap; }
@@ -99,7 +104,7 @@
     #spaceZoom { width:100%; margin:5px 0; accent-color:#244b70; }
     #playerIslandLabel { position:fixed; z-index:20; display:none; transform:translate(-50%,-100%); padding:5px 9px; border:1px solid #b9e8ff; border-radius:12px; background:#123b58eF; color:#fff; font:700 11px system-ui,sans-serif; white-space:nowrap; box-shadow:0 2px 10px #001b35aa; pointer-events:none; }
     #playerIslandLabel::after { content:''; position:absolute; left:50%; bottom:-6px; width:10px; height:10px; background:#123b58; border-right:1px solid #b9e8ff; border-bottom:1px solid #b9e8ff; transform:translateX(-50%) rotate(45deg); }
-    @media (max-width:560px) { #worldPanel { top:max(10px, env(safe-area-inset-top)); right:10px; width:155px; } #inventory { top:150px; left:10px; width:min(190px,52vw); } #help { top:190px; } }
+    @media (max-width:560px) { #worldPanel { top:max(10px, env(safe-area-inset-top)); right:10px; width:155px; } #navigationPanel { top:clamp(185px,27vh,235px); right:10px; width:155px; max-height:calc(100dvh - 245px); padding:8px; } #inventory { top:150px; left:10px; width:min(190px,52vw); } #help { top:190px; } }
     @media (pointer:fine) { #joystick, #jump { opacity: .72; } }
   </style>
 </head>
@@ -121,32 +126,32 @@
       <span id="dayNightInfo">☀️ Jour · 12:00</span>
       <span id="currentInfo">🌊 Courants marins : 8 flux + 4 traversées · météo mondiale</span>
       <div id="electricDashboard"><strong>⚡ Réseau électrique</strong><span id="electricProduction">Production : 0 W</span><span id="electricConsumption">Consommation : 0 / 0 W</span><span id="electricStorage">Batteries : 0 / 0</span><span id="electricMeterInfo">Compteurs : aucun</span><span id="electricStatus">Aucun réseau détecté</span></div>
-      <button id="navigationToggle" type="button" aria-expanded="false">🧭 Ouvrir la navigation <span>＋</span></button><div id="navigationContent" hidden><label for="islandDestination">Destination maritime</label>
-      <select id="islandDestination">
-        <option value="0">Île des Vents</option>
-        <option value="1">Île Corail</option>
-        <option value="2">Île des Brumes</option>
-        <option value="3">Île Émeraude</option>
-        <option value="4">Île des Pins</option>
-        <option value="5">Île Dorée</option>
-        <option value="6">Île Boréale</option>
-        <option value="7">Île Azur</option>
-      </select>
-      <button id="currentRouteButton" type="button">🧭 Suivre le courant</button>
-      <span id="navigationInfo">Navigation : sélectionne une île sur l'océan.</span>
-      <div id="islandNavControls">
-        <label id="islandHeadingLabel">Molette de cap <span id="islandHeadingValue">000° · Nord</span></label>
-        <div id="islandSteeringWheel" role="slider" tabindex="0" aria-label="Molette de direction de l’île" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0">
-          <span class="compassMark north">N</span><span class="compassMark east">E</span><span class="compassMark south">S</span><span class="compassMark west">O</span>
-          <span id="islandSteeringNeedle"></span><span id="islandSteeringHub"></span>
-        </div>
-        <label for="islandThrottle">Puissance <span id="islandThrottleValue">60 %</span></label>
-        <input id="islandThrottle" type="range" min="0" max="100" value="60" step="5">
-        <button id="startIslandNav" type="button">▶ Démarrer la navigation</button>
-        <span id="islandNavStatus">Île à l'arrêt · règle ton cap puis démarre.</span>
-      </div>
-      </div><button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
+      <button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
       <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button><div id="worldIslandInfo" style="margin-top:7px;padding:7px;border-radius:8px;background:#102b40;color:#fff;font-size:11px">🌍 Touche une île pour voir son propriétaire.</div><button id="visitWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#287b62;color:white;font-weight:700">🔎 Visiter cette île</button><button id="exploreWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#267a9c;color:white;font-weight:700">🚶 Explorer en marchant</button><button id="returnWorldViewButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#244b70;color:white;font-weight:700">🌍 Retour au globe</button></div>
+    </div>
+    <div id="navigationPanel" aria-label="Panneau de navigation">
+      <strong>🧭 Navigation de l’île</strong>
+      <button id="navigationToggle" type="button" aria-expanded="false">Ouvrir la navigation <span>＋</span></button>
+      <div id="navigationContent" hidden>
+        <label for="islandDestination">Destination maritime</label>
+        <select id="islandDestination">
+          <option value="0">Île des Vents</option><option value="1">Île Corail</option><option value="2">Île des Brumes</option><option value="3">Île Émeraude</option>
+          <option value="4">Île des Pins</option><option value="5">Île Dorée</option><option value="6">Île Boréale</option><option value="7">Île Azur</option>
+        </select>
+        <button id="currentRouteButton" type="button">🧭 Suivre le courant</button>
+        <span id="navigationInfo">Navigation : sélectionne une île sur l'océan.</span>
+        <div id="islandNavControls">
+          <label id="islandHeadingLabel">Molette de cap <span id="islandHeadingValue">000° · Nord</span></label>
+          <div id="islandSteeringWheel" role="slider" tabindex="0" aria-label="Molette de direction de l’île" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0">
+            <span class="compassMark north">N</span><span class="compassMark east">E</span><span class="compassMark south">S</span><span class="compassMark west">O</span>
+            <span id="islandSteeringNeedle"></span><span id="islandSteeringHub"></span>
+          </div>
+          <label for="islandThrottle">Puissance <span id="islandThrottleValue">60 %</span></label>
+          <input id="islandThrottle" type="range" min="0" max="100" value="60" step="5">
+          <button id="startIslandNav" type="button">▶ Démarrer la navigation</button>
+          <span id="islandNavStatus">Île à l'arrêt · règle ton cap puis démarre.</span>
+        </div>
+      </div>
     </div>
     <div id="help">Fais glisser le doigt pour regarder autour.<br>Utilise le joystick pour avancer.</div>
     <div id="buildbar" aria-label="Outils de construction">
