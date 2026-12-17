@@ -75,6 +75,14 @@
     .inventorySlot .slotIcon { font-size:25px; line-height:1; } .inventorySlot .slotCount { position:absolute; right:4px; bottom:3px; padding:1px 4px; border-radius:4px; background:#34291f; color:#fff; font-size:11px; }
     #inventoryWindow footer { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 12px; background:#6b5036; color:#fff; font-size:11px; }
     #inventoryWindow footer button { border:0; border-radius:6px; padding:8px 12px; background:#d8e8d8; color:#244b36; font-weight:800; }
+    #interactToggle { pointer-events:auto; position:absolute; right:14px; bottom:max(135px,calc(env(safe-area-inset-bottom) + 130px)); z-index:20; padding:11px 16px; border:2px solid #8daab5; border-radius:12px; background:#eaf5f8ee; color:#21465a; font:800 13px system-ui,sans-serif; box-shadow:0 3px 12px #17394a30; }
+    #interactionPanel { position:absolute; right:14px; bottom:max(190px,calc(env(safe-area-inset-bottom) + 185px)); z-index:21; display:none; width:min(270px,72vw); max-height:42vh; overflow:auto; padding:10px; border:2px solid #7899a7; border-radius:13px; background:#edf7f9f2; box-shadow:0 5px 18px #17394a35; pointer-events:auto; }
+    #interactionPanel.open { display:block; }
+    #interactionPanel strong { display:block; margin-bottom:7px; color:#21465a; }
+    #interactionPanel button,#interactionPanel select { margin:3px; padding:8px 10px; border:1px solid #91aeb8; border-radius:8px; background:#fff; color:#23475a; font:700 11px system-ui,sans-serif; }
+    #interactionPanel button.active { background:#285d70; color:#fff; }
+    #buildbar > button:not(#buildMode):not(#removeMode), #buildbar > select, #buildbar > .recipe, #buildbar > .consume, #buildbar > .placeItem { display:none !important; }
+    @media(max-width:560px) { #interactToggle { right:10px; bottom:max(125px,calc(env(safe-area-inset-bottom) + 122px)); } #interactionPanel { right:10px; bottom:max(180px,calc(env(safe-area-inset-bottom) + 177px)); width:min(245px,70vw); } }
     #navigationToggle { width:100%; margin-top:7px; padding:9px; display:flex; justify-content:space-between; border:1px solid #87a7b4; border-radius:9px; background:#dcecf2; color:#21465a; font:800 12px system-ui,sans-serif; }
     #navigationPanel { position:absolute; z-index:12; top:clamp(285px,36vh,340px); left:14px; right:auto; width:min(220px,48vw); max-height:calc(100dvh - 365px); overflow-y:auto; overscroll-behavior:contain; padding:9px 11px; border:1px solid #8baab6; border-radius:12px; background:#eaf5f8ed; box-shadow:0 3px 14px #31566b20; font-size:11px; line-height:1.45; pointer-events:auto; }
     #navigationPanel > strong { display:block; margin-bottom:5px; font-size:12px; }
@@ -295,6 +303,11 @@
       <button id="harvestMode" type="button">Récolter</button>
       <button id="removeMode" type="button">🗑 Supprimer</button>
     </div>
+    <button id="interactToggle" type="button" aria-expanded="false">✋ Interagir</button>
+    <section id="interactionPanel" aria-label="Actions des objets">
+      <strong>Actions disponibles</strong>
+      <div id="interactionActions"></div>
+    </section>
     <div id="inventory"><button id="openInventory" type="button">🎒 Inventaire · Tout voir</button><div id="energyTrack"><div id="energyFill"></div></div><span id="energyLabel">Énergie : 50 / 100</span><button id="saveProgress" type="button">Sauvegarder</button></div>
     <div id="inventoryModal" aria-hidden="true"><section id="inventoryWindow" role="dialog" aria-modal="true" aria-labelledby="inventoryTitle">
       <header><div><strong id="inventoryTitle">🎒 Inventaire</strong><span>Objets, ressources et fabrications</span></div><button id="closeInventory" type="button" aria-label="Fermer">✕</button></header>
@@ -1907,6 +1920,22 @@
     }
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
+    const interactionPanel=document.getElementById('interactionPanel');
+    const interactionActions=document.getElementById('interactionActions');
+    const interactToggle=document.getElementById('interactToggle');
+    const interactionControlIds=['waterMode','harvestMode','electricMode','valveMode','smeltMode','depositMode','withdrawMode','conveyorSelectMode','machineSelectMode','chestSelectMode','conveyorSend','conveyorPause','conveyorRotate','conveyorSpeed','chestSend'];
+    const interactionControlSelectors=['.recipe','.consume','.placeItem'];
+    function setupInteractionPanel(){
+      const controls=[...interactionControlIds.map(id=>document.getElementById(id)).filter(Boolean),...interactionControlSelectors.flatMap(selector=>Array.from(document.querySelectorAll(selector)))];
+      controls.forEach(control=>interactionActions.appendChild(control));
+    }
+    interactToggle.addEventListener('click',()=>{
+      const open=!interactionPanel.classList.contains('open');
+      interactionPanel.classList.toggle('open',open);
+      interactToggle.setAttribute('aria-expanded',String(open));
+      interactToggle.textContent=open?'✋ Fermer les actions':'✋ Interagir';
+    });
+    setupInteractionPanel();
     const buildStatus = document.getElementById('status');
     const buildButton = document.getElementById('buildMode');
     const removeButton = document.getElementById('removeMode');
