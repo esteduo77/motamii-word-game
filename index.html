@@ -44,7 +44,7 @@
     #buildbar button { border: 1px solid #9ab5c2; border-radius: 10px; padding: 8px 10px; background: #fff; color: #23475a; font: 700 11px system-ui, sans-serif; touch-action: manipulation; }
     #buildbar button.active { background: #285d70; border-color: #285d70; color: white; }
     #buildbar select { border: 1px solid #9ab5c2; border-radius: 10px; padding: 7px; color: #23475a; font: 700 11px system-ui, sans-serif; }
-    #inventory { position:absolute; top:76px; left:16px; width:min(210px,54vw); padding:8px 10px; border:1px solid #b4ccd6; border-radius:13px; background:#f4fbf5ee; box-shadow:0 4px 16px #16394b25; font-size:11px; }
+    #inventory { position:absolute; top:150px; left:16px; width:min(210px,54vw); padding:8px 10px; border:1px solid #b4ccd6; border-radius:13px; background:#f4fbf5ee; box-shadow:0 4px 16px #16394b25; font-size:11px; }
     #openInventory { width:100%; border:0; border-radius:9px; padding:9px 10px; background:#315f45; color:#fff; font:800 12px system-ui,sans-serif; }
     #energyTrack { height:7px; margin-top:7px; overflow:hidden; border-radius:8px; background:#d7e1e5; }
     #energyFill { height:100%; width:50%; border-radius:inherit; background:#e6ad3b; transition:width .2s; }
@@ -71,7 +71,7 @@
     @media(max-width:560px) { #inventoryGrid { grid-template-columns:repeat(4,minmax(0,1fr)); } #inventoryWindow { max-height:84vh; } }
     #movementDebug { position:fixed; z-index:30; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); padding:6px 9px; border-radius:9px; background:#102b3ddd; color:#fff; font:11px system-ui,sans-serif; pointer-events:none; white-space:nowrap; }
     #status { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: #ffffffad; padding: 6px 10px; border-radius: 20px; font-size: 10px; white-space: nowrap; }
-    #worldPanel { position:absolute; top:76px; right:14px; width:min(220px,48vw); padding:9px 11px; border-radius:12px; background:#ffffffd9; box-shadow:0 3px 14px #31566b20; font-size:11px; line-height:1.45; pointer-events:auto; }
+    #worldPanel { position:absolute; top:max(10px, env(safe-area-inset-top)); right:14px; width:min(220px,48vw); padding:9px 11px; border-radius:12px; background:#ffffffd9; box-shadow:0 3px 14px #31566b20; font-size:11px; line-height:1.45; pointer-events:auto; }
     #worldPanel strong { display:block; margin-bottom:4px; }
     #regionSelect { width:100%; margin:3px 0 5px; padding:6px; border:1px solid #9ab5c2; border-radius:8px; background:white; color:#23475a; font:700 11px system-ui,sans-serif; }
     #weatherInfo { display:block; padding-top:4px; border-top:1px solid #b9cbd2; }
@@ -99,7 +99,7 @@
     #spaceZoom { width:100%; margin:5px 0; accent-color:#244b70; }
     #playerIslandLabel { position:fixed; z-index:20; display:none; transform:translate(-50%,-100%); padding:5px 9px; border:1px solid #b9e8ff; border-radius:12px; background:#123b58eF; color:#fff; font:700 11px system-ui,sans-serif; white-space:nowrap; box-shadow:0 2px 10px #001b35aa; pointer-events:none; }
     #playerIslandLabel::after { content:''; position:absolute; left:50%; bottom:-6px; width:10px; height:10px; background:#123b58; border-right:1px solid #b9e8ff; border-bottom:1px solid #b9e8ff; transform:translateX(-50%) rotate(45deg); }
-    @media (max-width:560px) { #worldPanel { top:76px; right:10px; width:155px; } #help { top:190px; } }
+    @media (max-width:560px) { #worldPanel { top:max(10px, env(safe-area-inset-top)); right:10px; width:155px; } #inventory { top:150px; left:10px; width:min(190px,52vw); } #help { top:190px; } }
     @media (pointer:fine) { #joystick, #jump { opacity: .72; } }
   </style>
 </head>
