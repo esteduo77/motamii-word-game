@@ -2243,6 +2243,7 @@
         return;
       }
       selectedConveyor.userData.paused = !selectedConveyor.userData.paused;
+      scheduleRoomWorldSync();
       buildStatus.textContent = selectedConveyor.userData.paused
         ? 'Tapis arrêté : les objets restent en place.'
         : 'Tapis redémarré : le transport reprend.';
@@ -2253,6 +2254,7 @@
         return;
       }
       selectedConveyor.rotation.y += Math.PI / 2;
+      scheduleRoomWorldSync();
       buildStatus.textContent = 'Tapis tourné de 90° : sa sortie suit maintenant la nouvelle direction.';
     });
     document.getElementById('conveyorSpeed').addEventListener('click', () => {
@@ -2263,6 +2265,7 @@
       const speeds = [0.5, 1, 1.5];
       const current = speeds.indexOf(selectedConveyor.userData.speed || 1);
       selectedConveyor.userData.speed = speeds[(current + 1) % speeds.length];
+      scheduleRoomWorldSync();
       const labels = {0.5: 'lente', 1: 'normale', 1.5: 'rapide'};
       buildStatus.textContent = 'Vitesse du tapis réglée sur : ' + labels[selectedConveyor.userData.speed] + '.';
     });
@@ -2290,6 +2293,7 @@
       cargo.position.set(-.48, .43, 0);
       selectedConveyor.add(cargo);
       selectedConveyor.userData.cargo.push({ mesh: cargo, type });
+      scheduleRoomWorldSync();
       buildStatus.textContent = (cropNames[type] || type) + ' envoyé à l’entrée du tapis (' + selectedConveyor.userData.cargo.length + '/6).';
     });
     document.getElementById('chestSend').addEventListener('click', () => {
@@ -2312,6 +2316,7 @@
         return;
       }
       storage[type] -= 1;
+      scheduleRoomWorldSync();
       const cargo = new THREE.Group();
       cargo.userData.cargoType = type;
       const cargoMaterial = type === 'table' ? wood : (buildMaterials[type] || wood);
@@ -2513,6 +2518,7 @@
         if (!chestTarget.userData.chest) { buildStatus.textContent = 'Cet objet n’est pas un coffre.'; return; }
         selectedChest = chestTarget;
         chestRoutes[conveyorMaterialSelect.value] = chestTarget;
+        scheduleRoomWorldSync();
         chestSelectButton.dataset.choosing = 'false';
         chestSelectButton.classList.remove('active');
         buildStatus.textContent = 'Coffre associé à « ' + (cropNames[conveyorMaterialSelect.value] || conveyorMaterialSelect.value) + ' » ! Les objets de ce type y seront triés automatiquement.';
@@ -2537,6 +2543,7 @@
         while (valveTarget.parent && valveTarget.parent !== island) valveTarget = valveTarget.parent;
         if (!valveTarget.userData.valve) { buildStatus.textContent = 'Cet objet n’est pas une vanne.'; return; }
         valveTarget.userData.open = !valveTarget.userData.open;
+        scheduleRoomWorldSync();
         buildStatus.textContent = valveTarget.userData.open ? 'Vanne ouverte : l’eau peut circuler.' : 'Vanne fermée : le passage de l’eau est bloqué.';
         return;
       }
@@ -2570,6 +2577,7 @@
           crafted.table += target.userData.storage.table || 0;
           total += target.userData.storage.table || 0;
           target.userData.storage.table = 0;
+          scheduleRoomWorldSync();
           updateInventory();
           buildStatus.textContent = total ? `${total} ressource(s) récupérée(s) !` : 'Ce coffre est vide';
         }
