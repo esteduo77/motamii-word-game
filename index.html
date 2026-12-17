@@ -128,7 +128,7 @@
         <span id="islandNavStatus">Île à l'arrêt · règle ton cap puis démarre.</span>
       </div>
       <button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
-      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button><div id="worldIslandInfo" style="margin-top:7px;padding:7px;border-radius:8px;background:#102b40;color:#fff;font-size:11px">🌍 Touche une île pour voir son propriétaire.</div></div>
+      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button><div id="worldIslandInfo" style="margin-top:7px;padding:7px;border-radius:8px;background:#102b40;color:#fff;font-size:11px">🌍 Touche une île pour voir son propriétaire.</div><button id="visitWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#287b62;color:white;font-weight:700">🔎 Visiter cette île</button><button id="returnWorldViewButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#244b70;color:white;font-weight:700">🌍 Retour au globe</button></div>
     </div>
     <div id="help">Fais glisser le doigt pour regarder autour.<br>Utilise le joystick pour avancer.</div>
     <div id="buildbar" aria-label="Outils de construction">
@@ -907,6 +907,28 @@
     const sunVisual = new THREE.Mesh(new THREE.SphereGeometry(5.2, 24, 16), new THREE.MeshBasicMaterial({ color:0xffe6a1 }));
     scene.add(sunVisual);
     let spaceView = false, spaceCameraDistance = 112;
+    let visitIslandMarker = null;
+    const visitWorldIslandButton = document.getElementById('visitWorldIslandButton');
+    const returnWorldViewButton = document.getElementById('returnWorldViewButton');
+    const worldIslandInfo = document.getElementById('worldIslandInfo');
+    function stopVisitingWorldIsland() {
+      if (visitIslandMarker) visitIslandMarker.scale.setScalar(1);
+      visitIslandMarker = null;
+      returnWorldViewButton.hidden = true;
+      visitWorldIslandButton.hidden = false;
+      spaceCameraDistance = 112;
+      spaceZoom.value = '112';
+      spaceZoomValue.textContent = 'Distance : 112';
+      worldIslandInfo.textContent = '🌍 Retour à la vue du globe.';
+    }
+    visitWorldIslandButton.addEventListener('click', () => {
+      if (!visitIslandMarker || !spaceView) return;
+      visitIslandMarker.scale.setScalar(5);
+      returnWorldViewButton.hidden = false;
+      visitWorldIslandButton.hidden = true;
+      worldIslandInfo.textContent = '🏝️ Visite de l’île de ' + (visitIslandMarker.userData.nickname || 'Joueur Motamii') + ' · ton île reste à sa place.';
+    });
+    returnWorldViewButton.addEventListener('click', stopVisitingWorldIsland);
     const spaceViewButton = document.getElementById('spaceViewButton');
     const spaceZoomPanel = document.getElementById('spaceZoomPanel');
     const spaceZoom = document.getElementById('spaceZoom');
@@ -928,6 +950,12 @@
     }, { passive:false });
     spaceViewButton.addEventListener('click', () => {
       spaceView = !spaceView;
+      if (!spaceView) {
+        if (visitIslandMarker) visitIslandMarker.scale.setScalar(1);
+        visitIslandMarker = null;
+        visitWorldIslandButton.hidden = true;
+        returnWorldViewButton.hidden = true;
+      }
       spaceViewButton.textContent = spaceView ? '🏝️ Retour sur l’île' : '🌌 Vue planète entière';
       spaceZoomPanel.hidden = !spaceView;
       scene.fog = spaceView ? new THREE.Fog(0x030611, 1000, 1600) : new THREE.Fog(0x9bd9ef, 85, 230);
@@ -1931,15 +1959,20 @@
         pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
         raycaster.setFromCamera(pointerNdc, camera);
         const hits = raycaster.intersectObjects(worldIslandMarkers.children, true);
-        const info = document.getElementById('worldIslandInfo');
         if (hits.length) {
           let selected = hits[0].object;
           while (selected.parent && selected.parent !== worldIslandMarkers) selected = selected.parent;
+          if (visitIslandMarker && visitIslandMarker !== selected) visitIslandMarker.scale.setScalar(1);
+          visitIslandMarker = selected;
           const nickname = selected.userData.nickname || 'Joueur Motamii';
           const updated = selected.userData.updatedAt ? new Date(selected.userData.updatedAt).toLocaleString() : 'date inconnue';
-          info.textContent = '🏝️ Île de ' + nickname + ' · dernière sauvegarde : ' + updated;
+          worldIslandInfo.textContent = '🏝️ Île de ' + nickname + ' · dernière sauvegarde : ' + updated;
+          visitWorldIslandButton.hidden = false;
         } else {
-          info.textContent = '🌍 Touche une île pour voir son propriétaire.';
+          worldIslandInfo.textContent = '🌍 Touche une île pour voir son propriétaire.';
+          visitWorldIslandButton.hidden = true;
+          if (visitIslandMarker) visitIslandMarker.scale.setScalar(1);
+          visitIslandMarker = null;
         }
         tapStart = null;
         return;
@@ -3745,8 +3778,14 @@
       particlePositions.needsUpdate = true;
 
       const playerWorldPosition = player.getWorldPosition(new THREE.Vector3());
-      const target = spaceView ? planetCenter : playerWorldPosition.add(new THREE.Vector3(0,1.15,0));
-      const distance = spaceView ? spaceCameraDistance : 6.8, horizontal = Math.cos(pitch) * distance;
+      let target = spaceView ? planetCenter : playerWorldPosition.add(new THREE.Vector3(0,1.15,0));
+      const visitingWorldIsland = spaceView && visitIslandMarker;
+      if (visitingWorldIsland) {
+        target = visitIslandMarker.getWorldPosition(new THREE.Vector3());
+        const islandUp = new THREE.Vector3(0,1,0).applyQuaternion(visitIslandMarker.getWorldQuaternion(new THREE.Quaternion())).normalize();
+        target.addScaledVector(islandUp, .12);
+      }
+      const distance = spaceView ? (visitingWorldIsland ? 2.8 : spaceCameraDistance) : 6.8, horizontal = Math.cos(pitch) * distance;
       const desired = new THREE.Vector3(
         target.x - Math.sin(yaw) * horizontal,
         target.y + Math.sin(pitch) * distance + (spaceView ? 0 : 2.0),
