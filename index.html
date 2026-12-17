@@ -68,7 +68,7 @@
     #navigationContent[hidden] { display:none; }
     #navigationContent { margin-top:6px; padding:8px; border:1px solid #8baab6; border-radius:10px; background:#e8f4f7; }
     #islandSteeringWheel { width:132px; height:132px; margin:9px auto 10px; }
-    @media(max-width:560px) { #inventoryGrid { grid-template-columns:repeat(4,minmax(0,1fr)); } #inventoryWindow { max-height:84vh; }
+    @media(max-width:560px) { #inventoryGrid { grid-template-columns:repeat(4,minmax(0,1fr)); } #inventoryWindow { max-height:84vh; } }
     #movementDebug { position:fixed; z-index:30; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); padding:6px 9px; border-radius:9px; background:#102b3ddd; color:#fff; font:11px system-ui,sans-serif; pointer-events:none; white-space:nowrap; }
     #status { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: #ffffffad; padding: 6px 10px; border-radius: 20px; font-size: 10px; white-space: nowrap; }
     #worldPanel { position:absolute; top:76px; right:14px; width:min(220px,48vw); padding:9px 11px; border-radius:12px; background:#ffffffd9; box-shadow:0 3px 14px #31566b20; font-size:11px; line-height:1.45; pointer-events:auto; }
@@ -1687,10 +1687,8 @@
     let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, smeltMode = false, placeMode = false, valveMode = false, electricMode = false, conveyorSelectMode = false, selectedMaterial = 'grass', selectedCraftedItem = null;
     const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes', fertilizer: 'Engrais', wood: 'Bois', sand: 'Sable', glass: 'Verre', plank: 'Planches', brick: 'Briques' };
     const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, fertilizer: 0, wood: 0, sand: 0, glass: 0, plank: 0, brick: 0 };
-    const inventoryItems = document.getElementById('inventoryItems');
     const depositButton = document.getElementById('depositMode');
     const withdrawButton = document.getElementById('withdrawMode');
-    const craftedItems = document.getElementById('craftedItems');
     const crafted = { bread: 0, sauce: 0, soup: 0, table: 0, chair: 0 };
     const recipeNames = { bread: 'Pain', sauce: 'Sauce', soup: 'Soupe', table: 'Table', chair: 'Chaise' };
     let energy = 50;
@@ -1705,8 +1703,8 @@
     const inventoryModal = document.getElementById('inventoryModal');
     const inventoryGrid = document.getElementById('inventoryGrid');
     const inventorySummary = document.getElementById('inventorySummary');
-    const inventoryIcons = { wheat:'🌾', tomato:'🍅', pumpkin:'🎃', cane:'🎋', carrot:'🥕', bread:'🍞', sauce:'🥫', soup:'🍲', table:'🪑', chair:'🪑' };
-    const inventoryMaterialNames = { grass:'Herbe',soil:'Terre',stone:'Pierre',water:'Eau',wood:'Bois',concrete:'Béton',sand:'Sable',glass:'Verre',brickBlock:'Brique rouge',marble:'Marbre',metalBlock:'Métal',copperBlock:'Cuivre',basalt:'Basalte',obsidian:'Obsidienne',sandstone:'Grès',clayBlock:'Argile',iceBlock:'Glace',tintedGlass:'Verre teinté',darkWood:'Bois sombre',lightPlank:'Planches claires',stairs:'Escalier',slab:'Dalle',ramp:'Rampe',roof:'Toit',column:'Colonne',door:'Porte' };
+    const inventoryIcons = { wheat:'🌾', tomato:'🍅', pumpkin:'🎃', sugarcane:'🎋', carrot:'🥕', bread:'🍞', sauce:'🥫', soup:'🍲', table:'🪑', chair:'🪑' };
+    const inventoryMaterialNames = Object.fromEntries(Array.from(document.querySelectorAll('#buildbar [data-material]')).map(button=>[button.dataset.material,button.textContent.trim()]));
     let inventoryTab = 'all';
     function openInventory(){ inventoryModal.classList.add('open'); inventoryModal.setAttribute('aria-hidden','false'); renderInventory(); }
     function closeInventory(){ inventoryModal.classList.remove('open'); inventoryModal.setAttribute('aria-hidden','true'); }
