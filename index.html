@@ -643,11 +643,18 @@
       if (!roomChannel || !roomChannelSubscribed || !motamiiUser) return null;
       const state = roomChannel.presenceState();
       const ids = [...new Set(Object.values(state).flat().map(player => player.user_id).filter(Boolean))].sort();
-      return ids[0] || motamiiUser.id;
+      // An empty Presence state means the election is not ready yet.
+      // Never elect each client as its own leader during that gap.
+      return ids[0] || null;
     }
     function isRoomSimulationLeader() {
-      if (!roomChannelSubscribed || !roomChannel || !motamiiUser) return true;
-      return getRoomSimulationLeaderId() === motamiiUser.id;
+      // Personal/offline play keeps its local simulation.
+      if (!activeRoom || !motamiiUser) return true;
+      // In a shared room, a disconnected or not-yet-subscribed client must
+      // pause world simulation rather than accidentally becoming a second leader.
+      if (!roomChannel || !roomChannelSubscribed) return false;
+      const leaderId = getRoomSimulationLeaderId();
+      return !!leaderId && leaderId === motamiiUser.id;
     }
     function renderRoomPresence() {
       if (!roomChannel || !activeRoom) return;
