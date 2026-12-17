@@ -19,6 +19,20 @@
     #brand { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 16px; padding: 9px 13px; border-radius: 14px; background: #ffffffc9; box-shadow: 0 3px 14px #31566b20; }
     #brand strong { display: block; font-size: 15px; letter-spacing: .04em; }
     #brand span { font-size: 11px; opacity: .8; }
+    #accountButton { display:block; margin-top:6px; border:0; border-radius:8px; padding:6px 9px; background:#245d78; color:white; font:700 11px system-ui,sans-serif; touch-action:manipulation; }
+    #accountModal { display:none; position:fixed; z-index:100; inset:0; align-items:center; justify-content:center; padding:18px; background:#061b2dcc; pointer-events:auto; }
+    #accountModal.visible { display:flex; }
+    #accountCard { width:min(390px,94vw); max-height:84vh; overflow:auto; padding:17px; border:1px solid #b6d2df; border-radius:17px; background:#f2f9fc; color:#17364a; box-shadow:0 12px 40px #001c3380; font:13px system-ui,sans-serif; }
+    #accountCard h2 { margin:0 0 10px; font-size:19px; }
+    #accountCard label { display:block; margin:9px 0 4px; font-weight:650; }
+    #accountCard input { width:100%; min-height:38px; padding:8px 10px; border:1px solid #9ab5c2; border-radius:8px; background:white; color:#17364a; font:14px system-ui,sans-serif; }
+    #accountCard button { min-height:36px; border:0; border-radius:8px; padding:8px 11px; background:#245d78; color:white; font:700 12px system-ui,sans-serif; touch-action:manipulation; }
+    #accountCard button.secondary { background:#d8e9ef; color:#23475a; }
+    #accountActions { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
+    #accountMessage { display:block; min-height:20px; margin-top:9px; color:#315d70; line-height:1.4; overflow-wrap:anywhere; }
+    #roomArea { margin-top:13px; padding-top:12px; border-top:1px solid #b9cbd2; }
+    #roomArea[hidden], #signedInArea[hidden], #authForm[hidden] { display:none; }
+    #roomPlayers { display:block; margin-top:6px; padding:8px; border-radius:8px; background:#e2eff4; line-height:1.5; }
     #electricDashboard { margin-top: 7px; padding: 7px 8px; border: 1px solid #9ab5c2; border-radius: 10px; background: #eaf5f8e8; font-size: 10px; line-height: 1.45; }
     #electricDashboard strong { display: block; margin-bottom: 3px; font-size: 11px; }
     #electricDashboard span { display: block; }
@@ -73,7 +87,7 @@
 </head>
 <body>
   <div id="hud">
-    <div id="brand"><strong>MOTAMII</strong><span>Prototype • Monde-planète</span></div>
+    <div id="brand"><strong>MOTAMII</strong><span>Prototype • Monde-planète</span><button id="accountButton" type="button">👤 Mon compte · Connexion</button></div>
     <div id="playerIslandLabel">🏝️ Ton île</div>
     <div id="worldPanel">
       <strong>🌍 Monde de Motamii</strong>
@@ -251,6 +265,43 @@
     <button id="jump" aria-label="Sauter">SAUT</button>
     <div id="movementDebug" aria-live="polite">Commandes : en attente</div>
     <div id="status">Explore ta première île</div>
+    <div id="accountModal" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+      <section id="accountCard">
+        <h2 id="accountTitle">Compte Motamii</h2>
+        <form id="authForm">
+          <label for="authNickname">Pseudonyme</label>
+          <input id="authNickname" maxlength="20" autocomplete="nickname" placeholder="Ton pseudo" />
+          <label for="authEmail">Adresse e-mail</label>
+          <input id="authEmail" type="email" autocomplete="email" required placeholder="nom@exemple.com" />
+          <label for="authPassword">Mot de passe</label>
+          <input id="authPassword" type="password" autocomplete="current-password" minlength="8" required placeholder="8 caractères minimum" />
+          <div id="accountActions">
+            <button id="authSubmit" type="submit">Se connecter</button>
+            <button id="authModeToggle" class="secondary" type="button">Créer un compte</button>
+            <button id="closeAccount" class="secondary" type="button">Fermer</button>
+          </div>
+        </form>
+        <div id="signedInArea" hidden>
+          <strong id="accountIdentity">Connecté à Motamii</strong>
+          <div id="roomArea">
+            <strong>🌐 Monde partagé · petit test</strong>
+            <label for="roomName">Créer un salon privé</label>
+            <input id="roomName" maxlength="60" value="Mon monde Motamii" />
+            <button id="createRoom" type="button" style="margin-top:7px;width:100%">Créer un salon et inviter</button>
+            <label for="roomCode">Ou rejoindre avec un code</label>
+            <input id="roomCode" maxlength="20" autocapitalize="characters" placeholder="Code du salon" />
+            <button id="joinRoom" type="button" class="secondary" style="margin-top:7px;width:100%">Rejoindre le salon</button>
+            <div id="roomPresence" hidden>
+              <span id="roomCodeLabel"></span>
+              <strong id="roomPlayers">Joueurs connectés : 1</strong>
+              <button id="leaveRoom" type="button" class="secondary" style="margin-top:7px;width:100%">Quitter le salon</button>
+            </div>
+          </div>
+          <div id="accountActions"><button id="signOut" class="secondary" type="button">Se déconnecter</button><button id="closeSignedIn" class="secondary" type="button">Fermer</button></div>
+        </div>
+        <span id="accountMessage" aria-live="polite">Connecte-toi pour retrouver ton compte Motamii.</span>
+      </section>
+    </div>
   </div>
   <script>
     // Diagnostic de démarrage indépendant du moteur 3D (utile si l'import Three.js échoue).
@@ -273,6 +324,195 @@
   </script>
   <script type="module">
     import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
+
+    // Clé publishable publique : les permissions sont protégées côté base par RLS.
+    const supabase = createClient(
+      'https://cpfwenqcdpectkidqykd.supabase.co',
+      'sb_publishable__S1r7bJtEyzrVLVLnPiNZA_cJ44lbba'
+    );
+    const accountModal = document.getElementById('accountModal');
+    const authForm = document.getElementById('authForm');
+    const authNickname = document.getElementById('authNickname');
+    const authEmail = document.getElementById('authEmail');
+    const authPassword = document.getElementById('authPassword');
+    const authSubmit = document.getElementById('authSubmit');
+    const authModeToggle = document.getElementById('authModeToggle');
+    const signedInArea = document.getElementById('signedInArea');
+    const accountIdentity = document.getElementById('accountIdentity');
+    const accountMessage = document.getElementById('accountMessage');
+    const roomArea = document.getElementById('roomArea');
+    const roomPresence = document.getElementById('roomPresence');
+    const roomPlayers = document.getElementById('roomPlayers');
+    const roomCodeLabel = document.getElementById('roomCodeLabel');
+    let authMode = 'signin';
+    let motamiiUser = null;
+    let activeRoom = null;
+    let roomChannel = null;
+
+    function accountMessageText(message) { accountMessage.textContent = message; }
+    function openAccount() { accountModal.classList.add('visible'); }
+    function closeAccount() { accountModal.classList.remove('visible'); }
+    function updateAccountUI(user) {
+      motamiiUser = user || null;
+      const connected = !!motamiiUser;
+      authForm.hidden = connected;
+      signedInArea.hidden = !connected;
+      authNickname.required = authMode === 'signup';
+      authNickname.style.display = authMode === 'signup' && !connected ? 'block' : 'none';
+      const nicknameLabel = authNickname.previousElementSibling;
+      if (nicknameLabel) nicknameLabel.style.display = authNickname.style.display;
+      document.getElementById('accountButton').textContent = connected
+        ? '👤 ' + (motamiiUser.user_metadata?.nickname || 'Mon compte')
+        : '👤 Mon compte · Connexion';
+      if (connected) {
+        accountIdentity.textContent = 'Connecté : ' + (motamiiUser.user_metadata?.nickname || 'Joueur Motamii');
+        authPassword.value = '';
+      } else {
+        activeRoom = null;
+        roomPresence.hidden = true;
+      }
+    }
+    function setAuthMode(mode) {
+      authMode = mode;
+      const signingUp = mode === 'signup';
+      authSubmit.textContent = signingUp ? 'Créer mon compte' : 'Se connecter';
+      authModeToggle.textContent = signingUp ? 'J’ai déjà un compte' : 'Créer un compte';
+      authPassword.autocomplete = signingUp ? 'new-password' : 'current-password';
+      updateAccountUI(motamiiUser);
+    }
+    document.getElementById('accountButton').addEventListener('click', openAccount);
+    document.getElementById('closeAccount').addEventListener('click', closeAccount);
+    document.getElementById('closeSignedIn').addEventListener('click', closeAccount);
+    accountModal.addEventListener('click', event => { if (event.target === accountModal) closeAccount(); });
+    authModeToggle.addEventListener('click', () => setAuthMode(authMode === 'signin' ? 'signup' : 'signin'));
+
+    authForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      authSubmit.disabled = true;
+      try {
+        if (authMode === 'signup') {
+          const nickname = authNickname.value.trim();
+          if (nickname.length < 3) throw new Error('Choisis un pseudonyme de 3 caractères minimum.');
+          const { data, error } = await supabase.auth.signUp({
+            email: authEmail.value.trim(),
+            password: authPassword.value,
+            options: { data: { nickname } }
+          });
+          if (error) throw error;
+          if (data.session) {
+            updateAccountUI(data.user);
+            accountMessageText('Compte créé et connecté. Bienvenue sur Motamii !');
+          } else {
+            accountMessageText('Compte créé. Vérifie ta boîte e-mail pour confirmer ton adresse, puis connecte-toi.');
+            setAuthMode('signin');
+          }
+        } else {
+          const { data, error } = await supabase.auth.signInWithPassword({
+            email: authEmail.value.trim(),
+            password: authPassword.value
+          });
+          if (error) throw error;
+          updateAccountUI(data.user);
+          accountMessageText('Connexion réussie. Ton compte Motamii est prêt.');
+        }
+      } catch (error) {
+        accountMessageText(error.message || 'Connexion impossible. Réessaie.');
+      } finally {
+        authSubmit.disabled = false;
+      }
+    });
+
+    function renderRoomPresence() {
+      if (!roomChannel || !activeRoom) return;
+      const state = roomChannel.presenceState();
+      const uniquePlayers = new Map();
+      Object.values(state).flat().forEach(player => {
+        if (player.user_id) uniquePlayers.set(player.user_id, player.nickname || 'Joueur Motamii');
+      });
+      const names = [...uniquePlayers.values()];
+      roomPlayers.textContent = 'En ligne (' + names.length + ') : ' + (names.join(' · ') || 'connexion…');
+    }
+    async function enterRoom(room) {
+      if (roomChannel) { await supabase.removeChannel(roomChannel); roomChannel = null; }
+      activeRoom = room;
+      roomPresence.hidden = false;
+      roomCodeLabel.textContent = 'Code d’invitation : ' + room.room_code;
+      roomPlayers.textContent = 'Connexion au salon…';
+      roomChannel = supabase.channel('motamii-room:' + room.room_id, {
+        config: { private: true, presence: { key: motamiiUser.id } }
+      });
+      roomChannel.on('presence', { event: 'sync' }, renderRoomPresence);
+      roomChannel.subscribe(async status => {
+        if (status === 'SUBSCRIBED') {
+          const { error } = await roomChannel.track({
+            user_id: motamiiUser.id,
+            nickname: motamiiUser.user_metadata?.nickname || 'Joueur Motamii',
+            online_at: new Date().toISOString()
+          });
+          if (error) accountMessageText('Salon créé, mais présence indisponible : ' + error.message);
+          renderRoomPresence();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          accountMessageText('Connexion au salon impossible. Vérifie la configuration Realtime.');
+        }
+      });
+    }
+    document.getElementById('createRoom').addEventListener('click', async () => {
+      const button = document.getElementById('createRoom');
+      button.disabled = true;
+      try {
+        const { data, error } = await supabase.rpc('motamii_create_game_room', {
+          p_app_id: 'motamii-main-world-v1',
+          p_room_name: document.getElementById('roomName').value.trim() || 'Mon monde Motamii',
+          p_max_players: 8
+        });
+        if (error) throw error;
+        await enterRoom(data);
+        accountMessageText('Salon créé ! Partage le code avec les joueurs que tu souhaites inviter.');
+      } catch (error) { accountMessageText(error.message || 'Impossible de créer le salon.'); }
+      finally { button.disabled = false; }
+    });
+    document.getElementById('joinRoom').addEventListener('click', async () => {
+      const button = document.getElementById('joinRoom');
+      button.disabled = true;
+      try {
+        const { data, error } = await supabase.rpc('motamii_join_game_room', {
+          p_room_code: document.getElementById('roomCode').value.trim().toUpperCase()
+        });
+        if (error) throw error;
+        await enterRoom(data);
+        accountMessageText('Tu as rejoint le monde partagé !');
+      } catch (error) { accountMessageText(error.message || 'Impossible de rejoindre ce salon.'); }
+      finally { button.disabled = false; }
+    });
+    document.getElementById('leaveRoom').addEventListener('click', async () => {
+      if (!activeRoom) return;
+      try {
+        const { error } = await supabase.rpc('motamii_leave_game_room', { p_room_id: activeRoom.room_id });
+        if (error) throw error;
+        if (roomChannel) await supabase.removeChannel(roomChannel);
+        roomChannel = null; activeRoom = null; roomPresence.hidden = true;
+        accountMessageText('Tu as quitté le salon.');
+      } catch (error) { accountMessageText(error.message || 'Impossible de quitter le salon.'); }
+    });
+    document.getElementById('signOut').addEventListener('click', async () => {
+      if (activeRoom) {
+        try { await supabase.rpc('motamii_leave_game_room', { p_room_id: activeRoom.room_id }); } catch {}
+      }
+      if (roomChannel) await supabase.removeChannel(roomChannel);
+      roomChannel = null; activeRoom = null;
+      const { error } = await supabase.auth.signOut();
+      if (error) accountMessageText(error.message);
+      else { updateAccountUI(null); accountMessageText('Tu es déconnecté de Motamii.'); }
+    });
+    supabase.auth.onAuthStateChange((event, session) => {
+      updateAccountUI(session?.user || null);
+      if (event === 'SIGNED_IN') accountMessageText('Connexion réussie. Bienvenue sur Motamii !');
+    });
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (error) accountMessageText('Session indisponible : ' + error.message);
+      updateAccountUI(data.session?.user || null);
+    });
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9bd9ef);
