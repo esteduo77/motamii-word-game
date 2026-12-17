@@ -41,6 +41,15 @@
     #stick { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: #ffffffdf; border: 2px solid #54839a; box-shadow: 0 3px 9px #294c5b35; }
     #jump { pointer-events: auto; position: absolute; right: max(25px, env(safe-area-inset-right)); bottom: max(38px, env(safe-area-inset-bottom)); width: 76px; height: 76px; border: 2px solid #ffffff; border-radius: 50%; background: #ffffffc9; color: #23536a; font-weight: 800; font-size: 13px; touch-action: none; box-shadow: 0 4px 14px #294c5b25; }
     #buildbar { pointer-events: auto; position: absolute; left: 50%; bottom: max(48px, calc(env(safe-area-inset-bottom) + 44px)); transform: translateX(-50%); display: flex; gap: 5px; max-width: min(94vw, 760px); overflow-x: auto; padding: 7px; border-radius: 16px; background: #ffffffd9; box-shadow: 0 3px 14px #31566b20; }
+    #buildbar { align-items:center; }
+    #buildbar .material { display:none !important; }
+    #hotbarSlots { display:flex; flex:0 0 auto; gap:4px; padding:3px; border:2px solid #9ab5c2; border-radius:12px; background:#b9d1da; }
+    #hotbarSlots button { position:relative; width:58px; min-width:58px; height:58px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:3px; border:2px solid #7f9aa5; border-radius:8px; background:linear-gradient(145deg,#f8fbfc,#d7e3e7); color:#23475a; font-size:9px; }
+    #hotbarSlots button .hotbarIcon { font-size:23px; line-height:1; }
+    #hotbarSlots button .hotbarNumber { position:absolute; top:2px; left:4px; font-size:9px; color:#385464; }
+    #hotbarSlots button.active { border:3px solid #f2c34c; background:#fff3c9; box-shadow:0 0 0 2px #795d25; }
+    #hotbarSlots button.empty { opacity:.7; }
+    #buildMode,#removeMode { min-width:66px; height:58px; }
     #buildbar button { border: 1px solid #9ab5c2; border-radius: 10px; padding: 8px 10px; background: #fff; color: #23475a; font: 700 11px system-ui, sans-serif; touch-action: manipulation; }
     #buildbar button.active { background: #285d70; border-color: #285d70; color: white; }
     #buildbar select { border: 1px solid #9ab5c2; border-radius: 10px; padding: 7px; color: #23475a; font: 700 11px system-ui, sans-serif; }
@@ -60,6 +69,8 @@
     #inventoryTabs button { flex:1; min-width:70px; padding:8px; border:2px solid #8a6c4a; border-radius:6px; background:#ddc39d; color:#3e3022; font-weight:800; }
     #inventoryTabs button.active { background:#456c4b; color:#fff; border-color:#31543a; }
     #inventoryGrid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px; padding:12px; overflow:auto; min-height:180px; }
+    button.inventorySlot { width:100%; cursor:pointer; color:#2c241b; font-family:inherit; }
+    button.inventorySlot:active { transform:scale(.97); }
     .inventorySlot { position:relative; min-height:72px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:7px 3px; border:3px solid #8b7357; border-radius:7px; background:linear-gradient(145deg,#e7d2b1,#bda17b); box-shadow:inset 2px 2px #f4e4c9,inset -2px -2px #8f7759; text-align:center; font-size:10px; font-weight:800; }
     .inventorySlot .slotIcon { font-size:25px; line-height:1; } .inventorySlot .slotCount { position:absolute; right:4px; bottom:3px; padding:1px 4px; border-radius:4px; background:#34291f; color:#fff; font-size:11px; }
     #inventoryWindow footer { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 12px; background:#6b5036; color:#fff; font-size:11px; }
@@ -155,7 +166,8 @@
     </div>
     <div id="help">Fais glisser le doigt pour regarder autour.<br>Utilise le joystick pour avancer.</div>
     <div id="buildbar" aria-label="Outils de construction">
-      <button id="buildMode" class="active" type="button">Construire</button>
+      <div id="hotbarSlots" aria-label="Barre de sélection rapide"></div>
+      <button id="buildMode" class="active" type="button">⛏ Construire</button>
       <button data-material="grass" class="material active" type="button">Herbe</button>
       <button data-material="soil" class="material" type="button">Terre</button>
       <button data-material="stone" class="material" type="button">Pierre</button>
@@ -281,7 +293,7 @@
 
       <button id="waterMode" type="button">Arroser</button>
       <button id="harvestMode" type="button">Récolter</button>
-      <button id="removeMode" type="button">Retirer</button>
+      <button id="removeMode" type="button">🗑 Supprimer</button>
     </div>
     <div id="inventory"><button id="openInventory" type="button">🎒 Inventaire · Tout voir</button><div id="energyTrack"><div id="energyFill"></div></div><span id="energyLabel">Énergie : 50 / 100</span><button id="saveProgress" type="button">Sauvegarder</button></div>
     <div id="inventoryModal" aria-hidden="true"><section id="inventoryWindow" role="dialog" aria-modal="true" aria-labelledby="inventoryTitle">
@@ -1710,6 +1722,27 @@
     const inventorySummary = document.getElementById('inventorySummary');
     const inventoryIcons = { wheat:'🌾', tomato:'🍅', pumpkin:'🎃', sugarcane:'🎋', carrot:'🥕', bread:'🍞', sauce:'🥫', soup:'🍲', table:'🪑', chair:'🪑' };
     const inventoryMaterialNames = Object.fromEntries(Array.from(document.querySelectorAll('#buildbar [data-material]')).map(button=>[button.dataset.material,button.textContent.trim()]));
+    const hotbarSlots = ['grass', null, null, null, null];
+    let activeHotbarSlot = 0;
+    const hotbarElement = document.getElementById('hotbarSlots');
+    const materialEmoji = {grass:'🌿',soil:'🟫',stone:'🪨',water:'💧',wood:'🪵',concrete:'⬜',sand:'🟨',glass:'🔷',brickBlock:'🧱',marble:'◻️',metalBlock:'⚙️',copperBlock:'🟠',basalt:'⬛',obsidian:'🟪',sandstone:'🟤',clayBlock:'🟧',iceBlock:'🧊'};
+    function renderHotbar(){
+      hotbarElement.replaceChildren();
+      hotbarSlots.forEach((material,index)=>{
+        const button=document.createElement('button'); button.type='button'; button.className=(index===activeHotbarSlot?'active ':'')+(material?'':'empty');
+        button.setAttribute('aria-label',`Case ${index+1} : ${material?inventoryMaterialNames[material]||material:'vide'}`);
+        const number=document.createElement('span'); number.className='hotbarNumber'; number.textContent=String(index+1);
+        const icon=document.createElement('span'); icon.className='hotbarIcon'; icon.textContent=material?(materialEmoji[material]||'🧱'):'＋';
+        const name=document.createElement('span'); name.textContent=material?(inventoryMaterialNames[material]||material):'Vide';
+        button.append(number,icon,name); button.addEventListener('click',()=>{
+          activeHotbarSlot=index;
+          if(hotbarSlots[index]){ selectedMaterial=hotbarSlots[index]; buildMode=true; removeMode=false; waterMode=false; harvestMode=false; depositMode=false; withdrawMode=false; smeltMode=false; placeMode=false; buildStatus.textContent='Bloc sélectionné : '+(inventoryMaterialNames[selectedMaterial]||selectedMaterial); refreshBuildButtons(); }
+          else buildStatus.textContent=`Case ${index+1} vide : ouvre l’inventaire et choisis un bloc.`;
+          renderHotbar();
+        });
+        hotbarElement.appendChild(button);
+      });
+    }
     let inventoryTab = 'all';
     function openInventory(){ inventoryModal.classList.add('open'); inventoryModal.setAttribute('aria-hidden','false'); renderInventory(); }
     function closeInventory(){ inventoryModal.classList.remove('open'); inventoryModal.setAttribute('aria-hidden','true'); }
@@ -1717,8 +1750,26 @@
       inventoryGrid.replaceChildren(); const items=[];
       if(inventoryTab==='all'||inventoryTab==='resources') Object.keys(inventory).forEach(key=>items.push({name:cropNames[key]||key,icon:inventoryIcons[key]||'📦',count:inventory[key],kind:'resources'}));
       if(inventoryTab==='all'||inventoryTab==='crafted') Object.keys(crafted).forEach(key=>items.push({name:recipeNames[key]||key,icon:inventoryIcons[key]||'🧰',count:crafted[key],kind:'crafted'}));
-      if(inventoryTab==='all'||inventoryTab==='blocks') Object.entries(inventoryMaterialNames).forEach(([key,name])=>items.push({name:name,icon:'🧱',count:'∞',kind:'blocks'}));
-      items.forEach(item=>{const slot=document.createElement('div');slot.className='inventorySlot';const icon=document.createElement('span');icon.className='slotIcon';icon.textContent=item.icon;const name=document.createElement('span');name.textContent=item.name;const count=document.createElement('span');count.className='slotCount';count.textContent=item.count;slot.append(icon,name,count);inventoryGrid.appendChild(slot);});
+      if(inventoryTab==='all'||inventoryTab==='blocks') Object.entries(inventoryMaterialNames).forEach(([key,name])=>items.push({key:key,name:name,icon:'🧱',count:'∞',kind:'blocks'}));
+      items.forEach(item=>{
+        const slot=document.createElement(item.kind==='blocks'?'button':'div');
+        if(item.kind==='blocks') slot.type='button';
+        slot.className='inventorySlot';
+        const icon=document.createElement('span'); icon.className='slotIcon'; icon.textContent=item.kind==='blocks'?(materialEmoji[item.key]||'🧱'):item.icon;
+        const name=document.createElement('span'); name.textContent=item.name;
+        const count=document.createElement('span'); count.className='slotCount'; count.textContent=item.count;
+        slot.append(icon,name,count);
+        if(item.kind==='blocks'){
+          slot.title='Ajouter à la barre de sélection';
+          slot.addEventListener('click',()=>{
+            hotbarSlots[activeHotbarSlot]=item.key; selectedMaterial=item.key;
+            buildMode=true; removeMode=false; waterMode=false; harvestMode=false; depositMode=false; withdrawMode=false; smeltMode=false; placeMode=false;
+            refreshBuildButtons(); renderHotbar();
+            buildStatus.textContent=item.name+' ajouté à la case '+(activeHotbarSlot+1)+' de la barre.';
+          });
+        }
+        inventoryGrid.appendChild(slot);
+      });
       const total=Object.values(inventory).reduce((a,b)=>a+Number(b||0),0)+Object.values(crafted).reduce((a,b)=>a+Number(b||0),0);
       inventorySummary.textContent=total+' objets récoltés ou fabriqués';
     }
