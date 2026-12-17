@@ -657,7 +657,11 @@
         if (player.user_id) uniquePlayers.set(player.user_id, player);
       });
       const players = [...uniquePlayers.values()];
-      roomPlayers.textContent = 'En ligne (' + players.length + ') : ' + (players.map(p => p.nickname || 'Joueur Motamii').join(' · ') || 'connexion…');
+      const leaderId = getRoomSimulationLeaderId();
+      const leader = players.find(p => p.user_id === leaderId);
+      const playerNames = players.map(p => (p.nickname || 'Joueur Motamii') + (p.user_id === leaderId ? ' ⚙️' : ''));
+      roomPlayers.textContent = 'En ligne (' + players.length + ') : ' + (playerNames.join(' · ') || 'connexion…') +
+        (leader ? '\nSimulation du monde : ' + (leader.nickname || 'Joueur Motamii') : '\nÉlection du responsable de simulation…');
       syncRemotePlayers(players);
     }
     async function enterRoom(room) {
