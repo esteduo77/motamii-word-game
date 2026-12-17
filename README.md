@@ -39,11 +39,21 @@ Le projet avance par étapes documentées.
 10. Adaptation mobile et consoles, puis optimisation.
 11. Tests de charge et déploiement progressif.
 
-## Premier prototype iPad
+## Prototype web et compte Motamii
 
-Une première scène 3D jouable est disponible dans `index.html` : île flottante en blocs, personnage à la troisième personne, caméra orientable au toucher, joystick virtuel et bouton de saut. Le prototype utilise Three.js chargé depuis un CDN et vise Safari sur iPad. Il s'agit d'une démonstration locale côté navigateur : aucun compte, sauvegarde en ligne ou mode multijoueur n'est encore intégré.
+Une scène 3D jouable est disponible dans `index.html` : île flottante en blocs, personnage à la troisième personne, caméra orientable au toucher, joystick virtuel et bouton de saut. Le prototype utilise Three.js chargé depuis un CDN et vise notamment Safari sur iPad.
 
-Pour l'essayer, ouvre le dépôt sur GitHub et lance la page via un hébergement statique compatible (par exemple GitHub Pages, après activation dans les paramètres du dépôt). Une connexion Internet est nécessaire pour charger Three.js.
+Le prototype intègre désormais un compte Supabase Auth sur le projet central Motamii :
+- création de compte par pseudonyme, e-mail et mot de passe ;
+- connexion et déconnexion ;
+- restauration de session ;
+- demande de réinitialisation et choix d'un nouveau mot de passe ;
+- lecture et modification du profil partagé `motamii_profiles` (après application de la migration centrale) ;
+- salons multijoueurs et sauvegarde d'île liés à l'identifiant Auth.
+
+La connexion utilise le même projet Supabase central que Studio. Le profil commun dépend de la migration `motamii_profiles` préparée dans le dépôt Studio ; tant qu'elle n'est pas appliquée, l'interface indique que la synchronisation du profil n'est pas encore disponible. Le partage du même compte ne fournit pas à lui seul un SSO automatique entre domaines.
+
+Pour l'essayer, ouvre le dépôt sur GitHub et lance la page via un hébergement statique compatible (par exemple GitHub Pages, après activation dans les paramètres du dépôt). Une connexion Internet est nécessaire pour charger Three.js et Supabase.
 
 ## Documentation
 
