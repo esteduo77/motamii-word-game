@@ -44,13 +44,31 @@
     #buildbar button { border: 1px solid #9ab5c2; border-radius: 10px; padding: 8px 10px; background: #fff; color: #23475a; font: 700 11px system-ui, sans-serif; touch-action: manipulation; }
     #buildbar button.active { background: #285d70; border-color: #285d70; color: white; }
     #buildbar select { border: 1px solid #9ab5c2; border-radius: 10px; padding: 7px; color: #23475a; font: 700 11px system-ui, sans-serif; }
-    #inventory { position: absolute; top: 76px; left: 16px; max-width: min(250px, 58vw); padding: 8px 10px; border-radius: 12px; background: #ffffffd9; box-shadow: 0 3px 14px #31566b20; font-size: 11px; line-height: 1.5; }
-    #inventory strong { display: block; margin-bottom: 2px; }
-    #craftedItems { display: block; margin-top: 3px; border-top: 1px solid #b9cbd2; padding-top: 3px; }
-    #energyTrack { height: 7px; margin-top: 5px; overflow: hidden; border-radius: 8px; background: #d7e1e5; }
-    #energyFill { height: 100%; width: 50%; border-radius: inherit; background: #e6ad3b; transition: width .2s; }
-    #energyLabel { display: block; margin-top: 2px; font-size: 10px; }
-    #saveProgress { margin-top:6px; width:100%; border:0; border-radius:8px; padding:7px 9px; background:#245d78; color:white; font:700 11px system-ui,sans-serif; touch-action:manipulation; }
+    #inventory { position:absolute; top:76px; left:16px; width:min(210px,54vw); padding:8px 10px; border:1px solid #b4ccd6; border-radius:13px; background:#f4fbf5ee; box-shadow:0 4px 16px #16394b25; font-size:11px; }
+    #openInventory { width:100%; border:0; border-radius:9px; padding:9px 10px; background:#315f45; color:#fff; font:800 12px system-ui,sans-serif; }
+    #energyTrack { height:7px; margin-top:7px; overflow:hidden; border-radius:8px; background:#d7e1e5; }
+    #energyFill { height:100%; width:50%; border-radius:inherit; background:#e6ad3b; transition:width .2s; }
+    #energyLabel { display:block; margin-top:3px; font-size:10px; }
+    #saveProgress { margin-top:6px; width:100%; border:0; border-radius:8px; padding:6px 9px; background:#dcebe1; color:#244b36; font:700 10px system-ui,sans-serif; }
+    #inventoryModal { display:none; position:fixed; z-index:90; inset:0; align-items:center; justify-content:center; padding:16px; background:#071b25bb; pointer-events:auto; }
+    #inventoryModal.open { display:flex; }
+    #inventoryWindow { width:min(620px,96vw); max-height:min(760px,88vh); display:flex; flex-direction:column; overflow:hidden; border:5px solid #60472e; border-radius:13px; background:#c6a77d; color:#2c241b; box-shadow:0 16px 50px #00131d99; font:13px system-ui,sans-serif; }
+    #inventoryWindow header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; background:#6b5036; color:#fff; }
+    #inventoryWindow header strong,#inventoryWindow header span { display:block; } #inventoryWindow header strong { font-size:17px; } #inventoryWindow header span { margin-top:2px; font-size:10px; opacity:.8; }
+    #inventoryWindow header button { width:36px; height:36px; border:2px solid #9c805e; border-radius:7px; background:#3d3024; color:white; font-size:17px; }
+    #inventoryTabs { display:flex; gap:5px; padding:8px; background:#a88760; overflow-x:auto; }
+    #inventoryTabs button { flex:1; min-width:70px; padding:8px; border:2px solid #8a6c4a; border-radius:6px; background:#ddc39d; color:#3e3022; font-weight:800; }
+    #inventoryTabs button.active { background:#456c4b; color:#fff; border-color:#31543a; }
+    #inventoryGrid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px; padding:12px; overflow:auto; min-height:180px; }
+    .inventorySlot { position:relative; min-height:72px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:7px 3px; border:3px solid #8b7357; border-radius:7px; background:linear-gradient(145deg,#e7d2b1,#bda17b); box-shadow:inset 2px 2px #f4e4c9,inset -2px -2px #8f7759; text-align:center; font-size:10px; font-weight:800; }
+    .inventorySlot .slotIcon { font-size:25px; line-height:1; } .inventorySlot .slotCount { position:absolute; right:4px; bottom:3px; padding:1px 4px; border-radius:4px; background:#34291f; color:#fff; font-size:11px; }
+    #inventoryWindow footer { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 12px; background:#6b5036; color:#fff; font-size:11px; }
+    #inventoryWindow footer button { border:0; border-radius:6px; padding:8px 12px; background:#d8e8d8; color:#244b36; font-weight:800; }
+    #navigationToggle { width:100%; margin-top:7px; padding:9px; display:flex; justify-content:space-between; border:1px solid #87a7b4; border-radius:9px; background:#dcecf2; color:#21465a; font:800 12px system-ui,sans-serif; }
+    #navigationContent[hidden] { display:none; }
+    #navigationContent { margin-top:6px; padding:8px; border:1px solid #8baab6; border-radius:10px; background:#e8f4f7; }
+    #islandSteeringWheel { width:132px; height:132px; margin:9px auto 10px; }
+    @media(max-width:560px) { #inventoryGrid { grid-template-columns:repeat(4,minmax(0,1fr)); } #inventoryWindow { max-height:84vh; }
     #movementDebug { position:fixed; z-index:30; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); padding:6px 9px; border-radius:9px; background:#102b3ddd; color:#fff; font:11px system-ui,sans-serif; pointer-events:none; white-space:nowrap; }
     #status { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: #ffffffad; padding: 6px 10px; border-radius: 20px; font-size: 10px; white-space: nowrap; }
     #worldPanel { position:absolute; top:76px; right:14px; width:min(220px,48vw); padding:9px 11px; border-radius:12px; background:#ffffffd9; box-shadow:0 3px 14px #31566b20; font-size:11px; line-height:1.45; pointer-events:auto; }
@@ -103,7 +121,7 @@
       <span id="dayNightInfo">☀️ Jour · 12:00</span>
       <span id="currentInfo">🌊 Courants marins : 8 flux + 4 traversées · météo mondiale</span>
       <div id="electricDashboard"><strong>⚡ Réseau électrique</strong><span id="electricProduction">Production : 0 W</span><span id="electricConsumption">Consommation : 0 / 0 W</span><span id="electricStorage">Batteries : 0 / 0</span><span id="electricMeterInfo">Compteurs : aucun</span><span id="electricStatus">Aucun réseau détecté</span></div>
-      <label for="islandDestination">Destination maritime</label>
+      <button id="navigationToggle" type="button" aria-expanded="false">🧭 Ouvrir la navigation <span>＋</span></button><div id="navigationContent" hidden><label for="islandDestination">Destination maritime</label>
       <select id="islandDestination">
         <option value="0">Île des Vents</option>
         <option value="1">Île Corail</option>
@@ -127,7 +145,7 @@
         <button id="startIslandNav" type="button">▶ Démarrer la navigation</button>
         <span id="islandNavStatus">Île à l'arrêt · règle ton cap puis démarre.</span>
       </div>
-      <button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
+      </div><button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
       <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button><div id="worldIslandInfo" style="margin-top:7px;padding:7px;border-radius:8px;background:#102b40;color:#fff;font-size:11px">🌍 Touche une île pour voir son propriétaire.</div><button id="visitWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#287b62;color:white;font-weight:700">🔎 Visiter cette île</button><button id="exploreWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#267a9c;color:white;font-weight:700">🚶 Explorer en marchant</button><button id="returnWorldViewButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#244b70;color:white;font-weight:700">🌍 Retour au globe</button></div>
     </div>
     <div id="help">Fais glisser le doigt pour regarder autour.<br>Utilise le joystick pour avancer.</div>
@@ -260,7 +278,12 @@
       <button id="harvestMode" type="button">Récolter</button>
       <button id="removeMode" type="button">Retirer</button>
     </div>
-    <div id="inventory"><strong>Inventaire</strong><span id="inventoryItems">Blé 0 · Tomates 0 · Citrouilles 0 · Canne 0 · Carottes 0</span><span id="craftedItems">Fabriqués : Pain 0 · Sauce 0 · Soupe 0</span><div id="energyTrack"><div id="energyFill"></div></div><span id="energyLabel">Énergie : 50 / 100</span><button id="saveProgress" type="button">Sauvegarder la progression</button></div>
+    <div id="inventory"><button id="openInventory" type="button">🎒 Inventaire · Tout voir</button><div id="energyTrack"><div id="energyFill"></div></div><span id="energyLabel">Énergie : 50 / 100</span><button id="saveProgress" type="button">Sauvegarder</button></div>
+    <div id="inventoryModal" aria-hidden="true"><section id="inventoryWindow" role="dialog" aria-modal="true" aria-labelledby="inventoryTitle">
+      <header><div><strong id="inventoryTitle">🎒 Inventaire</strong><span>Objets, ressources et fabrications</span></div><button id="closeInventory" type="button" aria-label="Fermer">✕</button></header>
+      <nav id="inventoryTabs" aria-label="Catégories de l’inventaire"><button type="button" class="active" data-inventory-tab="all">Tout</button><button type="button" data-inventory-tab="resources">Ressources</button><button type="button" data-inventory-tab="crafted">Fabriqués</button><button type="button" data-inventory-tab="blocks">Blocs</button></nav>
+      <div id="inventoryGrid" aria-live="polite"></div><footer><span id="inventorySummary">Ton sac Motamii</span><button id="saveInventory" type="button">Sauvegarder</button></footer>
+    </section></div>
     <div id="joystick"><div id="stick"></div></div>
     <button id="jump" aria-label="Sauter">SAUT</button>
     <div id="movementDebug" aria-live="polite">Commandes : en attente</div>
@@ -824,6 +847,14 @@
     });
     const currentRouteButton = document.getElementById('currentRouteButton');
     const navigationInfo = document.getElementById('navigationInfo');
+    const navigationToggle = document.getElementById('navigationToggle');
+    const navigationContent = document.getElementById('navigationContent');
+    navigationToggle.addEventListener('click',()=>{
+      const expanded=navigationToggle.getAttribute('aria-expanded')!=='true';
+      navigationToggle.setAttribute('aria-expanded',String(expanded));
+      navigationContent.hidden=!expanded;
+      navigationToggle.innerHTML=expanded?'🧭 Fermer la navigation <span>−</span>':'🧭 Ouvrir la navigation <span>＋</span>';
+    });
     let routeMode = 'follow';
     let islandNavigationActive = false;
     let islandHeadingDegrees = 0;
@@ -1671,11 +1702,29 @@
       energyLabel.textContent = `Énergie : ${Math.round(energy)} / 100`;
       saveProgress();
     }
-    function updateInventory() {
-      inventoryItems.textContent = Object.keys(inventory).map(type => `${cropNames[type]} ${inventory[type]}`).join(' · ');
-      craftedItems.textContent = 'Fabriqués : ' + Object.keys(crafted).map(type => `${recipeNames[type]} ${crafted[type]}`).join(' · ');
-      saveProgress();
+    const inventoryModal = document.getElementById('inventoryModal');
+    const inventoryGrid = document.getElementById('inventoryGrid');
+    const inventorySummary = document.getElementById('inventorySummary');
+    const inventoryIcons = { wheat:'🌾', tomato:'🍅', pumpkin:'🎃', cane:'🎋', carrot:'🥕', bread:'🍞', sauce:'🥫', soup:'🍲', table:'🪑', chair:'🪑' };
+    const inventoryMaterialNames = { grass:'Herbe',soil:'Terre',stone:'Pierre',water:'Eau',wood:'Bois',concrete:'Béton',sand:'Sable',glass:'Verre',brickBlock:'Brique rouge',marble:'Marbre',metalBlock:'Métal',copperBlock:'Cuivre',basalt:'Basalte',obsidian:'Obsidienne',sandstone:'Grès',clayBlock:'Argile',iceBlock:'Glace',tintedGlass:'Verre teinté',darkWood:'Bois sombre',lightPlank:'Planches claires',stairs:'Escalier',slab:'Dalle',ramp:'Rampe',roof:'Toit',column:'Colonne',door:'Porte' };
+    let inventoryTab = 'all';
+    function openInventory(){ inventoryModal.classList.add('open'); inventoryModal.setAttribute('aria-hidden','false'); renderInventory(); }
+    function closeInventory(){ inventoryModal.classList.remove('open'); inventoryModal.setAttribute('aria-hidden','true'); }
+    function renderInventory(){
+      inventoryGrid.replaceChildren(); const items=[];
+      if(inventoryTab==='all'||inventoryTab==='resources') Object.keys(inventory).forEach(key=>items.push({name:cropNames[key]||key,icon:inventoryIcons[key]||'📦',count:inventory[key],kind:'resources'}));
+      if(inventoryTab==='all'||inventoryTab==='crafted') Object.keys(crafted).forEach(key=>items.push({name:recipeNames[key]||key,icon:inventoryIcons[key]||'🧰',count:crafted[key],kind:'crafted'}));
+      if(inventoryTab==='all'||inventoryTab==='blocks') Object.entries(inventoryMaterialNames).forEach(([key,name])=>items.push({name:name,icon:'🧱',count:'∞',kind:'blocks'}));
+      items.forEach(item=>{const slot=document.createElement('div');slot.className='inventorySlot';const icon=document.createElement('span');icon.className='slotIcon';icon.textContent=item.icon;const name=document.createElement('span');name.textContent=item.name;const count=document.createElement('span');count.className='slotCount';count.textContent=item.count;slot.append(icon,name,count);inventoryGrid.appendChild(slot);});
+      const total=Object.values(inventory).reduce((a,b)=>a+Number(b||0),0)+Object.values(crafted).reduce((a,b)=>a+Number(b||0),0);
+      inventorySummary.textContent=total+' objets récoltés ou fabriqués';
     }
+    document.getElementById('openInventory').addEventListener('click',openInventory);
+    document.getElementById('closeInventory').addEventListener('click',closeInventory);
+    document.getElementById('saveInventory').addEventListener('click',()=>{saveProgress();closeInventory();});
+    inventoryModal.addEventListener('click',event=>{if(event.target===inventoryModal)closeInventory();});
+    document.getElementById('inventoryTabs').addEventListener('click',event=>{const button=event.target.closest('[data-inventory-tab]');if(!button)return;inventoryTab=button.dataset.inventoryTab;document.querySelectorAll('[data-inventory-tab]').forEach(tab=>tab.classList.toggle('active',tab===button));renderInventory();});
+    function updateInventory(){ renderInventory(); saveProgress(); }
     const saveProgressButton = document.getElementById('saveProgress');
     const progressStorageKey = 'motamii-progress-v1';
     function saveProgress() {
