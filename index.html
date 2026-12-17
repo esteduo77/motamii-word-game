@@ -2059,7 +2059,7 @@
         if (hits.length) {
           let selected = hits[0].object;
           while (selected.parent && selected.parent !== worldIslandMarkers) selected = selected.parent;
-          if (visitIslandMarker && visitIslandMarker !== selected) { clearVisitedIslandBuild(); visitIslandMarker.scale.setScalar(1); }
+          if (visitIslandMarker && visitIslandMarker !== selected) { clearVisitedIslandBuild(); visitIslandMarker.scale.setScalar(1); exploreWorldIslandButton.hidden = true; returnWorldViewButton.hidden = true; }
           visitIslandMarker = selected;
           const nickname = selected.userData.nickname || 'Joueur Motamii';
           const updated = selected.userData.updatedAt ? new Date(selected.userData.updatedAt).toLocaleString() : 'date inconnue';
@@ -2068,6 +2068,8 @@
         } else {
           worldIslandInfo.textContent = '🌍 Touche une île pour voir son propriétaire.';
           visitWorldIslandButton.hidden = true;
+          exploreWorldIslandButton.hidden = true;
+          returnWorldViewButton.hidden = true;
           clearVisitedIslandBuild();
           if (visitIslandMarker) visitIslandMarker.scale.setScalar(1);
           visitIslandMarker = null;
@@ -3882,8 +3884,10 @@
       const visitingWorldIsland = spaceView && visitIslandMarker && visitIslandBuildGroup;
       const walkingVisit = !!(visitingWorldIsland && isVisitingWorldIsland);
       const islandFrame = walkingVisit ? visitIslandMarker.getWorldQuaternion(new THREE.Quaternion()) : null;
+      const visitCameraUp = new THREE.Vector3(0,1,0);
       if (walkingVisit) {
         const islandUp = new THREE.Vector3(0,1,0).applyQuaternion(islandFrame).normalize();
+        visitCameraUp.copy(islandUp);
         target = player.getWorldPosition(new THREE.Vector3()).addScaledVector(islandUp, 1.15);
       } else if (visitingWorldIsland) {
         target = visitIslandMarker.getWorldPosition(new THREE.Vector3());
@@ -3895,6 +3899,7 @@
       if (walkingVisit) cameraOffset.applyQuaternion(islandFrame);
       const desired = target.clone().add(cameraOffset);
       camera.position.lerp(desired, 1 - Math.pow(.001, dt));
+      camera.up.copy(visitCameraUp);
       camera.lookAt(target);
       // Étiquette spatiale ancrée à la position réelle de l'île du joueur.
       const islandLabel = document.getElementById('playerIslandLabel');
