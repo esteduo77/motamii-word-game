@@ -982,10 +982,10 @@
         const buildGroup = new THREE.Group();
         buildGroup.name = 'MotamiiVisitedPlayerBuild';
         // Terrain de base : le sol de l’île n’est pas stocké dans les blocs construits.
-        block(buildGroup, 0, -1.34, 0, 8.8, .68, 7.6, soil);
-        block(buildGroup, 0, -.88, 0, 11.8, .62, 10.2, soil);
-        block(buildGroup, 0, -.38, 0, 14.5, .52, 12.2, soil);
-        block(buildGroup, 0, .08, 0, 15.4, .22, 13.4, grass);
+        block(buildGroup, 0, -1.34, 0, 8.8, .68, 7.6, soil.clone());
+        block(buildGroup, 0, -.88, 0, 11.8, .62, 10.2, soil.clone());
+        block(buildGroup, 0, -.38, 0, 14.5, .52, 12.2, soil.clone());
+        block(buildGroup, 0, .08, 0, 15.4, .22, 13.4, grass.clone());
         for (const savedObject of data.island_build.placedObjects.slice(0, 120)) {
           try { restorePlacedObject(savedObject, buildGroup); } catch (restoreError) { console.warn('Objet de visite ignoré:', restoreError); }
         }
