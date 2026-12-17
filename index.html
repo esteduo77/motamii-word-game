@@ -441,6 +441,7 @@
     let roomLeaderCandidateSince = 0;
     let roomLeaderReadyId = null;
     let roomLeaderRefreshPromise = null;
+    let roomLeaderRefreshRetryAfter = 0;
     let networkPresenceTimer = 0;
     let networkStateTimer = 0;
     let islandCloudTimer = 0;
@@ -648,6 +649,7 @@
         roomLeaderCandidateId = null;
         roomLeaderCandidateSince = 0;
         roomLeaderReadyId = null;
+        roomLeaderRefreshRetryAfter = 0;
         return null;
       }
       const state = roomChannel.presenceState();
@@ -659,12 +661,14 @@
         roomLeaderCandidateId = null;
         roomLeaderCandidateSince = 0;
         roomLeaderReadyId = null;
+        roomLeaderRefreshRetryAfter = 0;
         return null;
       }
       if (candidateId !== roomLeaderCandidateId) {
         roomLeaderCandidateId = candidateId;
         roomLeaderCandidateSince = Date.now();
         roomLeaderReadyId = null;
+        roomLeaderRefreshRetryAfter = 0;
         return null;
       }
       if (Date.now() - roomLeaderCandidateSince < 1800) return null;
@@ -690,6 +694,7 @@
           roomLeaderReadyId = leaderId;
           accountMessageText('Relais du monde partagé sécurisé : dernière sauvegarde chargée.');
         } catch (error) {
+          roomLeaderRefreshRetryAfter = Date.now() + 5000;
           accountMessageText('Relais en attente : impossible de vérifier la dernière sauvegarde du monde partagé. ' + (error.message || ''));
         } finally {
           roomLeaderRefreshPromise = null;
@@ -704,7 +709,7 @@
       const leaderId = getRoomSimulationLeaderId();
       if (!leaderId || leaderId !== motamiiUser.id) return false;
       if (roomLeaderReadyId !== leaderId) {
-        prepareRoomLeaderTakeover(leaderId, activeRoom.room_id);
+        if (Date.now() >= roomLeaderRefreshRetryAfter) prepareRoomLeaderTakeover(leaderId, activeRoom.room_id);
         return false;
       }
       return true;
