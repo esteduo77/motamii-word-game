@@ -288,13 +288,18 @@
 
     const skyLight = new THREE.HemisphereLight(0xe5f8ff, 0x68845b, 2.0);
     scene.add(skyLight);
-    const sun = new THREE.DirectionalLight(0xfff1cf, 2.2);
-    sun.position.set(-8, 15, 7);
+    const sun = new THREE.DirectionalLight(0xfff1cf, 3.2);
+    // Le soleil éclaire toute la planète depuis une direction fixe dans l'espace.
+    sun.position.set(100, -24, 0);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.left = -18; sun.shadow.camera.right = 18;
     sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -18;
     scene.add(sun);
+    const sunTarget = new THREE.Object3D();
+    sunTarget.position.set(0, -34.3, 0);
+    scene.add(sunTarget);
+    sun.target = sunTarget;
 
     // Échelle cohérente : la planète représente la Terre (rayon 6 371 km).
     // 34 unités 3D = 6 371 km ; les îles utilisent exactement le même ratio en vue espace.
@@ -324,7 +329,7 @@
       planetColors.push(color.r, color.g, color.b);
     }
     planetGeometry.setAttribute('color', new THREE.Float32BufferAttribute(planetColors, 3));
-    const planet = new THREE.Mesh(planetGeometry, new THREE.MeshBasicMaterial({ vertexColors:true, toneMapped:false }));
+    const planet = new THREE.Mesh(planetGeometry, new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.96, metalness:0, toneMapped:false }));
     planet.position.set(0, -34.3, 0);
     planet.rotation.y = .35;
     planet.receiveShadow = true;
@@ -348,7 +353,7 @@
     oceanGeometry.setAttribute('color', new THREE.Float32BufferAttribute(oceanColors, 3));
     const ocean = new THREE.Mesh(
       oceanGeometry,
-      new THREE.MeshBasicMaterial({ vertexColors:true, transparent:true, opacity:.24, depthWrite:false, side:THREE.FrontSide, toneMapped:false })
+      new THREE.MeshStandardMaterial({ vertexColors:true, transparent:true, opacity:.32, roughness:.28, metalness:.02, depthWrite:false, side:THREE.FrontSide, toneMapped:false })
     );
     // Fine couche bleutée semi-transparente : la profondeur reste visible sous la surface.
     ocean.renderOrder = 2;
@@ -2803,9 +2808,12 @@
       moon.visible = spaceView;
       stars.visible = spaceView;
       const isDay = sunHeight > 0;
-      sun.position.copy(islandWorldPosition).addScaledVector(sunDirection, 45);
-      sun.intensity = (.12 + daylight * 2.08) * (sun.userData.weatherDimmer || 1);
-      skyLight.intensity = .22 + daylight * 1.78;
+      // Le soleil reste fixe dans l'espace et éclaire une seule moitié du globe.
+      // La planète et l'océan tournent sous cette lumière : le terminateur jour/nuit suit l'heure UTC.
+      sun.position.copy(planetCenter).addScaledVector(sunDirection, 110);
+      sun.target.position.copy(planetCenter);
+      sun.intensity = (spaceView ? 3.2 : (.12 + daylight * 2.08)) * (sun.userData.weatherDimmer || 1);
+      skyLight.intensity = spaceView ? .16 : (.22 + daylight * 1.78);
       skyLight.color.setHex(daylight < .18 ? 0x7186b5 : 0xe5f8ff);
       sun.color.setHex(daylight < .18 ? 0x9aa9df : 0xffe6bd);
       const skyColor = new THREE.Color(0x101a38).lerp(new THREE.Color(0x9bd9ef), daylight);
