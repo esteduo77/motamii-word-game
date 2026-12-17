@@ -439,6 +439,8 @@
     let roomChannelSubscribed = false;
     let roomLeaderCandidateId = null;
     let roomLeaderCandidateSince = 0;
+    let roomLeaderReadyId = null;
+    let roomLeaderRefreshPromise = null;
     let networkPresenceTimer = 0;
     let networkStateTimer = 0;
     let islandCloudTimer = 0;
@@ -645,6 +647,7 @@
       if (!roomChannel || !roomChannelSubscribed || !motamiiUser) {
         roomLeaderCandidateId = null;
         roomLeaderCandidateSince = 0;
+        roomLeaderReadyId = null;
         return null;
       }
       const state = roomChannel.presenceState();
@@ -655,24 +658,56 @@
       if (!candidateId) {
         roomLeaderCandidateId = null;
         roomLeaderCandidateSince = 0;
+        roomLeaderReadyId = null;
         return null;
       }
       if (candidateId !== roomLeaderCandidateId) {
         roomLeaderCandidateId = candidateId;
         roomLeaderCandidateSince = Date.now();
+        roomLeaderReadyId = null;
         return null;
       }
       if (Date.now() - roomLeaderCandidateSince < 1800) return null;
       return candidateId;
     }
+    async function prepareRoomLeaderTakeover(leaderId, roomId) {
+      if (roomLeaderRefreshPromise) return roomLeaderRefreshPromise;
+      roomLeaderRefreshPromise = (async () => {
+        try {
+          // Re-read the last database-persisted snapshot before this client
+          // starts simulating the shared world after a handoff.
+          const { data, error } = await supabase.from('motamii_game_room_events')
+            .select('payload,created_at')
+            .eq('room_id', roomId)
+            .eq('event_name', 'world_snapshot')
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (error) throw error;
+          if (!activeRoom || activeRoom.room_id !== roomId || !roomChannelSubscribed ||
+              getRoomSimulationLeaderId() !== leaderId || motamiiUser?.id !== leaderId) return;
+          if (data?.payload?.snapshot) applyRemoteWorldSnapshot(data.payload.snapshot);
+          roomLeaderReadyId = leaderId;
+          accountMessageText('Relais du monde partagé sécurisé : dernière sauvegarde chargée.');
+        } catch (error) {
+          accountMessageText('Relais en attente : impossible de vérifier la dernière sauvegarde du monde partagé. ' + (error.message || ''));
+        } finally {
+          roomLeaderRefreshPromise = null;
+        }
+      })();
+      return roomLeaderRefreshPromise;
+    }
     function isRoomSimulationLeader() {
       // Personal/offline play keeps its local simulation.
       if (!activeRoom || !motamiiUser) return true;
-      // In a shared room, a disconnected or not-yet-subscribed client must
-      // pause world simulation rather than accidentally becoming a second leader.
       if (!roomChannel || !roomChannelSubscribed) return false;
       const leaderId = getRoomSimulationLeaderId();
-      return !!leaderId && leaderId === motamiiUser.id;
+      if (!leaderId || leaderId !== motamiiUser.id) return false;
+      if (roomLeaderReadyId !== leaderId) {
+        prepareRoomLeaderTakeover(leaderId, activeRoom.room_id);
+        return false;
+      }
+      return true;
     }
     function renderRoomPresence() {
       if (!roomChannel || !activeRoom) return;
