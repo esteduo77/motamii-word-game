@@ -348,6 +348,7 @@
     let authMode = 'signin';
     let motamiiUser = null;
     let activeRoom = null;
+    let personalIslandWorldSnapshot = null;
     let roomChannel = null;
     let roomChannelSubscribed = false;
     let networkPresenceTimer = 0;
@@ -465,8 +466,8 @@
           const { error } = await publishPlayerPresence();
           if (error) accountMessageText('Salon connecté, mais synchronisation indisponible : ' + error.message);
           else accountMessageText('Salon connecté : les personnages se synchronisent entre les joueurs.');
-          await loadRoomWorld();
           await loadPersistentPlayerIsland();
+          await loadRoomWorld();
           await updateWorldIslandLastSeen();
           await loadWorldIslandDirectory();
           renderRoomPresence();
@@ -509,8 +510,9 @@
         const { error } = await supabase.rpc('motamii_leave_game_room', { p_room_id: activeRoom.room_id });
         if (error) throw error;
         if (roomChannel) await supabase.removeChannel(roomChannel);
+        if (personalIslandWorldSnapshot) applyRemoteWorldSnapshot(personalIslandWorldSnapshot);
         roomChannel = null; roomChannelSubscribed = false; activeRoom = null; clearRemotePlayers(); roomPresence.hidden = true;
-        accountMessageText('Tu as quitté le salon.');
+        accountMessageText('Tu as quitté le salon. Ton île personnelle a été restaurée.');
       } catch (error) { accountMessageText(error.message || 'Impossible de quitter le salon.'); }
     });
     document.getElementById('signOut').addEventListener('click', async () => {
@@ -1191,9 +1193,10 @@
       if (!activeRoom || !motamiiUser) return;
       const { data, error } = await supabase.from('motamii_player_islands').select('latitude,longitude,island_snapshot,updated_at').eq('user_id', motamiiUser.id).maybeSingle();
       if (error) { accountMessageText('Chargement de ton île sauvegardée impossible : ' + error.message); return; }
-      if (!data) { await savePersistentPlayerIsland(); return; }
+      if (!data) { personalIslandWorldSnapshot = makeRoomWorldSnapshot(); await savePersistentPlayerIsland(); return; }
       const snapshot = data.island_snapshot;
       if (snapshot?.version === 1) {
+        if (snapshot.world?.version === 1 && Array.isArray(snapshot.world.placedObjects)) personalIslandWorldSnapshot = snapshot.world;
         if (snapshot.world) applyRemoteWorldSnapshot(snapshot.world);
         if (snapshot.inventory) for (const key of Object.keys(inventory)) inventory[key] = Math.max(0, Math.floor(Number(snapshot.inventory[key]) || 0));
         if (snapshot.crafted) for (const key of Object.keys(crafted)) crafted[key] = Math.max(0, Math.floor(Number(snapshot.crafted[key]) || 0));
@@ -1215,6 +1218,7 @@
       islandCloudSaveInFlight = true;
       try {
         const snapshot = makePersistentIslandSnapshot();
+        if (personalIslandWorldSnapshot) snapshot.world = personalIslandWorldSnapshot;
         const { error } = await supabase.from('motamii_player_islands').upsert({ user_id: motamiiUser.id, room_id: activeRoom.room_id, latitude: playerIslandLatitude, longitude: playerIslandLongitude, island_snapshot: snapshot, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
         if (error) accountMessageText('Sauvegarde cloud de ton île impossible : ' + error.message);
       } finally { islandCloudSaveInFlight = false; }
