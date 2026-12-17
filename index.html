@@ -28,7 +28,7 @@
     #accountCard input { width:100%; min-height:38px; padding:8px 10px; border:1px solid #9ab5c2; border-radius:8px; background:white; color:#17364a; font:14px system-ui,sans-serif; }
     #accountCard button { min-height:36px; border:0; border-radius:8px; padding:8px 11px; background:#245d78; color:white; font:700 12px system-ui,sans-serif; touch-action:manipulation; }
     #accountCard button.secondary { background:#d8e9ef; color:#23475a; }
-    #accountActions { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
+    #accountActions, #recoveryActions { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
     #sharedProfile { margin:12px 0; padding:11px; border:1px solid #b9cbd2; border-radius:10px; background:#eaf5f8; }
     #sharedProfile label { margin-top:7px; }
     #sharedProfileStatus { display:block; margin-top:7px; font-size:11px; line-height:1.4; color:#315d70; }
@@ -290,7 +290,7 @@
           <input id="recoveryPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="8 caractères minimum" />
           <label for="recoveryPasswordConfirm">Confirmer le nouveau mot de passe</label>
           <input id="recoveryPasswordConfirm" type="password" minlength="8" autocomplete="new-password" required placeholder="Répète ton mot de passe" />
-          <div id="accountActions">
+          <div id="recoveryActions">
             <button type="submit">Enregistrer le nouveau mot de passe</button>
           </div>
         </form>
@@ -414,6 +414,7 @@
       const displayName = data?.display_name || user.user_metadata?.display_name || user.user_metadata?.nickname || '';
       profileNickname.value = displayName;
       accountIdentity.textContent = 'Connecté : ' + (displayName || user.email || 'Joueur Motamii');
+      document.getElementById('accountButton').textContent = '👤 ' + (displayName || 'Mon compte');
       sharedProfileStatus.textContent = data
         ? 'Profil commun synchronisé avec les autres plateformes Motamii.'
         : 'Profil commun introuvable. La migration du compte central doit être appliquée.';
@@ -437,8 +438,8 @@
           .single();
         if (error) throw error;
         accountIdentity.textContent = 'Connecté : ' + data.display_name;
+        document.getElementById('accountButton').textContent = '👤 ' + data.display_name;
         sharedProfileStatus.textContent = 'Ton pseudonyme est synchronisé sur ton profil Motamii.';
-        await supabase.auth.updateUser({ data: { nickname: displayName, display_name: displayName } });
       } catch (error) {
         sharedProfileStatus.textContent = 'Enregistrement impossible : ' + error.message;
       } finally {
