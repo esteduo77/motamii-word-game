@@ -351,6 +351,8 @@
     let roomChannel = null;
     let roomChannelSubscribed = false;
     let networkPresenceTimer = 0;
+    let worldSyncTimer = null;
+    let applyingRemoteWorld = false;
     const remotePlayers = new Map();
 
     function accountMessageText(message) { accountMessage.textContent = message; }
@@ -449,12 +451,16 @@
         config: { private: true, presence: { key: motamiiUser.id } }
       });
       roomChannel.on('presence', { event: 'sync' }, renderRoomPresence);
+      roomChannel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'motamii_game_room_events', filter: 'room_id=eq.' + room.room_id }, payload => {
+        if (payload.new?.event_name === 'world_snapshot' && payload.new.sender_id !== motamiiUser.id) applyRemoteWorldSnapshot(payload.new.payload?.snapshot);
+      });
       roomChannel.subscribe(async status => {
         if (status === 'SUBSCRIBED') {
           roomChannelSubscribed = true;
           const { error } = await publishPlayerPresence();
           if (error) accountMessageText('Salon connecté, mais synchronisation indisponible : ' + error.message);
           else accountMessageText('Salon connecté : les personnages se synchronisent entre les joueurs.');
+          await loadRoomWorld();
           renderRoomPresence();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           accountMessageText('Connexion au salon impossible. Vérifie la configuration Realtime.');
@@ -981,7 +987,75 @@
     }
     async function publishPlayerPresence() {
       if (!roomChannel || !roomChannelSubscribed || !motamiiUser) return { error: null };
-      return roomChannel.track({ user_id: motamiiUser.id, nickname: motamiiUser.user_metadata?.nickname || 'Joueur Motamii', island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, player_x: player.position.x, player_y: player.position.y, player_z: player.position.z, player_yaw: player.rotation.y, updated_at: Date.now() });
+      return roomChannel.track({ user_id: motamiiUser.id, nickname: motamiiUser.user_metadata?.nickname || 'Joueur Motamii', island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, online_at: new Date().toISOString() });
+    }
+    function makeRoomWorldSnapshot() {
+      return {
+        version: 1,
+        placedObjects: placedBlocks.map((object, index) => {
+          if (!object.userData.saveId) object.userData.saveId = 'room-' + index + '-' + Math.round(object.position.x * 100) + '-' + Math.round(object.position.z * 100);
+          return serializePlacedObject(object);
+        }).filter(Boolean).slice(0, 500),
+        machineLinks: placedBlocks.filter(object => object.userData.inputBelt?.userData.saveId && object.userData.saveId).map(object => ({ machineId: object.userData.saveId, conveyorId: object.userData.inputBelt.userData.saveId })),
+        chestRoutes: Object.entries(chestRoutes).filter(([, chest]) => chest?.userData.saveId).map(([type, chest]) => ({ type, chestId: chest.userData.saveId }))
+      };
+    }
+    async function publishRoomWorld() {
+      if (!roomChannelSubscribed || !activeRoom || !motamiiUser || applyingRemoteWorld) return;
+      const snapshot = makeRoomWorldSnapshot();
+      const { error } = await supabase.from('motamii_game_room_events').insert({ room_id: activeRoom.room_id, sender_id: motamiiUser.id, event_name: 'world_snapshot', payload: { snapshot } });
+      if (error) accountMessageText('Sauvegarde partagée impossible : ' + error.message);
+    }
+    function scheduleRoomWorldSync() {
+      if (!roomChannelSubscribed || applyingRemoteWorld) return;
+      clearTimeout(worldSyncTimer);
+      worldSyncTimer = setTimeout(() => publishRoomWorld().catch(() => {}), 650);
+    }
+    async function loadRoomWorld() {
+      if (!activeRoom || !motamiiUser) return;
+      const { data, error } = await supabase.from('motamii_game_room_events').select('payload').eq('room_id', activeRoom.room_id).eq('event_name', 'world_snapshot').order('created_at', { ascending: false }).limit(1).maybeSingle();
+      if (error) { accountMessageText('Lecture des constructions partagées impossible : ' + error.message); return; }
+      if (data?.payload?.snapshot) applyRemoteWorldSnapshot(data.payload.snapshot);
+      else await publishRoomWorld();
+    }
+    function applyRemoteWorldSnapshot(snapshot) {
+      if (!snapshot || snapshot.version !== 1 || !Array.isArray(snapshot.placedObjects)) return;
+      applyingRemoteWorld = true;
+      try {
+        for (const object of placedBlocks) {
+          island.remove(object);
+          object.traverse?.(part => { part.geometry?.dispose?.(); if (Array.isArray(part.material)) part.material.forEach(m => m.dispose?.()); else part.material?.dispose?.(); });
+        }
+        placedBlocks.length = 0;
+        for (const key of Object.keys(chestRoutes)) delete chestRoutes[key];
+        const restoredById = new Map();
+        for (const savedObject of snapshot.placedObjects.slice(0, 500)) {
+          const restored = restorePlacedObject(savedObject, island);
+          if (!restored) continue;
+          if (restored.userData.conveyor) restored.userData.cargo = restored.children.filter(child => typeof child.userData.cargoType === 'string').map(mesh => ({ mesh, type: mesh.userData.cargoType })).slice(0, 6);
+          placedBlocks.push(restored);
+          restored.traverse(part => {
+            const role = part.userData?.runtimeRole;
+            if (role === 'chargeGauge') restored.userData.chargeGauge = part;
+            else if (role === 'waterGauge') restored.userData.waterGauge = part;
+            else if (role === 'workshopLight') restored.userData.workshopLight = part;
+            else if (role === 'machineRotor') restored.userData.machineRotor = part;
+          });
+          if (restored.userData.saveId) restoredById.set(restored.userData.saveId, restored);
+        }
+        for (const link of snapshot.machineLinks || []) {
+          const machine = restoredById.get(link.machineId), conveyor = restoredById.get(link.conveyorId);
+          if (machine && conveyor?.userData.conveyor) machine.userData.inputBelt = conveyor;
+        }
+        for (const route of snapshot.chestRoutes || []) {
+          const chest = restoredById.get(route.chestId);
+          if (chest?.userData.chest && typeof route.type === 'string') chestRoutes[route.type] = chest;
+        }
+        saveProgress();
+        accountMessageText('Constructions du salon synchronisées.');
+      } catch (error) {
+        accountMessageText('Impossible de charger les constructions du salon : ' + (error.message || 'erreur inconnue'));
+      } finally { applyingRemoteWorld = false; }
     }
 
     // Île flottante en couches de blocs.
@@ -1416,6 +1490,10 @@
     const buildMaterials = { grass, soil, stone, water, wood, concrete, sand, glass, brickBlock, marble, metalBlock, copperBlock, basalt, obsidian, sandstone, clayBlock, iceBlock, tintedGlass, darkWood, lightPlank, glassBlue, glassGreen, glassAmber, glassPurple, glassWhite, wideWindow: glass, roundWindow: glass, shutterWindow: glass, doubleDoor: wood, glassDoor: glass, slidingDoor: glass, arch: marble, flowerBox: wood, lantern: metalBlock, spiralStairs: wood, balcony: wood, railing: metalBlock, chimney: brickBlock, roofRidge: brickBlock, roofTile: brickBlock, stairs: wood, slab: concrete, ramp: sandstone, roof: brickBlock, column: marble, plank: wood, brick: concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     // Les portes et fenêtres sont assemblées avec des pièces en blocs.
     const placedBlocks = [];
+    const originalPlacedPush = placedBlocks.push.bind(placedBlocks);
+    placedBlocks.push = (...items) => { const result = originalPlacedPush(...items); scheduleRoomWorldSync(); return result; };
+    const originalPlacedSplice = placedBlocks.splice.bind(placedBlocks);
+    placedBlocks.splice = (...args) => { const result = originalPlacedSplice(...args); scheduleRoomWorldSync(); return result; };
     const persistGeometryTypes = new Set(['BoxGeometry','CylinderGeometry','SphereGeometry','TorusGeometry','ConeGeometry','PlaneGeometry']);
     function serializePlacedObject(object) {
       const data = { type: object.isMesh ? 'mesh' : 'group', position: object.position.toArray(), rotation: object.rotation.toArray(), scale: object.scale.toArray(), visible: object.visible, userData: {} };
