@@ -445,6 +445,8 @@
     let islandCloudSavePending = false;
     let islandCloudSavePromise = null;
     let worldSyncTimer = null;
+    let roomWorldPublishPending = false;
+    let roomWorldPublishPromise = null;
     let applyingRemoteWorld = false;
     const remotePlayers = new Map();
 
@@ -1515,11 +1517,38 @@
     }
     async function publishRoomWorld() {
       if (!roomChannelSubscribed || !activeRoom || !motamiiUser || applyingRemoteWorld) return;
-      const snapshot = makeRoomWorldSnapshot();
-      const { error } = await supabase.from('motamii_game_room_events').insert({ room_id: activeRoom.room_id, sender_id: motamiiUser.id, event_name: 'world_snapshot', payload: { snapshot } });
-      if (error) { accountMessageText('Sauvegarde partagée impossible : ' + error.message); return; }
-      const result = await roomChannel.send({ type: 'broadcast', event: 'world_snapshot', payload: { sender_id: motamiiUser.id, snapshot } });
-      if (result !== 'ok' && result?.status !== 'ok') accountMessageText('Constructions enregistrées, mais diffusion aux autres joueurs impossible.');
+      // Keep the newest world state if another publication is already running.
+      roomWorldPublishPending = true;
+      if (roomWorldPublishPromise) return roomWorldPublishPromise;
+      roomWorldPublishPromise = (async () => {
+        try {
+          while (roomWorldPublishPending && roomChannelSubscribed && activeRoom && motamiiUser && !applyingRemoteWorld) {
+            roomWorldPublishPending = false;
+            const roomId = activeRoom.room_id;
+            const senderId = motamiiUser.id;
+            const channel = roomChannel;
+            const snapshot = makeRoomWorldSnapshot();
+            const { error } = await supabase.from('motamii_game_room_events').insert({
+              room_id: roomId,
+              sender_id: senderId,
+              event_name: 'world_snapshot',
+              payload: { snapshot }
+            });
+            if (error) {
+              roomWorldPublishPending = false;
+              accountMessageText('Sauvegarde partagée impossible : ' + error.message);
+              break;
+            }
+            if (channel === roomChannel && roomChannelSubscribed && activeRoom?.room_id === roomId) {
+              const result = await channel.send({ type: 'broadcast', event: 'world_snapshot', payload: { sender_id: senderId, snapshot } });
+              if (result !== 'ok' && result?.status !== 'ok') accountMessageText('Constructions enregistrées, mais diffusion aux autres joueurs impossible.');
+            }
+          }
+        } finally {
+          roomWorldPublishPromise = null;
+        }
+      })();
+      return roomWorldPublishPromise;
     }
     function scheduleRoomWorldSync() {
       if (!roomChannelSubscribed || applyingRemoteWorld) return;
