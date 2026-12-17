@@ -1738,7 +1738,7 @@
           activeHotbarSlot=index;
           if(hotbarSlots[index]){ selectedMaterial=hotbarSlots[index]; buildMode=true; removeMode=false; waterMode=false; harvestMode=false; depositMode=false; withdrawMode=false; smeltMode=false; placeMode=false; buildStatus.textContent='Bloc sélectionné : '+(inventoryMaterialNames[selectedMaterial]||selectedMaterial); refreshBuildButtons(); }
           else buildStatus.textContent=`Case ${index+1} vide : ouvre l’inventaire et choisis un bloc.`;
-          renderHotbar();
+          renderHotbar(); saveProgress();
         });
         hotbarElement.appendChild(button);
       });
@@ -1764,7 +1764,7 @@
           slot.addEventListener('click',()=>{
             hotbarSlots[activeHotbarSlot]=item.key; selectedMaterial=item.key;
             buildMode=true; removeMode=false; waterMode=false; harvestMode=false; depositMode=false; withdrawMode=false; smeltMode=false; placeMode=false;
-            refreshBuildButtons(); renderHotbar();
+            refreshBuildButtons(); renderHotbar(); saveProgress();
             buildStatus.textContent=item.name+' ajouté à la case '+(activeHotbarSlot+1)+' de la barre.';
           });
         }
