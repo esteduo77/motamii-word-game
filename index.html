@@ -28,7 +28,10 @@
     #accountCard input { width:100%; min-height:38px; padding:8px 10px; border:1px solid #9ab5c2; border-radius:8px; background:white; color:#17364a; font:14px system-ui,sans-serif; }
     #accountCard button { min-height:36px; border:0; border-radius:8px; padding:8px 11px; background:#245d78; color:white; font:700 12px system-ui,sans-serif; touch-action:manipulation; }
     #accountCard button.secondary { background:#d8e9ef; color:#23475a; }
-    #accountActions { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
+    #accountActions, #recoveryActions { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
+    #sharedProfile { margin:12px 0; padding:11px; border:1px solid #b9cbd2; border-radius:10px; background:#eaf5f8; }
+    #sharedProfile label { margin-top:7px; }
+    #sharedProfileStatus { display:block; margin-top:7px; font-size:11px; line-height:1.4; color:#315d70; }
     #accountMessage { display:block; min-height:20px; margin-top:9px; color:#315d70; line-height:1.4; overflow-wrap:anywhere; }
     #roomArea { margin-top:13px; padding-top:12px; border-top:1px solid #b9cbd2; }
     #roomArea[hidden], #signedInArea[hidden], #authForm[hidden] { display:none; }
@@ -336,11 +339,28 @@
           <div id="accountActions">
             <button id="authSubmit" type="submit">Se connecter</button>
             <button id="authModeToggle" class="secondary" type="button">Créer un compte</button>
+            <button id="resetPassword" class="secondary" type="button">Mot de passe oublié</button>
             <button id="closeAccount" class="secondary" type="button">Fermer</button>
+          </div>
+        </form>
+        <form id="recoveryForm" hidden>
+          <label for="recoveryPassword">Nouveau mot de passe</label>
+          <input id="recoveryPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="8 caractères minimum" />
+          <label for="recoveryPasswordConfirm">Confirmer le nouveau mot de passe</label>
+          <input id="recoveryPasswordConfirm" type="password" minlength="8" autocomplete="new-password" required placeholder="Répète ton mot de passe" />
+          <div id="recoveryActions">
+            <button type="submit">Enregistrer le nouveau mot de passe</button>
           </div>
         </form>
         <div id="signedInArea" hidden>
           <strong id="accountIdentity">Connecté à Motamii</strong>
+          <section id="sharedProfile" aria-labelledby="sharedProfileTitle">
+            <strong id="sharedProfileTitle">Profil commun Motamii</strong>
+            <label for="profileNickname">Pseudonyme</label>
+            <input id="profileNickname" maxlength="30" autocomplete="nickname" placeholder="Ton pseudonyme" />
+            <button id="saveProfile" type="button" style="margin-top:8px">Enregistrer mon profil</button>
+            <span id="sharedProfileStatus" aria-live="polite">Chargement du profil commun…</span>
+          </section>
           <div id="roomArea">
             <strong>🌐 Monde partagé · petit test</strong>
             <label for="roomName">Créer un salon privé</label>
@@ -391,6 +411,9 @@
     );
     const accountModal = document.getElementById('accountModal');
     const authForm = document.getElementById('authForm');
+    const recoveryForm = document.getElementById('recoveryForm');
+    const recoveryPassword = document.getElementById('recoveryPassword');
+    const recoveryPasswordConfirm = document.getElementById('recoveryPasswordConfirm');
     const authNickname = document.getElementById('authNickname');
     const authEmail = document.getElementById('authEmail');
     const authPassword = document.getElementById('authPassword');
@@ -399,11 +422,16 @@
     const signedInArea = document.getElementById('signedInArea');
     const accountIdentity = document.getElementById('accountIdentity');
     const accountMessage = document.getElementById('accountMessage');
+    const profileNickname = document.getElementById('profileNickname');
+    const sharedProfileStatus = document.getElementById('sharedProfileStatus');
+    const saveProfileButton = document.getElementById('saveProfile');
+    const resetPasswordButton = document.getElementById('resetPassword');
     const roomArea = document.getElementById('roomArea');
     const roomPresence = document.getElementById('roomPresence');
     const roomPlayers = document.getElementById('roomPlayers');
     const roomCodeLabel = document.getElementById('roomCodeLabel');
     let authMode = 'signin';
+    let isPasswordRecovery = false;
     let motamiiUser = null;
     let activeRoom = null;
     let personalIslandWorldSnapshot = null;
@@ -421,10 +449,90 @@
     function accountMessageText(message) { accountMessage.textContent = message; }
     function openAccount() { accountModal.classList.add('visible'); }
     function closeAccount() { accountModal.classList.remove('visible'); }
+
+    async function loadSharedProfile(user) {
+      if (!user) {
+        profileNickname.value = '';
+        sharedProfileStatus.textContent = 'Connecte-toi pour charger ton profil Motamii.';
+        return;
+      }
+      sharedProfileStatus.textContent = 'Chargement du profil commun…';
+      const { data, error } = await supabase
+        .from('motamii_profiles')
+        .select('user_id,display_name,avatar_url,locale,share_code')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (motamiiUser?.id !== user.id) return;
+      if (error) {
+        const missingTable = error.code === '42P01' || error.code === 'PGRST205';
+        sharedProfileStatus.textContent = missingTable
+          ? 'Le profil commun attend l’activation de la migration Motamii Auth.'
+          : 'Profil commun indisponible : ' + error.message;
+        profileNickname.value = user.user_metadata?.display_name || user.user_metadata?.nickname || '';
+        return;
+      }
+      const displayName = data?.display_name || user.user_metadata?.display_name || user.user_metadata?.nickname || '';
+      profileNickname.value = displayName;
+      accountIdentity.textContent = 'Connecté : ' + (displayName || user.email || 'Joueur Motamii');
+      document.getElementById('accountButton').textContent = '👤 ' + (displayName || 'Mon compte');
+      sharedProfileStatus.textContent = data
+        ? 'Profil commun synchronisé avec les autres plateformes Motamii.'
+        : 'Profil commun introuvable. La migration du compte central doit être appliquée.';
+    }
+
+    async function saveSharedProfile() {
+      if (!motamiiUser) return;
+      const displayName = profileNickname.value.trim();
+      if (displayName.length < 3 || displayName.length > 30) {
+        sharedProfileStatus.textContent = 'Le pseudonyme doit contenir entre 3 et 30 caractères.';
+        return;
+      }
+      saveProfileButton.disabled = true;
+      sharedProfileStatus.textContent = 'Enregistrement du profil…';
+      try {
+        const { data, error } = await supabase
+          .from('motamii_profiles')
+          .update({ display_name: displayName })
+          .eq('user_id', motamiiUser.id)
+          .select('user_id,display_name,avatar_url,locale,share_code')
+          .single();
+        if (error) throw error;
+        accountIdentity.textContent = 'Connecté : ' + data.display_name;
+        document.getElementById('accountButton').textContent = '👤 ' + data.display_name;
+        sharedProfileStatus.textContent = 'Ton pseudonyme est synchronisé sur ton profil Motamii.';
+      } catch (error) {
+        sharedProfileStatus.textContent = 'Enregistrement impossible : ' + error.message;
+      } finally {
+        saveProfileButton.disabled = false;
+      }
+    }
+
+    async function requestPasswordReset() {
+      const email = authEmail.value.trim().toLowerCase();
+      if (!email) {
+        accountMessageText('Saisis ton adresse e-mail pour recevoir le lien de réinitialisation.');
+        authEmail.focus();
+        return;
+      }
+      resetPasswordButton.disabled = true;
+      try {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin + window.location.pathname
+        });
+        if (error) throw error;
+        accountMessageText('Si un compte correspond à cette adresse, un e-mail de réinitialisation va être envoyé.');
+      } catch (error) {
+        accountMessageText(error.message || 'Impossible de demander la réinitialisation.');
+      } finally {
+        resetPasswordButton.disabled = false;
+      }
+    }
+
     function updateAccountUI(user) {
       motamiiUser = user || null;
-      const connected = !!motamiiUser;
-      authForm.hidden = connected;
+      const connected = !!motamiiUser && !isPasswordRecovery;
+      authForm.hidden = connected || isPasswordRecovery;
+      recoveryForm.hidden = !isPasswordRecovery;
       signedInArea.hidden = !connected;
       authNickname.required = authMode === 'signup';
       authNickname.style.display = authMode === 'signup' && !connected ? 'block' : 'none';
@@ -433,12 +541,18 @@
       document.getElementById('accountButton').textContent = connected
         ? '👤 ' + (motamiiUser.user_metadata?.nickname || 'Mon compte')
         : '👤 Mon compte · Connexion';
+      resetPasswordButton.hidden = authMode !== 'signin' || connected;
       if (connected) {
-        accountIdentity.textContent = 'Connecté : ' + (motamiiUser.user_metadata?.nickname || 'Joueur Motamii');
+        accountIdentity.textContent = 'Connecté : ' + (motamiiUser.user_metadata?.display_name || motamiiUser.user_metadata?.nickname || 'Joueur Motamii');
         authPassword.value = '';
+        loadSharedProfile(motamiiUser).catch(error => {
+          sharedProfileStatus.textContent = 'Chargement du profil impossible : ' + error.message;
+        });
       } else {
         activeRoom = null;
         roomPresence.hidden = true;
+        profileNickname.value = '';
+        sharedProfileStatus.textContent = 'Connecte-toi pour charger ton profil Motamii.';
       }
     }
     function setAuthMode(mode) {
@@ -450,10 +564,40 @@
       updateAccountUI(motamiiUser);
     }
     document.getElementById('accountButton').addEventListener('click', openAccount);
+    saveProfileButton.addEventListener('click', saveSharedProfile);
+    resetPasswordButton.addEventListener('click', requestPasswordReset);
     document.getElementById('closeAccount').addEventListener('click', closeAccount);
     document.getElementById('closeSignedIn').addEventListener('click', closeAccount);
     accountModal.addEventListener('click', event => { if (event.target === accountModal) closeAccount(); });
     authModeToggle.addEventListener('click', () => setAuthMode(authMode === 'signin' ? 'signup' : 'signin'));
+
+    recoveryForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const password = recoveryPassword.value;
+      if (password.length < 8) {
+        accountMessageText('Le nouveau mot de passe doit contenir au moins 8 caractères.');
+        return;
+      }
+      if (password !== recoveryPasswordConfirm.value) {
+        accountMessageText('Les deux mots de passe ne correspondent pas.');
+        return;
+      }
+      const submit = recoveryForm.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      try {
+        const { data, error } = await supabase.auth.updateUser({ password });
+        if (error) throw error;
+        isPasswordRecovery = false;
+        recoveryPassword.value = '';
+        recoveryPasswordConfirm.value = '';
+        updateAccountUI(data.user);
+        accountMessageText('Ton mot de passe Motamii a été mis à jour.');
+      } catch (error) {
+        accountMessageText(error.message || 'Impossible de modifier le mot de passe.');
+      } finally {
+        submit.disabled = false;
+      }
+    });
 
     authForm.addEventListener('submit', async event => {
       event.preventDefault();
@@ -463,9 +607,9 @@
           const nickname = authNickname.value.trim();
           if (nickname.length < 3) throw new Error('Choisis un pseudonyme de 3 caractères minimum.');
           const { data, error } = await supabase.auth.signUp({
-            email: authEmail.value.trim(),
+            email: authEmail.value.trim().toLowerCase(),
             password: authPassword.value,
-            options: { data: { nickname } }
+            options: { data: { nickname, display_name: nickname } }
           });
           if (error) throw error;
           if (data.session) {
@@ -477,7 +621,7 @@
           }
         } else {
           const { data, error } = await supabase.auth.signInWithPassword({
-            email: authEmail.value.trim(),
+            email: authEmail.value.trim().toLowerCase(),
             password: authPassword.value
           });
           if (error) throw error;
@@ -590,8 +734,14 @@
       else { updateAccountUI(null); accountMessageText('Tu es déconnecté de Motamii.'); }
     });
     supabase.auth.onAuthStateChange((event, session) => {
+      isPasswordRecovery = event === 'PASSWORD_RECOVERY';
       updateAccountUI(session?.user || null);
-      if (event === 'SIGNED_IN') accountMessageText('Connexion réussie. Bienvenue sur Motamii !');
+      if (isPasswordRecovery) {
+        openAccount();
+        accountMessageText('Choisis un nouveau mot de passe pour ton compte Motamii.');
+      } else if (event === 'SIGNED_IN') {
+        accountMessageText('Connexion réussie. Bienvenue sur Motamii !');
+      }
     });
     supabase.auth.getSession().then(({ data, error }) => {
       if (error) accountMessageText('Session indisponible : ' + error.message);
