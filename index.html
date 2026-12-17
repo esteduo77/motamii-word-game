@@ -352,6 +352,8 @@
     let roomChannelSubscribed = false;
     let networkPresenceTimer = 0;
     let networkStateTimer = 0;
+    let islandCloudTimer = 0;
+    let islandCloudSaveInFlight = false;
     let worldSyncTimer = null;
     let applyingRemoteWorld = false;
     const remotePlayers = new Map();
@@ -463,6 +465,7 @@
           if (error) accountMessageText('Salon connecté, mais synchronisation indisponible : ' + error.message);
           else accountMessageText('Salon connecté : les personnages se synchronisent entre les joueurs.');
           await loadRoomWorld();
+          await loadPersistentPlayerIsland();
           renderRoomPresence();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           accountMessageText('Connexion au salon impossible. Vérifie la configuration Realtime.');
@@ -509,6 +512,7 @@
     });
     document.getElementById('signOut').addEventListener('click', async () => {
       if (activeRoom) {
+        try { await savePersistentPlayerIsland(); } catch {}
         try { await supabase.rpc('motamii_leave_game_room', { p_room_id: activeRoom.room_id }); } catch {}
       }
       if (roomChannel) await supabase.removeChannel(roomChannel);
@@ -992,6 +996,41 @@
     async function publishPlayerPresence() {
       if (!roomChannel || !roomChannelSubscribed || !motamiiUser) return { error: null };
       return roomChannel.track({ user_id: motamiiUser.id, nickname: motamiiUser.user_metadata?.nickname || 'Joueur Motamii', island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, online_at: new Date().toISOString() });
+    }
+    function makePersistentIslandSnapshot() {
+      return { version: 1, world: makeRoomWorldSnapshot(), inventory: { ...inventory }, crafted: { ...crafted }, energy, player: { x: player.position.x, y: player.position.y, z: player.position.z }, savedAt: new Date().toISOString() };
+    }
+    async function loadPersistentPlayerIsland() {
+      if (!activeRoom || !motamiiUser) return;
+      const { data, error } = await supabase.from('motamii_player_islands').select('latitude,longitude,island_snapshot,updated_at').eq('user_id', motamiiUser.id).maybeSingle();
+      if (error) { accountMessageText('Chargement de ton île sauvegardée impossible : ' + error.message); return; }
+      if (!data) { await savePersistentPlayerIsland(); return; }
+      const snapshot = data.island_snapshot;
+      if (snapshot?.version === 1) {
+        if (snapshot.world) applyRemoteWorldSnapshot(snapshot.world);
+        if (snapshot.inventory) for (const key of Object.keys(inventory)) inventory[key] = Math.max(0, Math.floor(Number(snapshot.inventory[key]) || 0));
+        if (snapshot.crafted) for (const key of Object.keys(crafted)) crafted[key] = Math.max(0, Math.floor(Number(snapshot.crafted[key]) || 0));
+        if (Number.isFinite(snapshot.energy)) energy = THREE.MathUtils.clamp(snapshot.energy, 0, 100);
+        if (snapshot.player && [snapshot.player.x,snapshot.player.y,snapshot.player.z].every(Number.isFinite)) player.position.set(THREE.MathUtils.clamp(snapshot.player.x,-6.7,6.7),THREE.MathUtils.clamp(snapshot.player.y,.2,4),THREE.MathUtils.clamp(snapshot.player.z,-5.7,5.7));
+        updateInventory(); updateEnergy();
+      }
+      if (Number.isFinite(data.latitude) && Number.isFinite(data.longitude)) {
+        playerIslandLatitude = THREE.MathUtils.clamp(data.latitude,-1.42,1.42);
+        playerIslandLongitude = ((data.longitude % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
+        updatePlayerIslandSurface();
+        const region = climateRegionAt(playerIslandLatitude,playerIslandLongitude);
+        regionSelect.value = region; setClimateRegion(region);
+      }
+      saveProgress(); accountMessageText('Ton île personnelle a été restaurée depuis le cloud.');
+    }
+    async function savePersistentPlayerIsland() {
+      if (!activeRoom || !motamiiUser || islandCloudSaveInFlight) return;
+      islandCloudSaveInFlight = true;
+      try {
+        const snapshot = makePersistentIslandSnapshot();
+        const { error } = await supabase.from('motamii_player_islands').upsert({ user_id: motamiiUser.id, room_id: activeRoom.room_id, latitude: playerIslandLatitude, longitude: playerIslandLongitude, island_snapshot: snapshot, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+        if (error) accountMessageText('Sauvegarde cloud de ton île impossible : ' + error.message);
+      } finally { islandCloudSaveInFlight = false; }
     }
     async function publishPlayerState() {
       if (!roomChannel || !roomChannelSubscribed || !motamiiUser) return;
@@ -3128,6 +3167,8 @@
       if (roomChannelSubscribed) {
         networkPresenceTimer += dt;
         networkStateTimer += dt;
+        islandCloudTimer += dt;
+        if (islandCloudTimer >= 5) { islandCloudTimer = 0; savePersistentPlayerIsland().catch(() => {}); }
         if (networkPresenceTimer >= 10) {
           networkPresenceTimer = 0;
           publishPlayerPresence().then(({ error }) => { if (error) accountMessageText('Présence interrompue : ' + error.message); }).catch(() => {});
