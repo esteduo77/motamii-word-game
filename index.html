@@ -58,6 +58,9 @@
     #energyTrack { height:7px; margin-top:7px; overflow:hidden; border-radius:8px; background:#d7e1e5; }
     #energyFill { height:100%; width:50%; border-radius:inherit; background:#e6ad3b; transition:width .2s; }
     #energyLabel { display:block; margin-top:3px; font-size:10px; }
+    #sleepTrack { height:7px; margin-top:6px; overflow:hidden; border-radius:8px; background:#d7e1e5; }
+    #sleepFill { height:100%; width:0%; border-radius:inherit; background:#648fc4; transition:width .2s; }
+    #sleepLabel { display:block; margin-top:3px; font-size:10px; }
     #saveProgress { margin-top:6px; width:100%; border:0; border-radius:8px; padding:6px 9px; background:#dcebe1; color:#244b36; font:700 10px system-ui,sans-serif; }
     #inventoryModal { display:none; position:fixed; z-index:90; inset:0; align-items:center; justify-content:center; padding:16px; background:#071b25bb; pointer-events:auto; }
     #inventoryModal.open { display:flex; }
@@ -289,6 +292,7 @@
       <button data-recipe="soup" class="recipe" type="button">Soupe (1 carotte + 1 citrouille)</button>
       <button data-recipe="table" class="recipe" type="button">Table (3 bois)</button>
       <button data-recipe="chair" class="recipe" type="button">Chaise (2 bois)</button>
+      <button data-recipe="bed" class="recipe" type="button">Lit (6 bois)</button>
 
       <button data-consume="bread" class="consume" type="button">Utiliser pain</button>
       <button data-consume="sauce" class="consume" type="button">Utiliser sauce</button>
@@ -298,6 +302,7 @@
       <button data-place="soup" class="placeItem" type="button">Placer soupe</button>
       <button data-place="table" class="placeItem" type="button">Placer table</button>
       <button data-place="chair" class="placeItem" type="button">Placer chaise</button>
+      <button data-place="bed" class="placeItem" type="button">Placer lit</button>
 
       <button id="waterMode" type="button">Arroser</button>
       <button id="harvestMode" type="button">Récolter</button>
@@ -306,9 +311,9 @@
     <button id="interactToggle" type="button" aria-expanded="false">✋ Interagir</button>
     <section id="interactionPanel" aria-label="Actions des objets">
       <strong>Actions disponibles</strong>
-      <div id="interactionActions"></div>
+      <div id="interactionActions"><button id="sleepButton" type="button">🛏 Dormir 8 h</button></div>
     </section>
-    <div id="inventory"><button id="openInventory" type="button">🎒 Inventaire · Tout voir</button><div id="energyTrack"><div id="energyFill"></div></div><span id="energyLabel">Énergie : 50 / 100</span><button id="saveProgress" type="button">Sauvegarder</button></div>
+    <div id="inventory"><button id="openInventory" type="button">🎒 Inventaire · Tout voir</button><div id="energyTrack"><div id="energyFill"></div></div><span id="energyLabel">Énergie : 50 / 100</span><div id="sleepTrack"><div id="sleepFill"></div></div><span id="sleepLabel">Sommeil : 0 / 8 h aujourd’hui</span><button id="saveProgress" type="button">Sauvegarder</button></div>
     <div id="inventoryModal" aria-hidden="true"><section id="inventoryWindow" role="dialog" aria-modal="true" aria-labelledby="inventoryTitle">
       <header><div><strong id="inventoryTitle">🎒 Inventaire</strong><span>Objets, ressources et fabrications</span></div><button id="closeInventory" type="button" aria-label="Fermer">✕</button></header>
       <nav id="inventoryTabs" aria-label="Catégories de l’inventaire"><button type="button" class="active" data-inventory-tab="all">Tout</button><button type="button" data-inventory-tab="resources">Ressources</button><button type="button" data-inventory-tab="crafted">Fabriqués</button><button type="button" data-inventory-tab="blocks">Blocs</button></nav>
@@ -1253,7 +1258,7 @@
       return roomChannel.track({ user_id: motamiiUser.id, nickname: motamiiUser.user_metadata?.nickname || 'Joueur Motamii', island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, online_at: new Date().toISOString() });
     }
     function makePersistentIslandSnapshot() {
-      return { version: 1, world: makeRoomWorldSnapshot(), inventory: { ...inventory }, crafted: { ...crafted }, energy, player: { x: player.position.x, y: player.position.y, z: player.position.z }, savedAt: new Date().toISOString() };
+      return { version: 1, world: makeRoomWorldSnapshot(), inventory: { ...inventory }, crafted: { ...crafted }, energy, sleepHours, sleepDayKey, player: { x: player.position.x, y: player.position.y, z: player.position.z }, savedAt: new Date().toISOString() };
     }
     async function loadPersistentPlayerIsland() {
       if (!activeRoom || !motamiiUser) return;
@@ -1719,21 +1724,47 @@
     const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, fertilizer: 0, wood: 0, sand: 0, glass: 0, plank: 0, brick: 0 };
     const depositButton = document.getElementById('depositMode');
     const withdrawButton = document.getElementById('withdrawMode');
-    const crafted = { bread: 0, sauce: 0, soup: 0, table: 0, chair: 0 };
-    const recipeNames = { bread: 'Pain', sauce: 'Sauce', soup: 'Soupe', table: 'Table', chair: 'Chaise' };
+    const crafted = { bread: 0, sauce: 0, soup: 0, table: 0, chair: 0, bed: 0 };
+    const recipeNames = { bread: 'Pain', sauce: 'Sauce', soup: 'Soupe', table: 'Table', chair: 'Chaise', bed: 'Lit' };
     let energy = 50;
+    let sleepHours = 0;
+    let sleepDayKey = new Date().toISOString().slice(0,10);
+    const sleepFill = document.getElementById('sleepFill');
+    const sleepLabel = document.getElementById('sleepLabel');
+    const sleepButton = document.getElementById('sleepButton');
     const energyFill = document.getElementById('energyFill');
     const energyLabel = document.getElementById('energyLabel');
     function updateEnergy() {
       energy = THREE.MathUtils.clamp(energy, 0, 100);
       energyFill.style.width = energy + '%';
       energyLabel.textContent = `Énergie : ${Math.round(energy)} / 100`;
+      sleepFill.style.width = (sleepHours / 8 * 100) + '%';
+      sleepLabel.textContent = `Sommeil : ${sleepHours} / 8 h aujourd’hui`;
       saveProgress();
     }
+    function ensureSleepDay() {
+      const today = new Date().toISOString().slice(0,10);
+      if (today === sleepDayKey) return;
+      if (sleepHours < 8) energy = Math.max(0, energy - 20);
+      sleepDayKey = today;
+      sleepHours = 0;
+      updateEnergy();
+      buildStatus.textContent = 'Nouvelle journée : pense à dormir 8 h dans un lit pour garder ton énergie.';
+    }
+    sleepButton.addEventListener('click', () => {
+      ensureSleepDay();
+      const nearbyBed = placedBlocks.some(object => object.userData.isBed && object.position.distanceTo(player.position) <= 2.8);
+      if (!nearbyBed) { buildStatus.textContent = 'Il faut être près d’un lit pour dormir.'; return; }
+      if (sleepHours >= 8) { buildStatus.textContent = 'Tu as déjà dormi tes 8 h aujourd’hui.'; return; }
+      sleepHours = 8;
+      energy = 100;
+      updateEnergy();
+      buildStatus.textContent = 'Bonne nuit ! 8 h de sommeil : énergie restaurée.';
+    });
     const inventoryModal = document.getElementById('inventoryModal');
     const inventoryGrid = document.getElementById('inventoryGrid');
     const inventorySummary = document.getElementById('inventorySummary');
-    const inventoryIcons = { wheat:'🌾', tomato:'🍅', pumpkin:'🎃', sugarcane:'🎋', carrot:'🥕', bread:'🍞', sauce:'🥫', soup:'🍲', table:'🪑', chair:'🪑' };
+    const inventoryIcons = { wheat:'🌾', tomato:'🍅', pumpkin:'🎃', sugarcane:'🎋', carrot:'🥕', bread:'🍞', sauce:'🥫', soup:'🍲', table:'🪑', chair:'🪑', bed:'🛏️' };
     const inventoryMaterialNames = Object.fromEntries(Array.from(document.querySelectorAll('#buildbar [data-material]')).map(button=>[button.dataset.material,button.textContent.trim()]));
     const hotbarSlots = ['grass', null, null, null, null];
     let activeHotbarSlot = 0;
@@ -1801,6 +1832,7 @@
           inventory: { ...inventory },
           crafted: { ...crafted },
           energy,
+          sleepHours, sleepDayKey,
           player: { x: player.position.x, y: player.position.y, z: player.position.z },
           region: regionSelect.value,
           islandNavigation: { latitude: playerIslandLatitude, longitude: playerIslandLongitude },
@@ -1822,6 +1854,9 @@
         for (const key of Object.keys(inventory)) inventory[key] = Math.max(0, Math.floor(Number(snapshot.inventory?.[key]) || 0));
         for (const key of Object.keys(crafted)) crafted[key] = Math.max(0, Math.floor(Number(snapshot.crafted?.[key]) || 0));
         energy = THREE.MathUtils.clamp(Number(snapshot.energy) || 0, 0, 100);
+        sleepDayKey = typeof snapshot.sleepDayKey === 'string' ? snapshot.sleepDayKey : new Date().toISOString().slice(0,10);
+        sleepHours = sleepDayKey === new Date().toISOString().slice(0,10) ? THREE.MathUtils.clamp(Number(snapshot.sleepHours) || 0, 0, 8) : 0;
+        updateEnergy();
         if (snapshot.player && [snapshot.player.x, snapshot.player.y, snapshot.player.z].every(Number.isFinite)) {
           player.position.set(THREE.MathUtils.clamp(snapshot.player.x, -5.5, 5.5), THREE.MathUtils.clamp(snapshot.player.y, .2, 4), THREE.MathUtils.clamp(snapshot.player.z, -4.5, 4.5));
         }
@@ -2174,7 +2209,7 @@
     document.querySelectorAll('.recipe').forEach(button => {
       button.addEventListener('click', () => {
         const recipe = button.dataset.recipe;
-        const costs = { bread: { wheat: 3 }, sauce: { tomato: 2 }, soup: { carrot: 1, pumpkin: 1 }, table: { wood: 3 }, chair: { wood: 2 } };
+        const costs = { bread: { wheat: 3 }, sauce: { tomato: 2 }, soup: { carrot: 1, pumpkin: 1 }, table: { wood: 3 }, chair: { wood: 2 }, bed: { wood: 6 } };
         const cost = costs[recipe];
         const missing = Object.entries(cost).filter(([type, amount]) => inventory[type] < amount);
         if (missing.length) {
@@ -2401,6 +2436,12 @@
         if (selectedCraftedItem === 'table') {
           block(item, 0, .43, 0, .82, .12, .62, wood);
           for (const [tx,tz] of [[-.31,-.21],[.31,-.21],[-.31,.21],[.31,.21]]) block(item, tx, .19, tz, .1, .42, .1, wood);
+        } else if (selectedCraftedItem === 'bed') {
+          block(item, 0, .25, 0, 1.05, .28, 1.85, wood);
+          block(item, 0, .47, -.48, .98, .18, .82, mat(0xe9e5d8));
+          block(item, 0, .61, .26, .98, .08, .68, mat(0x5c91bd));
+          block(item, 0, .72, .82, 1.02, .58, .16, wood);
+          item.userData.isBed = true;
         } else if (selectedCraftedItem === 'chair') {
           block(item, 0, .28, 0, .42, .1, .42, wood);
           for (const [tx,tz] of [[-.15,-.15],[.15,-.15],[-.15,.15],[.15,.15]]) block(item, tx, .13, tz, .08, .26, .08, wood);
@@ -3519,6 +3560,7 @@
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), .04);
+      ensureSleepDay();
       if (roomChannelSubscribed) {
         networkPresenceTimer += dt;
         networkStateTimer += dt;
