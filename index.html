@@ -728,17 +728,26 @@
       } catch (error) { accountMessageText(error.message || 'Impossible de quitter le salon.'); }
     });
     document.getElementById('signOut').addEventListener('click', async () => {
-      if (activeRoom) {
-        try { await savePersistentPlayerIsland(); } catch {}
-        try { await supabase.rpc('motamii_leave_game_room', { p_room_id: activeRoom.room_id }); } catch {}
+      try {
+        if (activeRoom) {
+          // Finish pending shared-world publication before saving the personal island.
+          clearTimeout(worldSyncTimer);
+          if (roomWorldPublishPending || roomWorldPublishPromise) await publishRoomWorld();
+          await savePersistentPlayerIsland();
+          const { error: leaveError } = await supabase.rpc('motamii_leave_game_room', { p_room_id: activeRoom.room_id });
+          if (leaveError) throw leaveError;
+        }
+        if (roomChannel) await supabase.removeChannel(roomChannel);
+        if (personalIslandWorldSnapshot) applyRemoteWorldSnapshot(personalIslandWorldSnapshot);
+        personalIslandWorldSnapshot = null;
+        roomChannel = null; roomChannelSubscribed = false; activeRoom = null; clearRemotePlayers();
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
+        updateAccountUI(null);
+        accountMessageText('Tu es déconnecté de Motamii.');
+      } catch (error) {
+        accountMessageText('Déconnexion interrompue pour protéger tes sauvegardes : ' + (error.message || 'erreur inconnue'));
       }
-      if (roomChannel) await supabase.removeChannel(roomChannel);
-      if (personalIslandWorldSnapshot) applyRemoteWorldSnapshot(personalIslandWorldSnapshot);
-      personalIslandWorldSnapshot = null;
-      roomChannel = null; roomChannelSubscribed = false; activeRoom = null; clearRemotePlayers();
-      const { error } = await supabase.auth.signOut();
-      if (error) accountMessageText(error.message);
-      else { updateAccountUI(null); accountMessageText('Tu es déconnecté de Motamii.'); }
     });
     supabase.auth.onAuthStateChange((event, session) => {
       isPasswordRecovery = event === 'PASSWORD_RECOVERY';
@@ -1470,7 +1479,7 @@
             if (error) {
               islandCloudSavePending = false;
               accountMessageText('Sauvegarde cloud de ton île impossible : ' + error.message);
-              break;
+              throw error;
             }
           }
         } finally {
