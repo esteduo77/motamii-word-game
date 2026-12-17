@@ -353,6 +353,7 @@
     let networkPresenceTimer = 0;
     let networkStateTimer = 0;
     let islandCloudTimer = 0;
+    let worldIslandDirectoryTimer = 0;
     let islandCloudSaveInFlight = false;
     let worldSyncTimer = null;
     let applyingRemoteWorld = false;
@@ -466,6 +467,7 @@
           else accountMessageText('Salon connecté : les personnages se synchronisent entre les joueurs.');
           await loadRoomWorld();
           await loadPersistentPlayerIsland();
+          await loadWorldIslandDirectory();
           renderRoomPresence();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           accountMessageText('Connexion au salon impossible. Vérifie la configuration Realtime.');
@@ -696,6 +698,50 @@
     currentGroup.position.copy(planetCenter);
     currentGroup.rotation.y = planet.rotation.y;
     scene.add(currentGroup);
+
+    // Répertoire mondial : marqueurs des îles persistantes des autres joueurs.
+    const worldIslandMarkers = new THREE.Group();
+    worldIslandMarkers.name = 'MotamiiWorldIslandMarkers';
+    worldIslandMarkers.visible = false;
+    currentGroup.add(worldIslandMarkers);
+    const worldIslandMarkerMeshes = new Map();
+    const worldIslandMarkerMaterial = new THREE.MeshBasicMaterial({ color: 0xffd66b, toneMapped: false });
+    const worldIslandMarkerGlow = new THREE.MeshBasicMaterial({ color: 0x46d9ff, transparent: true, opacity: .7, side: THREE.DoubleSide, depthWrite: false });
+    function updateWorldIslandMarker(row) {
+      if (!row?.id || !Number.isFinite(Number(row.latitude)) || !Number.isFinite(Number(row.longitude))) return;
+      let marker = worldIslandMarkerMeshes.get(row.id);
+      if (!marker) {
+        marker = new THREE.Group();
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(.105, 12, 8), worldIslandMarkerMaterial);
+        beacon.position.y = .12;
+        const ring = new THREE.Mesh(new THREE.RingGeometry(.13, .19, 20), worldIslandMarkerGlow);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = .025;
+        marker.add(beacon, ring);
+        marker.userData.ownerId = row.id;
+        worldIslandMarkerMeshes.set(row.id, marker);
+        worldIslandMarkers.add(marker);
+      }
+      const lat = THREE.MathUtils.clamp(Number(row.latitude), -Math.PI / 2, Math.PI / 2);
+      const lon = Number(row.longitude);
+      const normal = new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)).normalize();
+      marker.position.copy(normal).multiplyScalar(ISLAND_SURFACE_RADIUS + .025);
+      marker.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+    }
+    async function loadWorldIslandDirectory() {
+      if (!motamiiUser) return;
+      const { data, error } = await supabase.from('motamii_world_island_directory')
+        .select('id,latitude,longitude,updated_at')
+        .neq('owner_id', motamiiUser.id)
+        .order('updated_at', { ascending: false })
+        .limit(500);
+      if (error) { accountMessageText('Carte des îles indisponible : ' + error.message); return; }
+      const seen = new Set();
+      for (const row of data || []) { seen.add(row.id); updateWorldIslandMarker(row); }
+      for (const [id, marker] of worldIslandMarkerMeshes) {
+        if (!seen.has(id)) { worldIslandMarkers.remove(marker); marker.traverse(part => { if (part.geometry) part.geometry.dispose(); }); worldIslandMarkerMeshes.delete(id); }
+      }
+    }
 
     // Îles voisines de démonstration : elles reposent sur la surface de l'océan.
     // Leur déplacement suit le courant marin associé, sans orbite autour de la planète.
@@ -3169,6 +3215,8 @@
         networkStateTimer += dt;
         islandCloudTimer += dt;
         if (islandCloudTimer >= 5) { islandCloudTimer = 0; savePersistentPlayerIsland().catch(() => {}); }
+        worldIslandDirectoryTimer += dt;
+        if (worldIslandDirectoryTimer >= 30) { worldIslandDirectoryTimer = 0; loadWorldIslandDirectory().catch(() => {}); }
         if (networkPresenceTimer >= 10) {
           networkPresenceTimer = 0;
           publishPlayerPresence().then(({ error }) => { if (error) accountMessageText('Présence interrompue : ' + error.message); }).catch(() => {});
