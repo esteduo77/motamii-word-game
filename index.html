@@ -2064,8 +2064,10 @@
         for (const key of Object.keys(inventory)) inventory[key] = Math.max(0, Math.floor(Number(snapshot.inventory?.[key]) || 0));
         for (const key of Object.keys(crafted)) crafted[key] = Math.max(0, Math.floor(Number(snapshot.crafted?.[key]) || 0));
         energy = THREE.MathUtils.clamp(Number(snapshot.energy) || 0, 0, 100);
-        sleepDayKey = typeof snapshot.sleepDayKey === 'string' ? snapshot.sleepDayKey : new Date().toISOString().slice(0,10);
-        sleepHours = sleepDayKey === new Date().toISOString().slice(0,10) ? THREE.MathUtils.clamp(Number(snapshot.sleepHours) || 0, 0, 8) : 0;
+        const todaySleepKey = new Date().toISOString().slice(0,10);
+        const validSleepDayKey = typeof snapshot.sleepDayKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(snapshot.sleepDayKey);
+        sleepDayKey = validSleepDayKey ? snapshot.sleepDayKey : todaySleepKey;
+        sleepHours = validSleepDayKey && sleepDayKey === todaySleepKey ? THREE.MathUtils.clamp(Number(snapshot.sleepHours) || 0, 0, 8) : 0;
         updateEnergy();
         if (snapshot.player && [snapshot.player.x, snapshot.player.y, snapshot.player.z].every(Number.isFinite)) {
           player.position.set(THREE.MathUtils.clamp(snapshot.player.x, -5.5, 5.5), THREE.MathUtils.clamp(snapshot.player.y, .2, 4), THREE.MathUtils.clamp(snapshot.player.z, -4.5, 4.5));
