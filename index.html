@@ -959,6 +959,7 @@
         const sameIsland = Math.hypot(dLat, dLon * Math.cos(playerIslandLatitude)) < .012;
         if (sameIsland) {
           if (remote.avatar.parent !== island) island.add(remote.avatar);
+          remote.avatar.quaternion.identity();
           remote.local = true;
           remote.target.set(THREE.MathUtils.clamp(Number(data.player_x) || 0, -6.7, 6.7), THREE.MathUtils.clamp(Number(data.player_y) || .2, .2, 4), THREE.MathUtils.clamp(Number(data.player_z) || 0, -5.7, 5.7));
           remote.targetYaw = Number(data.player_yaw) || 0;
