@@ -442,6 +442,8 @@
     let islandCloudTimer = 0;
     let worldIslandDirectoryTimer = 0;
     let islandCloudSaveInFlight = false;
+    let islandCloudSavePending = false;
+    let islandCloudSavePromise = null;
     let worldSyncTimer = null;
     let applyingRemoteWorld = false;
     const remotePlayers = new Map();
@@ -1439,14 +1441,39 @@
       saveProgress(); accountMessageText('Ton île personnelle a été restaurée depuis le cloud.');
     }
     async function savePersistentPlayerIsland() {
-      if (!activeRoom || !motamiiUser || islandCloudSaveInFlight || isVisitingWorldIsland) return;
+      if (!activeRoom || !motamiiUser || isVisitingWorldIsland) return;
+      // Coalesce changes made during a cloud write instead of silently dropping them.
+      islandCloudSavePending = true;
+      if (islandCloudSavePromise) return islandCloudSavePromise;
       islandCloudSaveInFlight = true;
-      try {
-        const snapshot = makePersistentIslandSnapshot();
-        if (personalIslandWorldSnapshot) snapshot.world = personalIslandWorldSnapshot;
-        const { error } = await supabase.from('motamii_player_islands').upsert({ user_id: motamiiUser.id, room_id: activeRoom.room_id, latitude: playerIslandLatitude, longitude: playerIslandLongitude, island_snapshot: snapshot, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
-        if (error) accountMessageText('Sauvegarde cloud de ton île impossible : ' + error.message);
-      } finally { islandCloudSaveInFlight = false; }
+      islandCloudSavePromise = (async () => {
+        try {
+          while (islandCloudSavePending && activeRoom && motamiiUser && !isVisitingWorldIsland) {
+            islandCloudSavePending = false;
+            const userId = motamiiUser.id;
+            const roomId = activeRoom.room_id;
+            const snapshot = makePersistentIslandSnapshot();
+            if (personalIslandWorldSnapshot) snapshot.world = personalIslandWorldSnapshot;
+            const { error } = await supabase.from('motamii_player_islands').upsert({
+              user_id: userId,
+              room_id: roomId,
+              latitude: playerIslandLatitude,
+              longitude: playerIslandLongitude,
+              island_snapshot: snapshot,
+              updated_at: new Date().toISOString()
+            }, { onConflict: 'user_id' });
+            if (error) {
+              islandCloudSavePending = false;
+              accountMessageText('Sauvegarde cloud de ton île impossible : ' + error.message);
+              break;
+            }
+          }
+        } finally {
+          islandCloudSaveInFlight = false;
+          islandCloudSavePromise = null;
+        }
+      })();
+      return islandCloudSavePromise;
     }
     async function publishPlayerState() {
       if (!roomChannel || !roomChannelSubscribed || !motamiiUser || isVisitingWorldIsland) return;
