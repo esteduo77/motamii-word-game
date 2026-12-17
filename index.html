@@ -114,7 +114,7 @@
         <span id="islandNavStatus">Île à l'arrêt · règle ton cap puis démarre.</span>
       </div>
       <button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
-      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="65" max="185" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button></div>
+      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button></div>
     </div>
     <div id="help">Fais glisser le doigt pour regarder autour.<br>Utilise le joystick pour avancer.</div>
     <div id="buildbar" aria-label="Outils de construction">
@@ -312,18 +312,16 @@
       const x = planetPositions.getX(i), y = planetPositions.getY(i), z = planetPositions.getZ(i);
       const latitude = y / PLANET_RADIUS;
       const longitude = Math.atan2(z, x);
-      let color;
-      if (latitude > .66) color = new THREE.Color(0xdcecf0); // Nord froid
-      else if (latitude < -.66) color = new THREE.Color(0xe4d5aa); // Sud chaud
-      else if (longitude > .45 && longitude < 2.45) color = new THREE.Color(0x69a96b); // Est tempéré
-      else if (longitude < -.45 && longitude > -2.45) color = new THREE.Color(0xc9ad70); // Ouest sec
-      else color = new THREE.Color(0x579b68);
-      const variation = .94 + .06 * Math.sin(x * .17 + z * .13) * Math.cos(y * .12);
+      // Motamii est une planète-océan : pas de continents, la mer couvre le globe.
+      // De légères variations bleues donnent du relief à l'eau sans masquer les îles.
+      const wave = Math.sin(longitude * 13 + latitude * 8) * Math.cos(latitude * 17 - longitude * 4);
+      const color = new THREE.Color(wave > .35 ? 0x126f98 : 0x075477);
+      const variation = .96 + .04 * Math.sin(x * .17 + z * .13) * Math.cos(y * .12);
       color.multiplyScalar(variation);
       planetColors.push(color.r, color.g, color.b);
     }
     planetGeometry.setAttribute('color', new THREE.Float32BufferAttribute(planetColors, 3));
-    const planet = new THREE.Mesh(planetGeometry, new THREE.MeshStandardMaterial({ vertexColors:true, roughness:1 }));
+    const planet = new THREE.Mesh(planetGeometry, new THREE.MeshBasicMaterial({ vertexColors:true, toneMapped:false }));
     planet.position.set(0, -34.3, 0);
     planet.rotation.y = .35;
     planet.receiveShadow = true;
@@ -333,7 +331,7 @@
     // Les îles des joueurs flottent à la surface de cette mer.
     const ocean = new THREE.Mesh(
       new THREE.SphereGeometry(OCEAN_RADIUS, 96, 64),
-      new THREE.MeshStandardMaterial({ color:0x167da8, roughness:.34, metalness:.08, emissive:0x062b45, emissiveIntensity:.12, transparent:true, opacity:.36, depthWrite:false, side:THREE.FrontSide })
+      new THREE.MeshBasicMaterial({ color:0x1689b8, transparent:true, opacity:.38, depthWrite:false, side:THREE.FrontSide, toneMapped:false })
     );
     // L'océan est une enveloppe translucide : le globe terrestre reste visible dessous en vue espace.
     ocean.renderOrder = 2;
@@ -583,7 +581,7 @@
     renderer.domElement.addEventListener('wheel', e => {
       if (!spaceView) return;
       e.preventDefault();
-      spaceCameraDistance = THREE.MathUtils.clamp(spaceCameraDistance + Math.sign(e.deltaY) * 7, 65, 185);
+      spaceCameraDistance = THREE.MathUtils.clamp(spaceCameraDistance + Math.sign(e.deltaY) * 7, 36, 220);
       spaceZoom.value = String(Math.round(spaceCameraDistance));
       spaceZoomValue.textContent = 'Distance : ' + Math.round(spaceCameraDistance);
     }, { passive:false });
