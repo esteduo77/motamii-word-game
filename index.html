@@ -296,13 +296,21 @@
     sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -18;
     scene.add(sun);
 
+    // Échelle cohérente : la planète représente la Terre (rayon 6 371 km).
+    // 34 unités 3D = 6 371 km ; les îles utilisent exactement le même ratio en vue espace.
+    const PLANET_RADIUS_KM = 6371;
+    const PLANET_RADIUS = 34;
+    const WORLD_KM_SCALE = PLANET_RADIUS / PLANET_RADIUS_KM;
+    const OCEAN_RADIUS = PLANET_RADIUS + .035;
+    const ISLAND_SURFACE_RADIUS = PLANET_RADIUS + .045;
+    const WORLD_SURFACE_RADIUS = PLANET_RADIUS + .055;
     // Première représentation de la planète et de ses grandes régions climatiques.
-    const planetGeometry = new THREE.SphereGeometry(34, 96, 64);
+    const planetGeometry = new THREE.SphereGeometry(PLANET_RADIUS, 96, 64);
     const planetColors = [];
     const planetPositions = planetGeometry.attributes.position;
     for (let i = 0; i < planetPositions.count; i++) {
       const x = planetPositions.getX(i), y = planetPositions.getY(i), z = planetPositions.getZ(i);
-      const latitude = y / 34;
+      const latitude = y / PLANET_RADIUS;
       const longitude = Math.atan2(z, x);
       let color;
       if (latitude > .66) color = new THREE.Color(0xdcecf0); // Nord froid
@@ -316,15 +324,15 @@
     }
     planetGeometry.setAttribute('color', new THREE.Float32BufferAttribute(planetColors, 3));
     const planet = new THREE.Mesh(planetGeometry, new THREE.MeshStandardMaterial({ vertexColors:true, roughness:1 }));
-    planet.position.set(0, -38, 0);
+    planet.position.set(0, -34.3, 0);
     planet.rotation.y = .35;
     planet.receiveShadow = true;
     scene.add(planet);
     // Centre de la planète et océan global.
-    const planetCenter = new THREE.Vector3(0, -38, 0);
+    const planetCenter = new THREE.Vector3(0, -34.3, 0);
     // Les îles des joueurs flottent à la surface de cette mer.
     const ocean = new THREE.Mesh(
-      new THREE.SphereGeometry(37.8, 96, 64),
+      new THREE.SphereGeometry(OCEAN_RADIUS, 96, 64),
       new THREE.MeshStandardMaterial({ color:0x167da8, roughness:.34, metalness:.08, emissive:0x062b45, emissiveIntensity:.12, transparent:true, opacity:.36, depthWrite:false, side:THREE.FrontSide })
     );
     // L'océan est une enveloppe translucide : le globe terrestre reste visible dessous en vue espace.
@@ -355,7 +363,7 @@
     ];
     [-1.12,-.82,-.52,-.22,.12,.42,.72,1.02].forEach((latitude, index) => {
       const points = [];
-      const radius = 37.9;
+      const radius = WORLD_SURFACE_RADIUS;
       for (let step = 0; step <= 180; step++) {
         const longitude = (step / 180) * Math.PI * 2;
         points.push(new THREE.Vector3(
@@ -385,7 +393,7 @@
       const points = [];
       for (let step = 0; step <= 100; step++) {
         const latitude = -Math.PI/2 + step/100*Math.PI;
-        points.push(new THREE.Vector3(Math.cos(latitude)*Math.cos(longitude)*37.9, Math.sin(latitude)*37.9, Math.cos(latitude)*Math.sin(longitude)*37.9));
+        points.push(new THREE.Vector3(Math.cos(latitude)*Math.cos(longitude)*37.9, Math.sin(latitude)*WORLD_SURFACE_RADIUS, Math.cos(latitude)*Math.sin(longitude)*WORLD_SURFACE_RADIUS));
       }
       const path = new THREE.CatmullRomCurve3(points);
       currentGroup.add(new THREE.Mesh(new THREE.TubeGeometry(path,100,.045,4,false),new THREE.MeshBasicMaterial({color:0x65dff5,transparent:true,opacity:.48})));
@@ -405,7 +413,7 @@
       const ring = new THREE.Mesh(new THREE.TorusGeometry(.48,.035,4,12),new THREE.MeshBasicMaterial({color:weatherPalette[i<8?0:i<16?1:i<24?2:3],transparent:true,opacity:.7}));
       markerGroup.add(ring);
       markerGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
-      markerGroup.position.copy(normal).multiplyScalar(38.08);
+      markerGroup.position.copy(normal).multiplyScalar(WORLD_SURFACE_RADIUS + .025);
       currentGroup.add(markerGroup);
       globalWeatherMarkers.push({group:markerGroup,phase:i*.7});
     }
@@ -442,8 +450,9 @@
       foliage.position.set(.15,.99,0); islandGroup.add(foliage);
       const normal = new THREE.Vector3(Math.cos(latitude)*Math.cos(longitude),Math.sin(latitude),Math.cos(latitude)*Math.sin(longitude)).normalize();
       islandGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
-      islandGroup.scale.setScalar(index < 8 ? .78 + (index % 4) * .09 : .72 + (index % 5) * .075);
-      islandGroup.position.copy(normal).multiplyScalar(37.72);
+      // Les îles voisines représentent quelques kilomètres, pas des continents miniatures.
+      islandGroup.scale.setScalar(WORLD_KM_SCALE * (index < 8 ? .78 + (index % 4) * .09 : .72 + (index % 5) * .075));
+      islandGroup.position.copy(normal).multiplyScalar(ISLAND_SURFACE_RADIUS);
       currentGroup.add(islandGroup);
       const name = namedIslandNames[index] || ('Île ' + String(index + 1).padStart(2,'0'));
       nearbyOceanIslands.push({ group:islandGroup, latitude, longitude, speed:.010 + (index % 7) * .0024, name });
@@ -599,7 +608,7 @@
       moon.visible = spaceView;
       sunVisual.visible = spaceView;
       // L'île construite par le joueur devient un minuscule repère à l'échelle du globe.
-      island.scale.setScalar(spaceView ? .13 : 1);
+      island.scale.setScalar(spaceView ? WORLD_KM_SCALE : 1);
       player.visible = !spaceView;
       updatePlayerIslandSurface();
       if (spaceView) { yaw = .55; pitch = .22; }
@@ -653,7 +662,7 @@
     const playerIslandNormal = new THREE.Vector3();
     function updatePlayerIslandSurface(bob = 0) {
       playerIslandNormal.set(Math.cos(playerIslandLatitude)*Math.cos(playerIslandLongitude), Math.sin(playerIslandLatitude), Math.cos(playerIslandLatitude)*Math.sin(playerIslandLongitude)).normalize();
-      island.position.copy(playerIslandNormal).multiplyScalar(37.72 + bob);
+      island.position.copy(playerIslandNormal).multiplyScalar(ISLAND_SURFACE_RADIUS + bob);
       if (spaceView) {
         // Vue espace : l'île épouse la courbure de la planète et tourne avec elle.
         island.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), playerIslandNormal);
@@ -2740,7 +2749,7 @@
         track.markers.forEach((marker, index) => {
           const longitude = ((clock.elapsedTime * track.speed + track.offset + index / track.markers.length) % 1) * Math.PI * 2;
           const latitude = track.latitude;
-          const radius = 38.02;
+          const radius = WORLD_SURFACE_RADIUS + .02;
           marker.position.set(
             Math.cos(latitude) * Math.cos(longitude) * radius,
             Math.sin(latitude) * radius,
@@ -2760,7 +2769,7 @@
           Math.sin(oceanIsland.latitude),
           Math.cos(oceanIsland.latitude) * Math.sin(oceanIsland.longitude)
         ).normalize();
-        oceanIsland.group.position.copy(normal).multiplyScalar(37.72);
+        oceanIsland.group.position.copy(normal).multiplyScalar(ISLAND_SURFACE_RADIUS);
         oceanIsland.group.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
       }
       // Soleil fixe dans l'espace, Terre qui tourne dessous : l'ombre se déplace réellement sur le globe.
@@ -3168,7 +3177,7 @@
       if (spaceView) {
         const islandLabelPosition = island.getWorldPosition(new THREE.Vector3());
         const islandUp = new THREE.Vector3(0,1,0).applyQuaternion(island.getWorldQuaternion(new THREE.Quaternion()));
-        islandLabelPosition.addScaledVector(islandUp, 2.5);
+        islandLabelPosition.addScaledVector(islandUp, .16);
         islandLabelPosition.project(camera);
         const labelVisible = islandLabelPosition.z > -1 && islandLabelPosition.z < 1 &&
           Math.abs(islandLabelPosition.x) < 1.15 && Math.abs(islandLabelPosition.y) < 1.15;
