@@ -128,7 +128,7 @@
         <span id="islandNavStatus">Île à l'arrêt · règle ton cap puis démarre.</span>
       </div>
       <button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
-      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button></div>
+      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button><div id="worldIslandInfo" style="margin-top:7px;padding:7px;border-radius:8px;background:#102b40;color:#fff;font-size:11px">🌍 Touche une île pour voir son propriétaire.</div></div>
     </div>
     <div id="help">Fais glisser le doigt pour regarder autour.<br>Utilise le joystick pour avancer.</div>
     <div id="buildbar" aria-label="Outils de construction">
@@ -733,10 +733,13 @@
           marker.add(trunk,crown);
         }
         marker.userData.ownerId = row.id;
+        marker.userData.nickname = row.nickname || 'Joueur Motamii';
         marker.userData.updatedAt = row.updated_at || null;
         worldIslandMarkerMeshes.set(row.id, marker);
         worldIslandMarkers.add(marker);
       }
+      marker.userData.nickname = row.nickname || 'Joueur Motamii';
+      marker.userData.updatedAt = row.updated_at || null;
       const lat = THREE.MathUtils.clamp(Number(row.latitude), -Math.PI / 2, Math.PI / 2);
       const lon = Number(row.longitude);
       const normal = new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)).normalize();
@@ -746,7 +749,7 @@
     async function loadWorldIslandDirectory() {
       if (!motamiiUser) return;
       const { data, error } = await supabase.from('motamii_world_island_directory')
-        .select('id,latitude,longitude,updated_at')
+        .select('id,nickname,latitude,longitude,updated_at')
         .order('updated_at', { ascending: false })
         .limit(500);
       if (error) { accountMessageText('Carte des îles indisponible : ' + error.message); return; }
@@ -1923,6 +1926,24 @@
     let tapStart = null;
     renderer.domElement.addEventListener('pointerdown', e => { tapStart = { x: e.clientX, y: e.clientY }; });
     renderer.domElement.addEventListener('pointerup', e => {
+      if (spaceView && tapStart && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) <= 9) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+        raycaster.setFromCamera(pointerNdc, camera);
+        const hits = raycaster.intersectObjects(worldIslandMarkers.children, true);
+        const info = document.getElementById('worldIslandInfo');
+        if (hits.length) {
+          let selected = hits[0].object;
+          while (selected.parent && selected.parent !== worldIslandMarkers) selected = selected.parent;
+          const nickname = selected.userData.nickname || 'Joueur Motamii';
+          const updated = selected.userData.updatedAt ? new Date(selected.userData.updatedAt).toLocaleString() : 'date inconnue';
+          info.textContent = '🏝️ Île de ' + nickname + ' · dernière sauvegarde : ' + updated;
+        } else {
+          info.textContent = '🌍 Touche une île pour voir son propriétaire.';
+        }
+        tapStart = null;
+        return;
+      }
       if (!tapStart || Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 9) { tapStart = null; return; }
       tapStart = null;
       if (!buildMode) return;
