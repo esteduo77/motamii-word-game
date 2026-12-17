@@ -3962,6 +3962,7 @@
             if (machine.userData.workshopTimer >= 8) {
               machine.userData.workshopTimer -= 8;
               machine.userData.inputWood -= 3;
+              scheduleRoomWorldSync();
               const outputBelt = placedBlocks.find(candidate => candidate.userData.conveyor &&
                 candidate !== machine.userData.inputBelt &&
                 Math.hypot(candidate.position.x - machine.position.x, candidate.position.z - machine.position.z) < 2.4 &&
@@ -3977,6 +3978,7 @@
                 output.position.set(-.48, .43, 0);
                 outputBelt.add(output);
                 outputBelt.userData.cargo.push({ mesh: output, type: 'table' });
+                scheduleRoomWorldSync();
                 buildStatus.textContent = 'Atelier : table fabriquée et envoyée sur le tapis de sortie !';
               } else {
                 crafted.table += 1;
@@ -4017,6 +4019,7 @@
                 output.position.set(-.48, .43, 0);
                 outputBelt.add(output);
                 outputBelt.userData.cargo.push({ mesh: output, type: machine.userData.outputType });
+                scheduleRoomWorldSync();
                 buildStatus.textContent = ({sawmill:'Scierie',brickworks:'Briqueterie',composter:'Composteur'}[machine.userData.machineKind]) + ' : fabrication terminée, colis envoyé sur le tapis !';
               } else {
                 inventory[machine.userData.outputType] += 1;
@@ -4184,6 +4187,7 @@
                 nextBelt.add(cargo.mesh);
                 nextBelt.userData.cargo.push(cargo);
                 machine.userData.cargo.splice(cargoIndex, 1);
+                scheduleRoomWorldSync();
                 buildStatus.textContent = 'Le tapis transmet la ressource au tapis suivant !';
                 continue;
               }
@@ -4195,6 +4199,7 @@
                 Math.hypot(destinationChest.position.x - machine.position.x, destinationChest.position.z - machine.position.z) < 2.4 &&
                 Object.prototype.hasOwnProperty.call(destinationChest.userData.storage, cargo.type)) {
                 destinationChest.userData.storage[cargo.type] += 1;
+                scheduleRoomWorldSync();
                 buildStatus.textContent = 'Tri automatique : +1 ' + (cropNames[cargo.type] || (cargo.type === 'table' ? 'table' : cargo.type)) + ' rangé dans son coffre !';
               } else if (cargo.type === 'table') {
                 crafted.table += 1;
@@ -4203,11 +4208,14 @@
                 Math.hypot(selectedWorkshop.position.x - machine.position.x, selectedWorkshop.position.z - machine.position.z) < 2.4 &&
                 (selectedWorkshop.userData.productionMachine ? (selectedWorkshop.userData.inputType === 'crop' ? ['wheat','tomato','pumpkin','sugarcane','carrot'].includes(cargo.type) : cargo.type === selectedWorkshop.userData.inputType) : cargo.type === 'wood')) {
                 selectedWorkshop.userData.inputBelt = machine;
+                scheduleRoomWorldSync();
                 if (selectedWorkshop.userData.productionMachine) {
                   selectedWorkshop.userData.inputCount = (selectedWorkshop.userData.inputCount || 0) + 1;
+                  scheduleRoomWorldSync();
                   buildStatus.textContent = 'Entrée machine : ' + selectedWorkshop.userData.inputCount + ' / 2 ' + (cropNames[cargo.type] || cargo.type) + '.';
                 } else {
                   selectedWorkshop.userData.inputWood = (selectedWorkshop.userData.inputWood || 0) + 1;
+                  scheduleRoomWorldSync();
                   buildStatus.textContent = 'Entrée machine : +1 bois (' + selectedWorkshop.userData.inputWood + ' / 3).';
                 }
               } else {
