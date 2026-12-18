@@ -124,6 +124,13 @@
     #islandNavControls input[type="range"] { width:100%; margin:2px 0 5px; accent-color:#167b91; }
     #startIslandNav { width:100%; margin-top:3px; padding:7px; border:0; border-radius:8px; background:#167b91; color:white; font:700 11px system-ui,sans-serif; }
     #islandNavStatus { display:block; padding-top:4px; font-size:10px; line-height:1.35; }
+    #islandWindVisual { margin-top:7px; padding:6px 7px; border-radius:8px; background:#dceef4; color:#244b60; }
+    .windVisualTop { display:flex; justify-content:space-between; gap:5px; font-size:9px; }
+    .windVisualTop strong { color:#126b83; }
+    .windVisualTrack { display:flex; align-items:center; gap:8px; margin-top:5px; }
+    #islandWindArrow { display:inline-flex; align-items:center; justify-content:center; width:23px; height:23px; flex:0 0 23px; border-radius:50%; background:#fff; color:#087b9b; font-size:20px; font-weight:900; line-height:1; transform:rotate(0deg); }
+    .windVisualMeter { height:7px; flex:1; overflow:hidden; border-radius:8px; background:#b8d2dc; }
+    #islandWindMeterFill { display:block; width:0%; height:100%; border-radius:8px; background:linear-gradient(90deg,#77b9c9,#087b9b); transition:width .25s ease; }
     #spaceZoomPanel[hidden] { display:none; }
     #spaceZoomPanel label, #spaceZoomValue { display:block; font-size:10px; }
     #spaceZoom { width:100%; margin:5px 0; accent-color:#244b70; }
@@ -176,6 +183,10 @@
           <button id="startIslandNav" type="button">▶ Démarrer la navigation</button>
           <span id="islandNavStatus">Île à l'arrêt · règle ton cap puis démarre.</span>
           <span id="islandWindStatus" style="display:block;padding-top:4px;font-size:10px">🌬️ Vent local : récupération des données…</span>
+          <div id="islandWindVisual" aria-label="Direction et force du vent">
+            <div class="windVisualTop"><span>Direction de la poussée</span><strong id="islandWindPushLabel">En attente</strong></div>
+            <div class="windVisualTrack"><span id="islandWindArrow">↑</span><div class="windVisualMeter"><span id="islandWindMeterFill"></span></div></div>
+          </div>
         </div>
       </div>
     </div>
@@ -1933,6 +1944,17 @@
     let liveIslandWind = null;
     let islandWindRequestPending = false;
     const islandWindStatus = document.getElementById('islandWindStatus');
+    const islandWindArrow = document.getElementById('islandWindArrow');
+    const islandWindPushLabel = document.getElementById('islandWindPushLabel');
+    const islandWindMeterFill = document.getElementById('islandWindMeterFill');
+    function updateIslandWindVisual() {
+      if (!liveIslandWind) return;
+      const pushBearing = (liveIslandWind.directionDegrees + 180) % 360;
+      islandWindArrow.style.transform = 'rotate(' + pushBearing + 'deg)';
+      islandWindPushLabel.textContent = windDirectionName(pushBearing);
+      islandWindMeterFill.style.width = Math.min(100, liveIslandWind.speedKmh / 80 * 100) + '%';
+      islandWindArrow.setAttribute('aria-label', 'Poussée du vent vers ' + windDirectionName(pushBearing));
+    }
     async function refreshIslandWind() {
       if (islandWindRequestPending) return;
       islandWindRequestPending = true;
@@ -1956,6 +1978,7 @@
         islandWindStatus.textContent = '🌬️ Vent réel près de l’île : ' +
           Math.round(liveIslandWind.speedKmh) + ' km/h · ' +
           windDirectionName(liveIslandWind.directionDegrees) + ' · actualisé';
+        updateIslandWindVisual();
       } catch (error) {
         console.warn('Motamii island wind:', error);
         islandWindStatus.textContent = liveIslandWind
