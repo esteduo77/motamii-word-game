@@ -1348,7 +1348,6 @@
     const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({ color:0xffffff, size:1.05, sizeAttenuation:false, transparent:true, opacity:.9 }));
     scene.add(stars);
     const moon = new THREE.Mesh(new THREE.SphereGeometry(4.2, 32, 24), new THREE.MeshStandardMaterial({ color:0xd9e1eb, roughness:1, emissive:0x263044 }));
-    moon.visible = false;
     scene.add(moon);
     const sunVisual = new THREE.Mesh(new THREE.SphereGeometry(5.2, 24, 16), new THREE.MeshBasicMaterial({ color:0xffe6a1 }));
     scene.add(sunVisual);
@@ -1503,7 +1502,7 @@
       }
       // Les astres et les étoiles appartiennent uniquement au décor spatial.
       stars.visible = spaceView;
-      moon.visible = false;
+      moon.visible = spaceView;
       sunVisual.visible = spaceView;
       // L'île construite par le joueur devient un minuscule repère à l'échelle du globe.
       island.scale.setScalar(spaceView ? WORLD_KM_SCALE : 1);
@@ -4546,12 +4545,12 @@
       // Soleil fixe dans l'espace, Terre qui tourne dessous : l'ombre se déplace réellement sur le globe.
       const sunDirection = new THREE.Vector3(1, .10, 0).normalize();
       sunVisual.position.copy(planetCenter).addScaledVector(sunDirection, 105);
-      moon.visible = false;
+      moon.position.copy(planetCenter).addScaledVector(sunDirection, -105);
       const islandWorldPosition = island.getWorldPosition(new THREE.Vector3());
       const islandWorldNormal = islandWorldPosition.clone().sub(planetCenter).normalize();
       const sunHeight = islandWorldNormal.dot(sunDirection);
       const daylight = THREE.MathUtils.smoothstep(sunHeight, -.12, .18);
-      // La lune est volontairement masquée dans la vue spatiale.
+      // La lune reste fixe à l'opposé du soleil dans la vue spatiale.
       stars.material.opacity = .35 + (1 - daylight) * .65;
       // Le soleil visuel, la lune et les étoiles ne sont visibles qu'en vue espace.
       sunVisual.visible = spaceView;
