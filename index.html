@@ -1347,15 +1347,38 @@
           return abs+(isLatitude?(value>=0?" N":" S"):(value>=0?" E":" O"));
         };
         selected.slice(0,6).forEach((storm,index)=>{
-          const row=document.createElement("div");
-          row.style.cssText="padding:4px 5px;margin:3px 0;background:rgba(255,255,255,.07);border-radius:5px;font-size:9px;line-height:1.35;color:#e5f3fa";
+          const row=document.createElement("button");
+          row.type="button";
+          row.style.cssText="display:block;width:100%;text-align:left;padding:5px 6px;margin:3px 0;background:rgba(255,255,255,.09);border:1px solid rgba(180,220,240,.25);border-radius:6px;font-size:9px;line-height:1.35;color:#e5f3fa;cursor:pointer";
           const title=document.createElement("strong");
           title.textContent=(index+1)+". "+describeWeather(storm.code)+(storm.wind>=75||storm.pressure<990?" · intense":"");
           const info=document.createElement("div");
           info.textContent=formatCoordinate(storm.lat,true)+" · "+formatCoordinate(storm.lon,false)+"  |  "+Math.round(storm.pressure)+" hPa";
           const conditions=document.createElement("div");
           conditions.textContent="Vent "+Math.round(storm.wind)+" km/h · pluie "+storm.rain.toFixed(1)+" mm";
-          row.append(title,info,conditions);
+          const hint=document.createElement("div");
+          hint.textContent="Toucher pour centrer le globe ici ↗";
+          hint.style.cssText="color:#8edcf3;margin-top:2px;font-weight:700";
+          row.append(title,info,conditions,hint);
+          row.addEventListener("click",()=>{
+            const lat=storm.lat*Math.PI/180,lon=storm.lon*Math.PI/180;
+            const worldNormal=new THREE.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+            worldNormal.applyAxisAngle(new THREE.Vector3(0,1,0),currentGroup.rotation.y).normalize();
+            yaw=Math.atan2(-worldNormal.x,-worldNormal.z);
+            pitch=Math.asin(THREE.MathUtils.clamp(worldNormal.y,-1,1));
+            spaceCameraDistance=74;
+            const zoom=document.getElementById("spaceZoom");
+            const zoomValue=document.getElementById("spaceZoomValue");
+            if(zoom) zoom.value="74";
+            if(zoomValue) zoomValue.textContent="Distance : 74";
+            globalStormMarkers.forEach(marker=>{
+              const active=marker.userData.storm===storm;
+              marker.userData.selected=active;
+              marker.userData.outerRing.material.color.setHex(active?0xffffff:(marker.userData.baseScale>1?0xff4b72:0xffa34a));
+              marker.userData.outerRing.material.opacity=active?1:.9;
+            });
+            hint.textContent="Globe centré sur cette perturbation ✓";
+          });
           details.appendChild(row);
         });
       }
@@ -4842,7 +4865,7 @@
       globalWindMaterial.uniforms.uTime.value=clock.elapsedTime;
       for(const storm of globalStormMarkers){
         const pulse=1+Math.sin(clock.elapsedTime*2.2+storm.position.x*3)*.10;
-        storm.scale.setScalar(storm.userData.baseScale*pulse);
+        storm.scale.setScalar(storm.userData.baseScale*pulse*(storm.userData.selected?1.18:1));
         storm.userData.outerRing.rotation.z+=dt*.32;
         storm.userData.innerRing.rotation.z-=dt*.48;
       }
