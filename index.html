@@ -4451,13 +4451,16 @@
       // La planète et l'océan tournent sous cette lumière : le terminateur jour/nuit suit l'heure UTC.
       sun.position.copy(planetCenter).addScaledVector(sunDirection, 110);
       sun.target.position.copy(planetCenter);
-      sun.intensity = (spaceView ? 3.2 : (.12 + daylight * 2.08)) * (sun.userData.weatherDimmer || 1);
-      skyLight.intensity = spaceView ? .16 : (.22 + daylight * 1.78);
+      const lightningSkyFlash = (!spaceView && lightningFlashTime > 0) ? THREE.MathUtils.clamp(lightningFlashTime / .16, 0, 1) : 0;
+      sun.intensity = ((spaceView ? 3.2 : (.12 + daylight * 2.08)) * (sun.userData.weatherDimmer || 1)) + lightningSkyFlash * 2.8;
+      skyLight.intensity = (spaceView ? .16 : (.22 + daylight * 1.78)) + lightningSkyFlash * 2.2;
       skyLight.color.setHex(daylight < .18 ? 0x7186b5 : 0xe5f8ff);
       sun.color.setHex(daylight < .18 ? 0x9aa9df : 0xffe6bd);
       const skyColor = new THREE.Color(0x101a38).lerp(new THREE.Color(0x9bd9ef), daylight);
       const horizonGlow = 1 - THREE.MathUtils.smoothstep(Math.abs(sunHeight), 0.02, 0.42);
       skyColor.lerp(new THREE.Color(0xf2a36f), horizonGlow * .72);
+      // Un éclair illumine brièvement le ciel même lorsque le soleil est couché.
+      if (lightningSkyFlash > 0) skyColor.lerp(new THREE.Color(0xdcecff), lightningSkyFlash * .88);
       // En vue planète, conserver un véritable fond spatial : le cycle jour/nuit
       // ne doit modifier que l'éclairage du globe, jamais recolorer l'espace en bleu.
       if (spaceView) {
