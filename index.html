@@ -167,7 +167,7 @@
       <span id="currentInfo">🌊 Courants marins : 8 flux + 4 traversées · météo mondiale</span>
       <div id="electricDashboard"><strong>⚡ Réseau électrique</strong><span id="electricProduction">Production : 0 W</span><span id="electricConsumption">Consommation : 0 / 0 W</span><span id="electricStorage">Batteries : 0 / 0</span><span id="electricMeterInfo">Compteurs : aucun</span><span id="electricStatus">Aucun réseau détecté</span></div>
       <button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
-      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button><section id="globalWeatherPanel"><strong>🌦️ Météo mondiale en direct</strong><span id="globalWeatherUpdated">Chargement des régions…</span><div id="globalWeatherList"></div></section><div id="worldIslandInfo" style="margin-top:7px;padding:7px;border-radius:8px;background:#102b40;color:#fff;font-size:11px">🌍 Touche une île pour voir son propriétaire.</div><button id="visitWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#287b62;color:white;font-weight:700">🔎 Visiter cette île</button><button id="exploreWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#267a9c;color:white;font-weight:700">🚶 Explorer en marchant</button><button id="returnWorldViewButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#244b70;color:white;font-weight:700">🌍 Retour au globe</button></div>
+      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button><section id="globalWeatherPanel"><strong>🌦️ Météo mondiale en direct</strong><span id="globalWeatherUpdated">Chargement des régions…</span><div style="margin:5px 0 7px;font-size:9px;color:#c7e4f0">🌡️ Températures régionales interpolées</div><div style="height:8px;border-radius:8px;background:linear-gradient(90deg,#2458d8,#39b9dc,#54bd83,#f1d34b,#f28a36,#d94343);border:1px solid #ffffff55"></div><div style="display:flex;justify-content:space-between;font-size:8px;color:#c7e4f0"><span>−20 °C</span><span>0 °C</span><span>20 °C</span><span>40 °C</span></div><div id="globalWeatherList"></div></section><div id="worldIslandInfo" style="margin-top:7px;padding:7px;border-radius:8px;background:#102b40;color:#fff;font-size:11px">🌍 Touche une île pour voir son propriétaire.</div><button id="visitWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#287b62;color:white;font-weight:700">🔎 Visiter cette île</button><button id="exploreWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#267a9c;color:white;font-weight:700">🚶 Explorer en marchant</button><button id="returnWorldViewButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#244b70;color:white;font-weight:700">🌍 Retour au globe</button></div>
     </div>
     <div id="navigationPanel" aria-label="Panneau de navigation">
       <strong>🧭 Navigation de l’île</strong>
@@ -1106,10 +1106,21 @@
       const ring=new THREE.Mesh(new THREE.TorusGeometry(.48,.035,4,12),ringMaterial); markerGroup.add(ring);
       markerGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
       markerGroup.position.copy(normal).multiplyScalar(WORLD_SURFACE_RADIUS+.055); currentGroup.add(markerGroup);
+      const heatMaterial=new THREE.ShaderMaterial({
+        uniforms:{uColor:{value:new THREE.Color(0x39b9dc)},uOpacity:{value:0}},
+        vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+        fragmentShader:"uniform vec3 uColor; uniform float uOpacity; varying vec2 vUv; void main(){float d=length(vUv-vec2(0.5))*2.0; float a=smoothstep(1.0,0.12,d)*uOpacity; gl_FragColor=vec4(uColor,a);}",
+        transparent:true,depthWrite:false,side:THREE.DoubleSide
+      });
+      const heatZone=new THREE.Mesh(new THREE.CircleGeometry(2.45,48),heatMaterial);
+      heatZone.renderOrder=2;
+      heatZone.position.copy(normal).multiplyScalar(WORLD_SURFACE_RADIUS+.065);
+      heatZone.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+      currentGroup.add(heatZone);
       const frontMaterial=new THREE.MeshBasicMaterial({color:0x65b9e8,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});
       const front=new THREE.Mesh(new THREE.CircleGeometry(1.05,28),frontMaterial);
       front.renderOrder=3; currentGroup.add(front);
-      globalWeatherMarkers.push({group:markerGroup,cloud,ring,zone,zoneMaterial,markerMaterial,front,frontMaterial,frontLat:station.lat*Math.PI/180,frontLon:station.lon*Math.PI/180,station,phase:index*.7,weather:null});
+      globalWeatherMarkers.push({group:markerGroup,cloud,ring,zone,zoneMaterial,markerMaterial,heatZone,heatMaterial,front,frontMaterial,frontLat:station.lat*Math.PI/180,frontLon:station.lon*Math.PI/180,station,phase:index*.7,weather:null});
     });
     currentGroup.position.copy(planetCenter);
     currentGroup.rotation.y = planet.rotation.y;
@@ -1997,6 +2008,15 @@
           marker.frontMaterial.color.setHex(frontColor);
           marker.frontMaterial.opacity=["orage","pluie","neige","nuageux"].includes(type)?(type==="orage"?.38:type==="pluie"?.3:type==="neige"?.24:.16):0;
           marker.front.scale.setScalar(type==="orage"?1.45:type==="pluie"?1.3:1.05);
+          // Palette thermique : bleu froid, cyan, vert, jaune, orange puis rouge.
+          const stops=[[-20,0x2458d8],[0,0x39b9dc],[15,0x54bd83],[25,0xf1d34b],[32,0xf28a36],[40,0xd94343]];
+          const t=THREE.MathUtils.clamp(temperature,-20,40);
+          let lower=stops[0],upper=stops[stops.length-1];
+          for(let s=0;s<stops.length-1;s++){if(t>=stops[s][0]&&t<=stops[s+1][0]){lower=stops[s];upper=stops[s+1];break;}}
+          const heatColor=new THREE.Color(lower[1]).lerp(new THREE.Color(upper[1]),(t-lower[0])/(upper[0]-lower[0]));
+          marker.heatMaterial.uniforms.uColor.value.copy(heatColor);
+          marker.heatMaterial.uniforms.uOpacity.value=.48;
+          marker.heatZone.scale.setScalar(THREE.MathUtils.clamp(1.12+Math.abs(t-15)*.008,1.05,1.38));
           const color=type==="orage"?0x7867c9:type==="pluie"?0x238fd0:type==="neige"?0xd9f2ff:type==="vent"?0xd5a64a:type==="clair"?0xe6b94e:0x839eae;
           marker.markerMaterial.color.setHex(color); marker.ringMaterial.color.setHex(color); marker.zoneMaterial.color.setHex(color);
           marker.zoneMaterial.opacity=type==="clair"?.12:type==="nuageux"?.22:type==="orage"?.42:.32;
