@@ -4838,6 +4838,7 @@
         }
       }
       }
+      const currentWeather = liveWeather ? liveWeather.type : climateRegions[activeRegion].sequence[weatherIndex];
       const cloudWindSpeed = liveWeather ? liveWeather.windSpeed : (liveIslandWind ? liveIslandWind.speedKmh : 12);
       const cloudWindFrom = (liveWeather ? liveWeather.windDirection : (liveIslandWind ? liveIslandWind.directionDegrees : 90)) * Math.PI / 180;
       const cloudDrift = Math.min(1.25, Math.max(.08, cloudWindSpeed / 32)) * (currentWeather === 'orage' ? 1.35 : 1);
@@ -4853,7 +4854,7 @@
       });
       weatherElapsed += dt;
       if (weatherElapsed >= nextWeatherChange) chooseNextWeather();
-      const currentWeather = liveWeather ? liveWeather.type : climateRegions[activeRegion].sequence[weatherIndex];
+
       if (currentWeather === 'orage' && !spaceView) {
         lightningTimer -= dt;
         if (lightningTimer <= 0) { triggerLightning(); lightningTimer = 5 + Math.random() * 11; }
