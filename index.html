@@ -167,7 +167,7 @@
       <span id="currentInfo">🌊 Courants marins : 8 flux + 4 traversées · météo mondiale</span>
       <div id="electricDashboard"><strong>⚡ Réseau électrique</strong><span id="electricProduction">Production : 0 W</span><span id="electricConsumption">Consommation : 0 / 0 W</span><span id="electricStorage">Batteries : 0 / 0</span><span id="electricMeterInfo">Compteurs : aucun</span><span id="electricStatus">Aucun réseau détecté</span></div>
       <button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
-      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button><section id="globalWeatherPanel"><strong>🌦️ Météo mondiale en direct</strong><span id="globalWeatherUpdated">Chargement des régions…</span><div style="margin:5px 0 7px;font-size:9px;color:#c7e4f0">🌡️ Températures régionales interpolées</div><div style="height:8px;border-radius:8px;background:linear-gradient(90deg,#2458d8,#39b9dc,#54bd83,#f1d34b,#f28a36,#d94343);border:1px solid #ffffff55"></div><div style="display:flex;justify-content:space-between;font-size:8px;color:#c7e4f0"><span>−20 °C</span><span>0 °C</span><span>20 °C</span><span>40 °C</span></div><div id="globalWeatherList"></div></section><div id="worldIslandInfo" style="margin-top:7px;padding:7px;border-radius:8px;background:#102b40;color:#fff;font-size:11px">🌍 Touche une île pour voir son propriétaire.</div><button id="visitWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#287b62;color:white;font-weight:700">🔎 Visiter cette île</button><button id="exploreWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#267a9c;color:white;font-weight:700">🚶 Explorer en marchant</button><button id="returnWorldViewButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#244b70;color:white;font-weight:700">🌍 Retour au globe</button></div>
+      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button><section id="globalWeatherPanel"><strong>🌦️ Météo mondiale en direct</strong><span id="globalWeatherUpdated">Chargement des régions…</span><div id="globalStormSummary" style="font-size:9px;color:#ffd2ad;margin:3px 0 5px">🌀 Analyse des systèmes de tempête…</div><div style="margin:5px 0 7px;font-size:9px;color:#c7e4f0">🌡️ Températures régionales interpolées</div><div style="height:8px;border-radius:8px;background:linear-gradient(90deg,#2458d8,#39b9dc,#54bd83,#f1d34b,#f28a36,#d94343);border:1px solid #ffffff55"></div><div style="display:flex;justify-content:space-between;font-size:8px;color:#c7e4f0"><span>−20 °C</span><span>0 °C</span><span>20 °C</span><span>40 °C</span></div><div id="globalWeatherList"></div></section><div id="worldIslandInfo" style="margin-top:7px;padding:7px;border-radius:8px;background:#102b40;color:#fff;font-size:11px">🌍 Touche une île pour voir son propriétaire.</div><button id="visitWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#287b62;color:white;font-weight:700">🔎 Visiter cette île</button><button id="exploreWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#267a9c;color:white;font-weight:700">🚶 Explorer en marchant</button><button id="returnWorldViewButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#244b70;color:white;font-weight:700">🌍 Retour au globe</button></div>
     </div>
     <div id="navigationPanel" aria-label="Panneau de navigation">
       <strong>🧭 Navigation de l’île</strong>
@@ -1257,6 +1257,82 @@
     globalWindLayer.renderOrder=5;
     currentGroup.add(globalWindLayer);
 
+    // Centres de tempête estimés depuis la pression, le vent et les précipitations de la grille.
+    const globalStormMarkers=[];
+    function clearGlobalStormMarkers(){
+      while(globalStormMarkers.length){
+        const marker=globalStormMarkers.pop();
+        currentGroup.remove(marker);
+        marker.traverse(object=>{
+          if(object.geometry) object.geometry.dispose();
+          if(object.material) object.material.dispose();
+        });
+      }
+    }
+    function renderGlobalStormMarkers(payload){
+      clearGlobalStormMarkers();
+      const rows=payload.latitudes.length, cols=payload.longitudes.length, grid=payload.grid;
+      const candidates=[];
+      for(let row=1;row<rows-1;row++){
+        for(let col=0;col<cols;col++){
+          const index=row*cols+col, cell=grid[index];
+          const pressure=Number(cell.pressure_msl), wind=Number(cell.wind_speed_10m)||0;
+          const rain=Number(cell.precipitation)||0, code=Number(cell.weather_code)||0;
+          if(!Number.isFinite(pressure) || pressure>1010 || wind<32) continue;
+          let localMinimum=true;
+          for(let dy=-1;dy<=1&&localMinimum;dy++){
+            for(let dx=-1;dx<=1;dx++){
+              if(!dx&&!dy) continue;
+              const neighborCol=(col+dx+cols)%cols;
+              const neighbor=grid[(row+dy)*cols+neighborCol];
+              const neighborPressure=Number(neighbor?.pressure_msl);
+              if(Number.isFinite(neighborPressure)&&neighborPressure<pressure-.2){localMinimum=false;break;}
+            }
+          }
+          if(!localMinimum && ![95,96,99].includes(code)) continue;
+          if(rain<.2 && ![95,96,99].includes(code) && wind<50) continue;
+          candidates.push({row,col,lat:payload.latitudes[row],lon:payload.longitudes[col],pressure,wind,rain,code});
+        }
+      }
+      candidates.sort((a,b)=>(b.wind+a.rain*1.5)-(a.wind+b.rain*1.5));
+      const selected=[];
+      for(const candidate of candidates){
+        if(selected.every(other=>{
+          const latDistance=candidate.lat-other.lat;
+          const lonDistance=((candidate.lon-other.lon+540)%360)-180;
+          return Math.hypot(latDistance,lonDistance*Math.cos(candidate.lat*Math.PI/180))>9;
+        })){
+          selected.push(candidate);
+          if(selected.length>=10) break;
+        }
+      }
+      selected.forEach(storm=>{
+        const lat=storm.lat*Math.PI/180,lon=storm.lon*Math.PI/180;
+        const normal=new THREE.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+        const group=new THREE.Group();
+        group.position.copy(normal).multiplyScalar(WORLD_SURFACE_RADIUS+.19);
+        group.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
+        const severe=storm.wind>=75||storm.pressure<990;
+        const color=severe?0xff4b72:0xffa34a;
+        const outer=new THREE.Mesh(new THREE.TorusGeometry(severe?.72:.55,.035,6,40),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));
+        outer.rotation.x=Math.PI/2;
+        const inner=new THREE.Mesh(new THREE.TorusGeometry(severe?.38:.27,.022,6,32),new THREE.MeshBasicMaterial({color:0xffe1a6,transparent:true,opacity:.82}));
+        inner.rotation.x=Math.PI/2;
+        const core=new THREE.Mesh(new THREE.SphereGeometry(.11,12,8),new THREE.MeshBasicMaterial({color:0xfff1d5}));
+        group.add(outer,inner,core);
+        group.userData.baseScale=severe?1.18:1;
+        group.userData.outerRing=outer;
+        group.userData.innerRing=inner;
+        group.userData.storm=storm;
+        currentGroup.add(group);
+        globalStormMarkers.push(group);
+      });
+      const summary=document.getElementById("globalStormSummary");
+      if(summary) summary.textContent=selected.length
+        ? "🌀 "+selected.length+" centres de tempête estimés · vent ≥ 32 km/h"
+        : "Aucun centre de tempête marqué dans la grille actuelle";
+    }
+
     // Nuages observés par satellite : composite global MODIS Terra (NASA GIBS).
     // Le shader isole les pixels blancs/gris des nuages et évite de repeindre les océans/continents.
     const satelliteCloudMaterial = new THREE.ShaderMaterial({
@@ -2225,6 +2301,7 @@
         globalWeatherOverlayMaterial.uniforms.uHasGrid.value=1;
         globalCloudShell.visible=true;
         if(previousWeatherTexture && previousWeatherTexture!==initialWeatherGrid) previousWeatherTexture.dispose();
+        renderGlobalStormMarkers(payload);
         payload.stations.forEach((entry,index) => {
           const station = globalWeatherStations[index];
           const current = entry?.current;
@@ -4735,6 +4812,12 @@
       // Les repères météo restent fixés à leurs régions pendant la rotation.
       globalCloudMaterial.uniforms.uTime.value=clock.elapsedTime;
       globalWindMaterial.uniforms.uTime.value=clock.elapsedTime;
+      for(const storm of globalStormMarkers){
+        const pulse=1+Math.sin(clock.elapsedTime*2.2+storm.position.x*3)*.10;
+        storm.scale.setScalar(storm.userData.baseScale*pulse);
+        storm.userData.outerRing.rotation.z+=dt*.32;
+        storm.userData.innerRing.rotation.z-=dt*.48;
+      }
       for (const marker of globalWeatherMarkers) {
         marker.group.rotation.y = Math.sin(clock.elapsedTime*.35 + marker.phase)*.12;
         const pulse=1+Math.sin(clock.elapsedTime*1.35+marker.phase)*.035;
