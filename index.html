@@ -4764,7 +4764,7 @@
       const particlePositions = weatherGeometry.attributes.position;
       for (let i = 0; i < particlePositions.count; i++) {
         let x = particlePositions.getX(i), y = particlePositions.getY(i), z = particlePositions.getZ(i);
-        const liveWindSpeed = liveWeather ? liveWeather.windSpeed : (liveIslandWind ? liveIslandWind.speed : 12);
+        const liveWindSpeed = liveWeather ? liveWeather.windSpeed : (liveIslandWind ? liveIslandWind.speedKmh : 12);
         const liveWindDirection = (liveWeather ? liveWeather.windDirection : (liveIslandWind ? liveIslandWind.directionDegrees : 90)) * Math.PI / 180;
         const windDrift = Math.min(1.8, liveWindSpeed / 35);
         if (currentWeather === 'pluie') {
