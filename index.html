@@ -1162,16 +1162,18 @@
           return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);}
         float fbm(vec2 p){float v=0.0,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p=p*2.02+vec2(17.1,9.2);a*=.5;}return v;}
         void main(){vec2 mapUv=vec2(fract(vUv.x+.5),clamp(vUv.y,0.001,.999));
+          // La texture contient la couverture nuageuse mesurée pour chaque cellule de la grille mondiale.
           float sampledCoverage=texture2D(uWeatherGrid,mapUv).r;
           float coverage=mix(uCoverage,sampledCoverage,uHasGrid);
-          vec2 p=vec2(vUv.x*36.0,vUv.y*18.0);
-          float broad=fbm(p+vec2(uTime*.0012,uTime*.0006));
-          float detail=fbm(p*2.4-vec2(uTime*.0015,uTime*.001));
-          float threshold=mix(.94,.40,clamp(coverage,0.0,1.0));
-          float cloudShape=broad*.78+detail*.22;
-          float clouds=smoothstep(threshold-.13,threshold+.08,cloudShape);
-          float alpha=clouds*smoothstep(.08,.38,coverage)*.76;
-          vec3 cloudColor=mix(vec3(.72,.79,.86),vec3(.97,.985,1.0),smoothstep(.42,.78,coverage));
+          vec2 p=vec2(vUv.x*42.0,vUv.y*21.0);
+          float broad=fbm(p+vec2(uTime*.0010,uTime*.0005));
+          float detail=fbm(p*2.15-vec2(uTime*.0012,uTime*.0008));
+          // Le bruit dessine les contours, mais la quantité de nuages vient bien de la météo locale.
+          float shapedCoverage=clamp(coverage+(broad-.5)*.22+(detail-.5)*.10,0.0,1.0);
+          float clouds=smoothstep(.34,.66,shapedCoverage);
+          float wisps=smoothstep(.48,.78,broad*.65+detail*.35);
+          float alpha=clouds*(.30+.24*wisps)*smoothstep(.12,.38,coverage);
+          vec3 cloudColor=mix(vec3(.67,.75,.83),vec3(.96,.98,1.0),smoothstep(.35,.78,coverage));
           gl_FragColor=vec4(cloudColor,alpha);
         }`,
       transparent:true,depthWrite:false,side:THREE.FrontSide
