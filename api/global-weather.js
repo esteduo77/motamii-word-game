@@ -41,11 +41,11 @@ export default async function handler(req, res) {
       return records.map(item => item.current);
     }
 
-    // Grille régulière mondiale à 2° : 180 longitudes × 90 latitudes.
-    // Les coordonnées sont les centres des cellules, des océans comme des continents.
-    const step = 2, latitudes = [], longitudes = [];
-    for (let lat = -89; lat <= 89; lat += step) latitudes.push(lat);
-    for (let lon = -179; lon <= 179; lon += step) longitudes.push(lon);
+    // Grille mondiale à 5° : 72 longitudes × 36 latitudes (2 592 points).
+    // Cette résolution réduit fortement les appels au fournisseur tout en gardant une carte globale interpolée.
+    const step = 5, latitudes = [], longitudes = [];
+    for (let lat = -87.5; lat <= 87.5; lat += step) latitudes.push(Number(lat.toFixed(1)));
+    for (let lon = -177.5; lon <= 177.5; lon += step) longitudes.push(Number(lon.toFixed(1)));
     const gridLocations = [];
     for (const lat of latitudes) for (const lon of longitudes) gridLocations.push([lat, lon]);
 
@@ -63,7 +63,7 @@ export default async function handler(req, res) {
     }
     // Les observations des villes sont récupérées en parallèle de la grille, pas après.
     const stationWeatherPromise = fetchLocations(stations);
-    await Promise.all(Array.from({ length: Math.min(6, gridBatches.length) }, () => worker()));
+    await Promise.all(Array.from({ length: Math.min(3, gridBatches.length) }, () => worker()));
     const grid = gridResults.flat();
     const stationWeather = await stationWeatherPromise;
     res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=3600");
