@@ -2300,6 +2300,86 @@
       interactToggle.textContent=open?'✋ Fermer les actions':'✋ Interagir';
     });
     setupInteractionPanel();
+    const contextualActions = document.createElement('div');
+    contextualActions.id = 'contextualActions';
+    interactionActions.prepend(contextualActions);
+    let universalInteractionTarget = null;
+    function openUniversalInteraction(target) {
+      universalInteractionTarget = target;
+      contextualActions.replaceChildren();
+      interactionPanel.classList.add('open');
+      interactToggle.setAttribute('aria-expanded','true');
+      interactToggle.textContent = '✋ Fermer les actions';
+      const data = target.userData || {};
+      const title = document.createElement('strong');
+      title.textContent = data.chest ? '📦 Coffre' : data.isBed ? '🛏️ Lit' : data.crop ? '🌱 Plantation' : data.conveyor ? '➡️ Tapis roulant' : data.valve ? '🚰 Vanne' : data.electricSwitch ? '🔌 Interrupteur' : data.furnace ? '🔥 Four' : data.electricWorkshop || data.productionMachine ? '⚙️ Machine' : '🧱 Objet';
+      contextualActions.appendChild(title);
+      const addAction = (label, action) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.addEventListener('click', () => performUniversalInteraction(target, action));
+        contextualActions.appendChild(button);
+      };
+      if (data.isBed) addAction('🛏️ Dormir 8 h', 'sleep');
+      if (data.crop) {
+        addAction('💧 Arroser', 'water');
+        addAction('🌾 Récolter', 'harvest');
+      }
+      if (data.chest) {
+        addAction('📥 Déposer tout', 'deposit');
+        addAction('📤 Récupérer tout', 'withdraw');
+      }
+      if (data.furnace) addAction('🔥 Fondre 1 sable en verre', 'smelt');
+      if (data.valve) addAction(data.open ? 'Fermer la vanne' : 'Ouvrir la vanne', 'valve');
+      if (data.electricSwitch) addAction(data.closed ? 'Activer le courant' : 'Couper le courant', 'switch');
+      if (data.conveyor) addAction('➡️ Configurer ce tapis', 'conveyor');
+      if (data.electricWorkshop || data.productionMachine) addAction('⚙️ Sélectionner cette machine', 'machine');
+      if (contextualActions.children.length === 1) {
+        const note = document.createElement('span');
+        note.textContent = 'Aucune action spéciale disponible pour cet objet.';
+        contextualActions.appendChild(note);
+      }
+    }
+    function performUniversalInteraction(target, action) {
+      if (!placedBlocks.includes(target)) { buildStatus.textContent = 'Cet objet n’existe plus.'; contextualActions.replaceChildren(); return; }
+      const data = target.userData || {};
+      if (action === 'sleep') {
+        ensureSleepDay();
+        if (target.position.distanceTo(player.position) > 2.8) { buildStatus.textContent = 'Approche-toi du lit pour dormir.'; return; }
+        if (sleepHours >= 8) { buildStatus.textContent = 'Tu as déjà dormi tes 8 h aujourd’hui.'; return; }
+        sleepHours = 8; energy = 100; updateEnergy();
+        buildStatus.textContent = 'Bonne nuit ! 8 h de sommeil : énergie restaurée.';
+      } else if (action === 'water' && data.crop) {
+        data.watered = true; scheduleRoomWorldSync(); buildStatus.textContent = 'Plantation arrosée !';
+      } else if (action === 'harvest' && data.crop) {
+        if (data.growth < 1) { buildStatus.textContent = 'Cette plante n’est pas encore mûre.'; return; }
+        const type = data.cropType; inventory[type] = (inventory[type] || 0) + 1; updateInventory();
+        island.remove(target); target.traverse(part => { if (part.geometry) part.geometry.dispose(); });
+        placedBlocks.splice(placedBlocks.indexOf(target),1); buildStatus.textContent = 'Récolte réussie !';
+      } else if (action === 'deposit' && data.chest) {
+        let total=0;
+        for (const type of Object.keys(inventory)) { data.storage[type]=(data.storage[type]||0)+inventory[type]; total+=inventory[type]; inventory[type]=0; }
+        data.storage.table=(data.storage.table||0)+crafted.table; total+=crafted.table; crafted.table=0;
+        updateInventory(); scheduleRoomWorldSync(); buildStatus.textContent=total?total+' objet(s) déposé(s).':'Ton inventaire est vide.';
+      } else if (action === 'withdraw' && data.chest) {
+        let total=0;
+        for (const type of Object.keys(inventory)) { const count=data.storage[type]||0; inventory[type]+=count; total+=count; data.storage[type]=0; }
+        const tables=data.storage.table||0; crafted.table+=tables; total+=tables; data.storage.table=0;
+        updateInventory(); scheduleRoomWorldSync(); buildStatus.textContent=total?total+' objet(s) récupéré(s).':'Ce coffre est vide.';
+      } else if (action === 'smelt' && data.furnace) {
+        if (inventory.sand<1) { buildStatus.textContent='Il te faut du sable.'; return; }
+        inventory.sand--; inventory.glass=(inventory.glass||0)+1; updateInventory(); buildStatus.textContent='Sable fondu : +1 verre.';
+      } else if (action === 'valve' && data.valve) {
+        data.open=!data.open; scheduleRoomWorldSync(); buildStatus.textContent=data.open?'Vanne ouverte.':'Vanne fermée.';
+      } else if (action === 'switch' && data.electricSwitch) {
+        data.closed=!data.closed; scheduleRoomWorldSync(); buildStatus.textContent=data.closed?'Courant coupé.':'Courant activé.';
+      } else if (action === 'conveyor' && data.conveyor) {
+        selectedConveyor=target; buildStatus.textContent='Tapis sélectionné. Utilise les commandes de configuration.';
+      } else if (action === 'machine' && (data.electricWorkshop||data.productionMachine)) {
+        selectedWorkshop=target; buildStatus.textContent='Machine sélectionnée.';
+      }
+    }
     const buildStatus = document.getElementById('status');
     const buildButton = document.getElementById('buildMode');
     const removeButton = document.getElementById('removeMode');
@@ -2589,8 +2669,21 @@
       }
       if (!tapStart || Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 9) { tapStart = null; return; }
       tapStart = null;
-      if (!buildMode) return;
       const rect = renderer.domElement.getBoundingClientRect();
+      if (!buildMode) {
+        pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+        raycaster.setFromCamera(pointerNdc, camera);
+        const interactionHits = raycaster.intersectObjects(placedBlocks, true);
+        if (!interactionHits.length) {
+          interactionPanel.classList.remove('open');
+          return;
+        }
+        let interactionTarget = interactionHits[0].object;
+        while (interactionTarget.parent && interactionTarget.parent !== island) interactionTarget = interactionTarget.parent;
+        if (!placedBlocks.includes(interactionTarget)) return;
+        openUniversalInteraction(interactionTarget);
+        return;
+      }
       pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(pointerNdc, camera);
       if (electricMode) {
