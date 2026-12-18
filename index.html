@@ -1170,26 +1170,12 @@
           // La texture contient la couverture nuageuse mesurée pour chaque cellule de la grille mondiale.
           float sampledCoverage=texture2D(uWeatherGrid,mapUv).r;
           float coverage=mix(uCoverage,sampledCoverage,uHasGrid);
-          // Corrige la convergence des UV aux pôles : l'échelle longitudinale diminue avec cos(latitude).
-          // Cela évite les traînées radiales et conserve des formes nuageuses cohérentes dans les deux hémisphères.
-          float latitude=(vUv.y-.5)*3.14159265;
-          float longitudeScale=max(cos(latitude),.08);
-          vec2 windUv=vec2(fract(vUv.x+.5),clamp(vUv.y,.003,.997));
-          vec2 windSample=texture2D(uWindGrid,windUv).rg;
-          float windBearing=windSample.r*6.2831853+3.14159265;
-          float windSpeed=windSample.g;
-          // Déplacement local des motifs nuageux selon le vent mesuré dans chaque cellule.
-          // Déplacement très lent et borné : évite l'accumulation qui déforme toute la texture en spirale.
-          float windAnimationTime=mod(uTime,1800.0);
-          float drift=windAnimationTime*.00000035*windSpeed;
-          float safeLongitudeScale=max(longitudeScale,.30);
-          vec2 driftUv=vec2(sin(windBearing)/safeLongitudeScale,cos(windBearing))*drift;
-          vec2 cloudUv=vUv-driftUv;
-          float cloudLatitude=(cloudUv.y-.5)*3.14159265;
-          float cloudScale=max(cos(cloudLatitude),.16);
-          vec2 p=vec2(cloudUv.x*42.0*cloudScale,cloudUv.y*21.0);
-          float broad=fbm(p);
-          float detail=fbm(p*2.15+vec2(4.7,2.3));
+          // Motifs nuageux calculés dans des coordonnées UV régulières.
+          // Pas de rotation, de vortex ni de compression longitudinale près des pôles.
+          vec2 cloudUv=mapUv;
+          vec2 p=cloudUv*vec2(42.0,21.0);
+          float broad=fbm(p+vec2(uTime*.000012,0.0));
+          float detail=fbm(p*2.15+vec2(4.7+uTime*.000018,2.3));
           // Le bruit dessine les contours, mais la quantité de nuages vient bien de la météo locale.
           float shapedCoverage=clamp(coverage+(broad-.5)*.26+(detail-.5)*.12,0.0,1.0);
           // Seuils abaissés pour que les nappes nuageuses soient visibles même avec une couverture moyenne.
