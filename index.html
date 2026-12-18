@@ -1603,8 +1603,8 @@
     function makeRoomWorldSnapshot() {
       return {
         version: 1,
-        placedObjects: placedBlocks.map((object, index) => {
-          if (!object.userData.saveId) object.userData.saveId = 'room-' + index + '-' + Math.round(object.position.x * 100) + '-' + Math.round(object.position.z * 100);
+        placedObjects: placedBlocks.map(object => {
+          ensurePlacedObjectSaveId(object);
           return serializePlacedObject(object);
         }).filter(Boolean).slice(0, 500),
         machineLinks: placedBlocks.filter(object => object.userData.inputBelt?.userData.saveId && object.userData.saveId).map(object => ({ machineId: object.userData.saveId, conveyorId: object.userData.inputBelt.userData.saveId })),
@@ -2225,8 +2225,21 @@
     const buildMaterials = { grass, soil, stone, water, wood, concrete, sand, glass, brickBlock, marble, metalBlock, copperBlock, basalt, obsidian, sandstone, clayBlock, iceBlock, tintedGlass, darkWood, lightPlank, glassBlue, glassGreen, glassAmber, glassPurple, glassWhite, wideWindow: glass, roundWindow: glass, shutterWindow: glass, doubleDoor: wood, glassDoor: glass, slidingDoor: glass, arch: marble, flowerBox: wood, lantern: metalBlock, spiralStairs: wood, balcony: wood, railing: metalBlock, chimney: brickBlock, roofRidge: brickBlock, roofTile: brickBlock, stairs: wood, slab: concrete, ramp: sandstone, roof: brickBlock, column: marble, plank: wood, brick: concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     // Les portes et fenêtres sont assemblées avec des pièces en blocs.
     const placedBlocks = [];
+    function createPlacedObjectSaveId() {
+      return globalThis.crypto?.randomUUID?.() || ('obj-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
+    }
+    function ensurePlacedObjectSaveId(object) {
+      if (!object?.userData) return;
+      const duplicate = object.userData.saveId && placedBlocks.some(existing => existing !== object && existing.userData?.saveId === object.userData.saveId);
+      if (!object.userData.saveId || duplicate) object.userData.saveId = createPlacedObjectSaveId();
+    }
     const originalPlacedPush = placedBlocks.push.bind(placedBlocks);
-    placedBlocks.push = (...items) => { const result = originalPlacedPush(...items); scheduleRoomWorldSync(); return result; };
+    placedBlocks.push = (...items) => {
+      items.forEach(ensurePlacedObjectSaveId);
+      const result = originalPlacedPush(...items);
+      scheduleRoomWorldSync();
+      return result;
+    };
     const originalPlacedSplice = placedBlocks.splice.bind(placedBlocks);
     placedBlocks.splice = (...args) => { const result = originalPlacedSplice(...args); scheduleRoomWorldSync(); return result; };
     const persistGeometryTypes = new Set(['BoxGeometry','CylinderGeometry','SphereGeometry','TorusGeometry','ConeGeometry','PlaneGeometry']);
