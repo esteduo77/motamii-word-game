@@ -1834,6 +1834,8 @@
       const surfaceY = .08;
       const normal = new THREE.Vector3(x,surfaceY+38,z).normalize();
       wave.position.set(x,surfaceY+.035,z);
+      wave.userData.baseX = x;
+      wave.userData.baseZ = z;
       wave.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
       wave.rotateZ(Math.PI/2);
       island.add(wave);
@@ -4278,9 +4280,17 @@
       vertical -= 12 * dt; player.position.y = Math.max(.2, player.position.y + vertical * dt);
       if (player.position.y <= .201) vertical = 0;
       const windForMotion = liveIslandWind ? liveIslandWind.speedKmh : 0;
+      const currentWeatherForSea = liveWeather ? liveWeather.type : climateRegions[activeRegion].sequence[weatherIndex];
+      const rainForSea = liveWeather ? liveWeather.precipitation : (currentWeatherForSea === 'pluie' ? 1.5 : 0);
       const windWaveStrength = THREE.MathUtils.clamp(windForMotion / 70, 0, 1);
-      const islandBob = Math.sin(clock.elapsedTime * (.55 + windWaveStrength * .22)) *
-        (.12 + windWaveStrength * .1);
+      const stormFactor = THREE.MathUtils.clamp(Math.max(
+        windWaveStrength,
+        rainForSea / 8,
+        currentWeatherForSea === 'orage' ? .9 : 0
+      ), 0, 1);
+      const seaState = THREE.MathUtils.clamp(windWaveStrength * .72 + stormFactor * .5, 0, 1);
+      const islandBob = Math.sin(clock.elapsedTime * (.55 + seaState * .42)) *
+        (.12 + seaState * .2);
       // Navigation sphérique de l'île entière : cap au compas + puissance + dérive du courant.
       if (!isVisitingWorldIsland) {
       // Les courants gardent une faible dérive ; la propulsion dépend du vent réel.
@@ -4307,15 +4317,20 @@
       updatePlayerIslandSurface(islandBob);
       }
       // Les vagues du rivage réagissent à la force et à la direction du vent local.
-      const windWaveSpeed = .9 + windWaveStrength * 1.5;
-      const windWaveAmplitude = .07 + windWaveStrength * .12;
+      const windWaveSpeed = .9 + seaState * 2.2;
+      const windWaveAmplitude = .07 + seaState * .23;
       const windWaveDirection = liveIslandWind ? liveIslandWind.directionDegrees * Math.PI / 180 : 0;
       shoreWaves.forEach((wave,index) => {
-        const directionalPhase = Math.cos(windWaveDirection + index * .8) * windWaveStrength;
+        const directionalPhase = Math.cos(windWaveDirection + index * .8) * seaState;
         const phase = clock.elapsedTime * windWaveSpeed + index * .65 + directionalPhase;
         const pulse = .9 + Math.sin(phase) * windWaveAmplitude;
-        wave.scale.setScalar(pulse);
-        wave.material.opacity = .38 + (Math.sin(phase)+1) * (.08 + windWaveStrength * .09);
+        const swell = Math.max(0, Math.sin(phase + .45));
+        wave.scale.set(1 + pulse * .12 + swell * seaState * .28, 1, 1 + pulse * .12 + swell * seaState * .38);
+        const drift = Math.sin(phase * .45 + index) * seaState * .12;
+        wave.position.x = wave.userData.baseX + Math.sin(windWaveDirection) * drift;
+        wave.position.z = wave.userData.baseZ + Math.cos(windWaveDirection) * drift;
+        wave.position.y = .115 + swell * seaState * .13;
+        wave.material.opacity = .38 + (Math.sin(phase)+1) * (.08 + seaState * .13);
       });
       // Les arbres et les cultures se courbent doucement dans le sens du vent.
       const windSway = windWaveStrength * (.035 + windWaveStrength * .055);
