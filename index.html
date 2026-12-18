@@ -1167,10 +1167,12 @@
           vec2 p=vec2(vUv.x*36.0,vUv.y*18.0);
           float broad=fbm(p+vec2(uTime*.0012,uTime*.0006));
           float detail=fbm(p*2.4-vec2(uTime*.0015,uTime*.001));
-          float threshold=mix(.88,.43,clamp(coverage,0.0,1.0));
-          float clouds=smoothstep(threshold-.07,threshold+.12,broad*.72+detail*.36);
-          float alpha=clouds*coverage*.58;
-          gl_FragColor=vec4(vec3(.91,.95,.98),alpha);
+          float threshold=mix(.94,.40,clamp(coverage,0.0,1.0));
+          float cloudShape=broad*.78+detail*.22;
+          float clouds=smoothstep(threshold-.13,threshold+.08,cloudShape);
+          float alpha=clouds*smoothstep(.08,.38,coverage)*.76;
+          vec3 cloudColor=mix(vec3(.72,.79,.86),vec3(.97,.985,1.0),smoothstep(.42,.78,coverage));
+          gl_FragColor=vec4(cloudColor,alpha);
         }`,
       transparent:true,depthWrite:false,side:THREE.FrontSide
     });
@@ -1179,8 +1181,43 @@
       globalCloudMaterial
     );
     globalCloudShell.renderOrder=3;
-    globalCloudShell.visible=false; // Aucun faux nuage si les observations réelles ne sont pas disponibles.
+    globalCloudShell.visible=false; // Activée dès que la grille mondiale est chargée.
     currentGroup.add(globalCloudShell);
+
+    // Précipitations et isobares calculées depuis chaque cellule de la grille météo mondiale.
+    const globalWeatherOverlayMaterial = new THREE.ShaderMaterial({
+      uniforms:{uWeatherGrid:{value:initialWeatherGrid},uHasGrid:{value:0}},
+      vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+      fragmentShader:`uniform sampler2D uWeatherGrid; uniform float uHasGrid; varying vec2 vUv;
+        void main(){
+          if(uHasGrid<.5){gl_FragColor=vec4(0.0);return;}
+          vec2 uv=vec2(fract(vUv.x+.5),clamp(vUv.y,.002,.998));
+          vec4 weather=texture2D(uWeatherGrid,uv);
+          float rain=weather.g;
+          float temp=weather.b*100.0-50.0;
+          float pressure=weather.a*120.0+940.0;
+          float pressureEast=texture2D(uWeatherGrid,vec2(fract(uv.x+.00556),uv.y)).a*120.0+940.0;
+          float pressureNorth=texture2D(uWeatherGrid,vec2(uv.x,clamp(uv.y+.00556,.002,.998))).a*120.0+940.0;
+          float gradient=length(vec2(pressureEast-pressure,pressureNorth-pressure));
+          float isobar=1.0-smoothstep(.7,1.8,abs(fract(pressure/4.0)-.5)*4.0);
+          float pressureLine=isobar*smoothstep(.25,1.4,gradient)*.20;
+          float precip=smoothstep(.025,.16,rain);
+          vec3 rainColor=mix(vec3(.12,.57,.91),vec3(.48,.25,.78),smoothstep(.45,.9,rain));
+          vec3 snowColor=vec3(.72,.91,1.0);
+          vec3 precipColor=mix(rainColor,snowColor,1.0-smoothstep(-3.0,2.0,temp));
+          float alpha=precip*.62;
+          vec3 color=mix(precipColor,vec3(.98,.98,1.0),pressureLine);
+          alpha=max(alpha,pressureLine);
+          gl_FragColor=vec4(color,alpha);
+        }`,
+      transparent:true,depthWrite:false,side:THREE.FrontSide
+    });
+    const globalWeatherOverlay=new THREE.Mesh(
+      new THREE.SphereGeometry(WORLD_SURFACE_RADIUS+.115,128,96),
+      globalWeatherOverlayMaterial
+    );
+    globalWeatherOverlay.renderOrder=4;
+    currentGroup.add(globalWeatherOverlay);
 
     // Nuages observés par satellite : composite global MODIS Terra (NASA GIBS).
     // Le shader isole les pixels blancs/gris des nuages et évite de repeindre les océans/continents.
@@ -2118,7 +2155,7 @@
           gridBytes[at]=Math.round(THREE.MathUtils.clamp((Number(current.cloud_cover)||0)/100,0,1)*255);
           gridBytes[at+1]=Math.round(THREE.MathUtils.clamp((Number(current.precipitation)||0)/15,0,1)*255);
           gridBytes[at+2]=Math.round(THREE.MathUtils.clamp(((Number(current.temperature_2m)||0)+50)/100,0,1)*255);
-          gridBytes[at+3]=Math.round(THREE.MathUtils.clamp((Number(current.relative_humidity_2m)||0)/100,0,1)*255);
+          gridBytes[at+3]=Math.round(THREE.MathUtils.clamp(((Number(current.pressure_msl)||1000)-940)/120,0,1)*255);
         });
         const weatherTexture=new THREE.DataTexture(gridBytes,payload.longitudes.length,payload.latitudes.length,THREE.RGBAFormat,THREE.UnsignedByteType);
         weatherTexture.minFilter=THREE.LinearFilter;
@@ -2130,6 +2167,8 @@
         const previousWeatherTexture=globalCloudMaterial.uniforms.uWeatherGrid.value;
         globalCloudMaterial.uniforms.uWeatherGrid.value=weatherTexture;
         globalCloudMaterial.uniforms.uHasGrid.value=1;
+        globalWeatherOverlayMaterial.uniforms.uWeatherGrid.value=weatherTexture;
+        globalWeatherOverlayMaterial.uniforms.uHasGrid.value=1;
         globalCloudShell.visible=true;
         if(previousWeatherTexture && previousWeatherTexture!==initialWeatherGrid) previousWeatherTexture.dispose();
         payload.stations.forEach((entry,index) => {
