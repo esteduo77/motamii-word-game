@@ -1120,7 +1120,7 @@
       const frontMaterial=new THREE.MeshBasicMaterial({color:0x65b9e8,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});
       const front=new THREE.Mesh(new THREE.CircleGeometry(1.05,28),frontMaterial);
       front.renderOrder=3; currentGroup.add(front);
-      globalWeatherMarkers.push({group:markerGroup,cloud,ring,zone,zoneMaterial,markerMaterial,heatZone,heatMaterial,front,frontMaterial,frontLat:station.lat*Math.PI/180,frontLon:station.lon*Math.PI/180,station,phase:index*.7,weather:null});
+      globalWeatherMarkers.push({group:markerGroup,cloud,ring,ringMaterial,zone,zoneMaterial,markerMaterial,heatZone,heatMaterial,front,frontMaterial,frontLat:station.lat*Math.PI/180,frontLon:station.lon*Math.PI/180,station,phase:index*.7,weather:null});
     });
     currentGroup.position.copy(planetCenter);
     currentGroup.rotation.y = planet.rotation.y;
