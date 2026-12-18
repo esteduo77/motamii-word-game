@@ -1219,6 +1219,44 @@
     globalWeatherOverlay.renderOrder=4;
     currentGroup.add(globalWeatherOverlay);
 
+    // Champ de vent mondial : texture dédiée (direction météorologique + vitesse).
+    const initialWindGrid = new THREE.DataTexture(new Uint8Array([128,0,0,255]),1,1,THREE.RGBAFormat,THREE.UnsignedByteType);
+    initialWindGrid.minFilter=THREE.LinearFilter;
+    initialWindGrid.magFilter=THREE.LinearFilter;
+    initialWindGrid.needsUpdate=true;
+    const globalWindMaterial = new THREE.ShaderMaterial({
+      uniforms:{uWindGrid:{value:initialWindGrid},uHasGrid:{value:0},uTime:{value:0}},
+      vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+      fragmentShader:`uniform sampler2D uWindGrid; uniform float uHasGrid; uniform float uTime; varying vec2 vUv;
+        void main(){
+          if(uHasGrid<.5){gl_FragColor=vec4(0.0);return;}
+          vec2 uv=vec2(fract(vUv.x+.5),clamp(vUv.y,.003,.997));
+          vec4 wind=texture2D(uWindGrid,uv);
+          float bearing=wind.r*6.2831853;
+          float speed=wind.g;
+          if(speed<.035){gl_FragColor=vec4(0.0);return;}
+          float lat=(uv.y-.5)*3.14159265;
+          vec2 flow=normalize(vec2(sin(bearing)/max(.18,cos(lat)),cos(bearing)));
+          vec2 across=vec2(-flow.y,flow.x);
+          vec2 p=uv*vec2(360.0,180.0);
+          float lane=abs(fract(dot(p,across)*.105)-.5);
+          float along=fract(dot(p,flow)*.19-uTime*(.08+speed*.9));
+          float dash=1.0-smoothstep(.12,.27,abs(along-.5));
+          float line=(1.0-smoothstep(.018,.055,lane))*dash;
+          float glow=(1.0-smoothstep(.04,.12,lane))*dash*.25;
+          float alpha=(line*.36+glow)*smoothstep(.025,.12,speed);
+          vec3 color=mix(vec3(.40,.82,.94),vec3(.92,.98,1.0),smoothstep(.35,.8,speed));
+          gl_FragColor=vec4(color,alpha);
+        }`,
+      transparent:true,depthWrite:false,side:THREE.FrontSide
+    });
+    const globalWindLayer=new THREE.Mesh(
+      new THREE.SphereGeometry(WORLD_SURFACE_RADIUS+.13,128,96),
+      globalWindMaterial
+    );
+    globalWindLayer.renderOrder=5;
+    currentGroup.add(globalWindLayer);
+
     // Nuages observés par satellite : composite global MODIS Terra (NASA GIBS).
     // Le shader isole les pixels blancs/gris des nuages et évite de repeindre les océans/continents.
     const satelliteCloudMaterial = new THREE.ShaderMaterial({
@@ -2150,13 +2188,29 @@
         const globalCoverage=payload.grid.reduce((sum,entry)=>sum+THREE.MathUtils.clamp((Number(entry?.cloud_cover)||0)/100,0,1),0)/payload.grid.length;
         globalCloudMaterial.uniforms.uCoverage.value=globalCoverage;
         const gridBytes=new Uint8Array(payload.grid.length*4);
+        const windBytes=new Uint8Array(payload.grid.length*4);
         payload.grid.forEach((current,index)=>{
           const at=index*4;
           gridBytes[at]=Math.round(THREE.MathUtils.clamp((Number(current.cloud_cover)||0)/100,0,1)*255);
           gridBytes[at+1]=Math.round(THREE.MathUtils.clamp((Number(current.precipitation)||0)/15,0,1)*255);
           gridBytes[at+2]=Math.round(THREE.MathUtils.clamp(((Number(current.temperature_2m)||0)+50)/100,0,1)*255);
           gridBytes[at+3]=Math.round(THREE.MathUtils.clamp(((Number(current.pressure_msl)||1000)-940)/120,0,1)*255);
+          windBytes[at]=Math.round((((Number(current.wind_direction_10m)||0)%360+360)%360)/360*255);
+          windBytes[at+1]=Math.round(THREE.MathUtils.clamp((Number(current.wind_speed_10m)||0)/100,0,1)*255);
+          windBytes[at+2]=0;
+          windBytes[at+3]=255;
         });
+        const windTexture=new THREE.DataTexture(windBytes,payload.longitudes.length,payload.latitudes.length,THREE.RGBAFormat,THREE.UnsignedByteType);
+        windTexture.minFilter=THREE.LinearFilter;
+        windTexture.magFilter=THREE.LinearFilter;
+        windTexture.wrapS=THREE.RepeatWrapping;
+        windTexture.wrapT=THREE.ClampToEdgeWrapping;
+        windTexture.generateMipmaps=false;
+        windTexture.needsUpdate=true;
+        const previousWindTexture=globalWindMaterial.uniforms.uWindGrid.value;
+        globalWindMaterial.uniforms.uWindGrid.value=windTexture;
+        globalWindMaterial.uniforms.uHasGrid.value=1;
+        if(previousWindTexture && previousWindTexture!==initialWindGrid) previousWindTexture.dispose();
         const weatherTexture=new THREE.DataTexture(gridBytes,payload.longitudes.length,payload.latitudes.length,THREE.RGBAFormat,THREE.UnsignedByteType);
         weatherTexture.minFilter=THREE.LinearFilter;
         weatherTexture.magFilter=THREE.LinearFilter;
@@ -4680,6 +4734,7 @@
       else island.quaternion.copy(currentGroup.quaternion).invert();
       // Les repères météo restent fixés à leurs régions pendant la rotation.
       globalCloudMaterial.uniforms.uTime.value=clock.elapsedTime;
+      globalWindMaterial.uniforms.uTime.value=clock.elapsedTime;
       for (const marker of globalWeatherMarkers) {
         marker.group.rotation.y = Math.sin(clock.elapsedTime*.35 + marker.phase)*.12;
         const pulse=1+Math.sin(clock.elapsedTime*1.35+marker.phase)*.035;
