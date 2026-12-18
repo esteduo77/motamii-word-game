@@ -2487,8 +2487,8 @@
         const payload = await response.json();
         globalWeatherGridPayload = payload;
         if (!payload || !Array.isArray(payload.stations) || payload.stations.length !== globalWeatherStations.length ||
-            !Array.isArray(payload.grid) || payload.grid.length !== payload.latitudes.length * payload.longitudes.length ||
-            !Array.isArray(payload.latitudes) || !Array.isArray(payload.longitudes)) {
+            !Array.isArray(payload.latitudes) || !Array.isArray(payload.longitudes) ||
+            !Array.isArray(payload.grid) || payload.grid.length !== payload.latitudes.length * payload.longitudes.length) {
           throw new Error("Grille météo mondiale incomplète");
         }
         const fragment = document.createDocumentFragment();
