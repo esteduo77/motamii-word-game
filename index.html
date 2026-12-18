@@ -1294,70 +1294,6 @@
     globalWindLayer.renderOrder=6;
     currentGroup.add(globalWindLayer);
 
-    // Couches météo construites directement en géométrie depuis chaque cellule.
-    const precipitationSurface = new THREE.Group();
-    const windSurface = new THREE.Group();
-    const humiditySurface = new THREE.Group();
-    precipitationSurface.renderOrder=20; windSurface.renderOrder=21; humiditySurface.renderOrder=22;
-    currentGroup.add(precipitationSurface,windSurface,humiditySurface);
-    function disposeWeatherSurface(group){
-      for(const child of [...group.children]){
-        group.remove(child); child.geometry?.dispose();
-        if(Array.isArray(child.material)) child.material.forEach(m=>m.dispose()); else child.material?.dispose();
-      }
-    }
-    function weatherSurfacePoint(latDeg,lonDeg,radius){
-      const lat=latDeg*Math.PI/180,lon=lonDeg*Math.PI/180;
-      return new THREE.Vector3(Math.cos(lat)*Math.cos(lon)*radius,Math.sin(lat)*radius,Math.cos(lat)*Math.sin(lon)*radius);
-    }
-    function addWeatherQuad(positions,colors,lat0,lat1,lon0,lon1,radius,color){
-      const p=[weatherSurfacePoint(lat0,lon0,radius),weatherSurfacePoint(lat0,lon1,radius),weatherSurfacePoint(lat1,lon1,radius),weatherSurfacePoint(lat1,lon0,radius)];
-      for(const i of [0,1,2,0,2,3]){positions.push(p[i].x,p[i].y,p[i].z);colors.push(color.r,color.g,color.b);}
-    }
-    function rebuildWeatherSurfaceLayers(payload){
-      disposeWeatherSurface(precipitationSurface); disposeWeatherSurface(windSurface); disposeWeatherSurface(humiditySurface);
-      const pp=[],pc=[],hp=[],hc=[],wp=[];
-      const rainCodes=new Set([51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99]);
-      const snowCodes=new Set([71,73,75,77,85,86]);
-      for(let row=0;row<payload.latitudes.length;row++){
-        const lat=payload.latitudes[row];
-        for(let col=0;col<payload.longitudes.length;col++){
-          const item=payload.grid[row*payload.longitudes.length+col]||{},lon=payload.longitudes[col];
-          const humidity=THREE.MathUtils.clamp((Number(item.relative_humidity_2m)||0)/100,0,1);
-          const hColor=new THREE.Color(0xd9ad4a).lerp(new THREE.Color(0x2785df),humidity);
-          addWeatherQuad(hp,hc,lat-1,lat+1,lon-1,lon+1,WORLD_SURFACE_RADIUS+.34,hColor);
-          const temp=Number(item.temperature_2m)||0,code=Number(item.weather_code)||0,rain=Math.max(0,Number(item.precipitation)||0);
-          if(rain>0 || rainCodes.has(code) || snowCodes.has(code)){
-            const snow=snowCodes.has(code)||(temp<=0&&!rainCodes.has(code));
-            const strength=THREE.MathUtils.clamp(rain/5,.22,1);
-            const c=new THREE.Color(snow?0xb8eaff:0x168fd8).multiplyScalar(.62+strength*.38);
-            addWeatherQuad(pp,pc,lat-1,lat+1,lon-1,lon+1,WORLD_SURFACE_RADIUS+.39,c);
-          }
-          const speed=Math.max(0,Number(item.wind_speed_10m)||0);
-          if(speed>=5){
-            const bearing=((Number(item.wind_direction_10m)||0)+180)*Math.PI/180;
-            const len=Math.min(1.25,.18+speed*.009),dLat=Math.cos(bearing)*len,dLon=Math.sin(bearing)*len/Math.max(.16,Math.cos(lat*Math.PI/180));
-            const a=weatherSurfacePoint(lat-dLat*.5,lon-dLon*.5,WORLD_SURFACE_RADIUS+.44),b=weatherSurfacePoint(lat+dLat*.5,lon+dLon*.5,WORLD_SURFACE_RADIUS+.44);
-            wp.push(a.x,a.y,a.z,b.x,b.y,b.z);
-          }
-        }
-      }
-      function meshLayer(group,positions,colors,opacity,order){
-        if(!positions.length)return;
-        const geometry=new THREE.BufferGeometry();geometry.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
-        geometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));geometry.computeVertexNormals();
-        const material=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
-        const mesh=new THREE.Mesh(geometry,material);mesh.renderOrder=order;group.add(mesh);
-      }
-      meshLayer(humiditySurface,hp,hc,.38,22);meshLayer(precipitationSurface,pp,pc,.78,20);
-      if(wp.length){
-        const geometry=new THREE.BufferGeometry();geometry.setAttribute("position",new THREE.Float32BufferAttribute(wp,3));
-        const lines=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:0x9beaff,transparent:true,opacity:.88,depthTest:false,depthWrite:false,toneMapped:false}));
-        lines.renderOrder=21;windSurface.add(lines);
-      }
-      precipitationSurface.visible=weatherLayerState.precipitation;windSurface.visible=weatherLayerState.wind;humiditySurface.visible=weatherLayerState.humidity;
-    }
-
     // Chaque phénomène météo possède son propre interrupteur.
     const weatherLayerState={clouds:true,precipitation:false,wind:false,humidity:false};
     globalCloudShell.visible=weatherLayerState.clouds;
@@ -1378,12 +1314,9 @@
     }
     function applyWeatherLayerVisibility(){
       globalCloudShell.visible=weatherLayerState.clouds;
-      globalWeatherOverlay.visible=false;
-      globalWindLayer.visible=false;
-      globalHumidityLayer.visible=false;
-      precipitationSurface.visible=weatherLayerState.precipitation;
-      windSurface.visible=weatherLayerState.wind;
-      humiditySurface.visible=weatherLayerState.humidity;
+      globalWeatherOverlay.visible=weatherLayerState.precipitation;
+      globalWindLayer.visible=weatherLayerState.wind;
+      globalHumidityLayer.visible=weatherLayerState.humidity;
       for(const marker of globalWeatherMarkers){
         if(marker.cloudLayer) marker.cloudLayer.visible=weatherLayerState.clouds && (marker.weather?.cloudCover||0)>=12;
         if(marker.front) marker.front.visible=weatherLayerState.precipitation;
@@ -2551,8 +2484,7 @@
         const fragment = document.createDocumentFragment();
         const globalCoverage=payload.grid.reduce((sum,entry)=>sum+THREE.MathUtils.clamp((Number(entry?.cloud_cover)||0)/100,0,1),0)/payload.grid.length;
         globalCloudMaterial.uniforms.uCoverage.value=globalCoverage;
-        rebuildWeatherSurfaceLayers(payload);
-         const gridBytes=new Uint8Array(payload.grid.length*4);
+        const gridBytes=new Uint8Array(payload.grid.length*4);
         const windBytes=new Uint8Array(payload.grid.length*4);
         const humidityBytes=new Uint8Array(payload.grid.length*4);
         payload.grid.forEach((current,index)=>{
@@ -2572,15 +2504,6 @@
           humidityBytes[at]=Math.round(THREE.MathUtils.clamp((Number(current.relative_humidity_2m)||0)/100,0,1)*255);
           humidityBytes[at+1]=0; humidityBytes[at+2]=0; humidityBytes[at+3]=255;
         });
-        // Aux deux calottes, toutes les longitudes convergent vers le même pôle :
-        // on utilise donc une couverture moyenne pour éviter les motifs circulaires UV.
-        const gridWidth=payload.longitudes.length, gridHeight=payload.latitudes.length;
-        for(const row of [0,gridHeight-1]){
-          let total=0;
-          for(let col=0;col<gridWidth;col++) total+=gridBytes[(row*gridWidth+col)*4];
-          const mean=Math.round(total/gridWidth);
-          for(let col=0;col<gridWidth;col++) gridBytes[(row*gridWidth+col)*4]=mean;
-        }
         const humidityTexture=new THREE.DataTexture(humidityBytes,payload.longitudes.length,payload.latitudes.length,THREE.RGBAFormat,THREE.UnsignedByteType);
         humidityTexture.minFilter=THREE.LinearFilter;
         humidityTexture.magFilter=THREE.LinearFilter;
