@@ -1166,9 +1166,13 @@
           // La texture contient la couverture nuageuse mesurée pour chaque cellule de la grille mondiale.
           float sampledCoverage=texture2D(uWeatherGrid,mapUv).r;
           float coverage=mix(uCoverage,sampledCoverage,uHasGrid);
-          vec2 p=vec2(vUv.x*42.0,vUv.y*21.0);
-          float broad=fbm(p+vec2(uTime*.0010,uTime*.0005));
-          float detail=fbm(p*2.15-vec2(uTime*.0012,uTime*.0008));
+          // Corrige la convergence des UV aux pôles : l'échelle longitudinale diminue avec cos(latitude).
+          // Cela évite les traînées radiales et conserve des formes nuageuses cohérentes dans les deux hémisphères.
+          float latitude=(vUv.y-.5)*3.14159265;
+          float longitudeScale=max(cos(latitude),.08);
+          vec2 p=vec2(vUv.x*42.0*longitudeScale,vUv.y*21.0);
+          float broad=fbm(p+vec2(uTime*.0010*longitudeScale,uTime*.0005));
+          float detail=fbm(p*2.15-vec2(uTime*.0012*longitudeScale,uTime*.0008));
           // Le bruit dessine les contours, mais la quantité de nuages vient bien de la météo locale.
           float shapedCoverage=clamp(coverage+(broad-.5)*.26+(detail-.5)*.12,0.0,1.0);
           // Seuils abaissés pour que les nappes nuageuses soient visibles même avec une couverture moyenne.
