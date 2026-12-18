@@ -2360,9 +2360,39 @@
     const interactToggle=document.getElementById('interactToggle');
     const interactionControlIds=['waterMode','harvestMode','electricMode','valveMode','smeltMode','depositMode','withdrawMode','conveyorSelectMode','machineSelectMode','chestSelectMode','conveyorSend','conveyorPause','conveyorRotate','conveyorSpeed','chestSend'];
     const interactionControlSelectors=['.recipe','.consume','.placeItem'];
+    const interactionControlMap = {
+      crop:['waterMode','harvestMode'],
+      chest:['depositMode','withdrawMode','chestSelectMode','chestSend'],
+      furnace:['smeltMode'],
+      valve:['valveMode'],
+      electricSwitch:['electricMode'],
+      conveyor:['conveyorSelectMode','conveyorSend','conveyorPause','conveyorRotate','conveyorSpeed','conveyorMaterial'],
+      machine:['machineSelectMode','conveyorMaterial']
+    };
+    const interactionControls = [];
     function setupInteractionPanel(){
-      const controls=[...interactionControlIds.map(id=>document.getElementById(id)).filter(Boolean),...interactionControlSelectors.flatMap(selector=>Array.from(document.querySelectorAll(selector)))];
-      controls.forEach(control=>interactionActions.appendChild(control));
+      const controls=[...interactionControlIds.map(id=>document.getElementById(id)).filter(Boolean),...interactionControlSelectors.flatMap(selector=>Array.from(document.querySelectorAll(selector))),document.getElementById('conveyorMaterial')].filter(Boolean);
+      [...new Set(controls)].forEach(control=>{
+        interactionActions.appendChild(control);
+        control.hidden = true;
+        control.dataset.interactionControl = 'true';
+        interactionControls.push(control);
+      });
+      const sleepControl=document.getElementById('sleepButton');
+      if(sleepControl) sleepControl.hidden=true;
+    }
+    function showObjectControls(data){
+      interactionControls.forEach(control=>{control.hidden=true;});
+      const groups=[];
+      if(data.crop) groups.push('crop');
+      if(data.chest) groups.push('chest');
+      if(data.furnace) groups.push('furnace');
+      if(data.valve) groups.push('valve');
+      if(data.electricSwitch) groups.push('electricSwitch');
+      if(data.conveyor) groups.push('conveyor');
+      if(data.electricWorkshop||data.productionMachine||data.farmMachine) groups.push('machine');
+      const allowed=new Set(groups.flatMap(group=>interactionControlMap[group]||[]));
+      interactionControls.forEach(control=>{if(allowed.has(control.id)) control.hidden=false;});
     }
     interactToggle.addEventListener('click',()=>{
       const open=!interactionPanel.classList.contains('open');
@@ -2382,6 +2412,7 @@
       interactToggle.setAttribute('aria-expanded','true');
       interactToggle.textContent = '✋ Fermer les actions';
       const data = target.userData || {};
+      showObjectControls(data);
       const title = document.createElement('strong');
       const objectKind = data.chest ? '📦 Coffre' : data.isBed ? '🛏️ Lit' : data.crop ? '🌱 Plantation' : data.conveyor ? '➡️ Tapis roulant' : data.valve ? '🚰 Vanne' : data.electricSwitch ? '🔌 Interrupteur' : data.furnace ? '🔥 Four' : data.electricWorkshop || data.productionMachine || data.farmMachine ? '⚙️ Machine' : data.securityCamera ? '📷 Caméra' : data.electricDoor ? '🚪 Porte électrique' : data.waterPump ? '💧 Pompe' : data.waterTank ? '🛢️ Réservoir' : data.electricSprinkler ? '🚿 Arroseur' : data.electricBattery ? '🔋 Batterie' : data.electricSource ? '⚡ Source électrique' : data.electricWire ? '🔌 Câble électrique' : data.electricTransformer ? '🔧 Transformateur' : data.electricMeter ? '📟 Compteur' : data.electricLamp ? '💡 Lampe' : data.electricFan ? '🌀 Ventilateur' : data.watermill ? '🌊 Moulin à eau' : data.pipe ? '🧪 Tuyau' : '🧱 Objet';
       title.textContent = objectKind;
