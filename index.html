@@ -1226,7 +1226,7 @@
           alpha=max(alpha,pressureLine);
           gl_FragColor=vec4(color,alpha);
         }`,
-      transparent:true,depthWrite:false,side:THREE.FrontSide
+      transparent:true,depthWrite:false,depthTest:false,side:THREE.DoubleSide
     });
     const globalWeatherOverlay=new THREE.Mesh(
       new THREE.SphereGeometry(WORLD_SURFACE_RADIUS+.12,128,96),
@@ -1250,10 +1250,10 @@
           vec3 dry=vec3(.88,.70,.34), moderate=vec3(.28,.72,.72), humid=vec3(.20,.42,.88);
           vec3 color=mix(dry,moderate,smoothstep(.25,.58,humidity));
           color=mix(color,humid,smoothstep(.58,.88,humidity));
-          float alpha=smoothstep(.08,.28,humidity)*.62;
+          float alpha=smoothstep(.02,.16,humidity)*.78;
           gl_FragColor=vec4(color,alpha);
         }`,
-      transparent:true,depthWrite:false,side:THREE.FrontSide
+      transparent:true,depthWrite:false,depthTest:false,side:THREE.DoubleSide
     });
     const globalHumidityLayer=new THREE.Mesh(new THREE.SphereGeometry(WORLD_SURFACE_RADIUS+.18,128,96),globalHumidityMaterial);
     globalHumidityLayer.renderOrder=7;
@@ -1276,16 +1276,16 @@
           vec2 flow=normalize(vec2(sin(bearing)/max(.18,cos(lat)),cos(bearing)));
           vec2 across=vec2(-flow.y,flow.x);
           vec2 p=uv*vec2(360.0,180.0);
-          float lane=abs(fract(dot(p,across)*.105)-.5);
+          float lane=abs(fract(dot(p,across)*.075)-.5);
           float along=fract(dot(p,flow)*.19-uTime*(.08+speed*.9));
-          float dash=1.0-smoothstep(.12,.27,abs(along-.5));
-          float line=(1.0-smoothstep(.035,.095,lane))*dash;
-          float glow=(1.0-smoothstep(.07,.17,lane))*dash*.42;
-          float alpha=(line*.92+glow*.75)*smoothstep(.002,.018,speed);
+          float dash=1.0-smoothstep(.20,.43,abs(along-.5));
+          float line=(1.0-smoothstep(.07,.18,lane))*dash;
+          float glow=(1.0-smoothstep(.14,.28,lane))*dash*.62;
+          float alpha=(line*.98+glow*.82)*smoothstep(.001,.008,speed);
           vec3 color=mix(vec3(.40,.82,.94),vec3(.92,.98,1.0),smoothstep(.35,.8,speed));
           gl_FragColor=vec4(color,alpha);
         }`,
-      transparent:true,depthWrite:false,side:THREE.FrontSide
+      transparent:true,depthWrite:false,depthTest:false,side:THREE.DoubleSide
     });
     const globalWindLayer=new THREE.Mesh(
       new THREE.SphereGeometry(WORLD_SURFACE_RADIUS+.15,128,96),
@@ -2490,7 +2490,11 @@
         payload.grid.forEach((current,index)=>{
           const at=index*4;
           gridBytes[at]=Math.round(THREE.MathUtils.clamp((Number(current.cloud_cover)||0)/100,0,1)*255);
-          gridBytes[at+1]=Math.round(THREE.MathUtils.clamp((Number(current.precipitation)||0)/15,0,1)*255);
+          const weatherCode=Number(current.weather_code)||0;
+          const measuredRain=Math.max(0,Number(current.precipitation)||0);
+          const precipCodes=[51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99,71,73,75,77,85,86];
+          const precipSignal=measuredRain>0?Math.min(1,measuredRain/15):(precipCodes.includes(weatherCode)?0.12:0);
+          gridBytes[at+1]=Math.round(THREE.MathUtils.clamp(precipSignal,0,1)*255);
           gridBytes[at+2]=Math.round(THREE.MathUtils.clamp(((Number(current.temperature_2m)||0)+50)/100,0,1)*255);
           gridBytes[at+3]=Math.round(THREE.MathUtils.clamp(((Number(current.pressure_msl)||1000)-940)/120,0,1)*255);
           windBytes[at]=Math.round((((Number(current.wind_direction_10m)||0)%360+360)%360)/360*255);
