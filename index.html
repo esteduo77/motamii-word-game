@@ -1106,7 +1106,10 @@
       const ring=new THREE.Mesh(new THREE.TorusGeometry(.48,.035,4,12),ringMaterial); markerGroup.add(ring);
       markerGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
       markerGroup.position.copy(normal).multiplyScalar(WORLD_SURFACE_RADIUS+.055); currentGroup.add(markerGroup);
-      globalWeatherMarkers.push({group:markerGroup,cloud,ring,zone,zoneMaterial,markerMaterial,ringMaterial,station,phase:index*.7,weather:null});
+      const frontMaterial=new THREE.MeshBasicMaterial({color:0x65b9e8,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});
+      const front=new THREE.Mesh(new THREE.CircleGeometry(1.05,28),frontMaterial);
+      front.renderOrder=3; currentGroup.add(front);
+      globalWeatherMarkers.push({group:markerGroup,cloud,ring,zone,zoneMaterial,markerMaterial,front,frontMaterial,frontLat:station.lat*Math.PI/180,frontLon:station.lon*Math.PI/180,station,phase:index*.7,weather:null});
     });
     currentGroup.position.copy(planetCenter);
     currentGroup.rotation.y = planet.rotation.y;
@@ -1988,8 +1991,12 @@
           const wind=Math.round(Number(current.wind_speed_10m)||0);
           const direction=windDirectionName(Number(current.wind_direction_10m)||0);
           const station=globalWeatherStations[index];
-          const record={type,temperature,wind,direction,precipitation:Number(current.precipitation)||0,cloudCover:Number(current.cloud_cover)||0,description};
+          const record={type,temperature,wind,direction,directionDegrees:Number(current.wind_direction_10m)||0,precipitation:Number(current.precipitation)||0,cloudCover:Number(current.cloud_cover)||0,description};
           const marker=globalWeatherMarkers[index]; marker.weather=record;
+          const frontColor=type==="orage"?0x7564c9:type==="pluie"?0x258fd0:type==="neige"?0xc8eaff:type==="nuageux"?0x8b9eae:0xe6b94e;
+          marker.frontMaterial.color.setHex(frontColor);
+          marker.frontMaterial.opacity=["orage","pluie","neige","nuageux"].includes(type)?(type==="orage"?.38:type==="pluie"?.3:type==="neige"?.24:.16):0;
+          marker.front.scale.setScalar(type==="orage"?1.45:type==="pluie"?1.3:1.05);
           const color=type==="orage"?0x7867c9:type==="pluie"?0x238fd0:type==="neige"?0xd9f2ff:type==="vent"?0xd5a64a:type==="clair"?0xe6b94e:0x839eae;
           marker.markerMaterial.color.setHex(color); marker.ringMaterial.color.setHex(color); marker.zoneMaterial.color.setHex(color);
           marker.zoneMaterial.opacity=type==="clair"?.12:type==="nuageux"?.22:type==="orage"?.42:.32;
@@ -4476,6 +4483,17 @@
         const pulse=1+Math.sin(clock.elapsedTime*1.35+marker.phase)*.035;
         marker.zone.scale.setScalar((marker.weather?.type==="orage"?1.25:marker.weather?.type==="pluie"?1.12:1)*pulse);
         if(marker.weather?.type==="orage") marker.zoneMaterial.opacity=.36+Math.sin(clock.elapsedTime*2.2+marker.phase)*.07;
+        // Fronts météo dérivant sur la sphère dans le sens réel du vent.
+        if(marker.weather && marker.frontMaterial.opacity>0){
+          const angularStep=(marker.weather.wind/3600)*.00022*dt;
+          const bearing=(marker.weather.directionDegrees+180)*Math.PI/180;
+          const lat=marker.frontLat, lon=marker.frontLon;
+          marker.frontLat=THREE.MathUtils.clamp(lat+Math.cos(bearing)*angularStep,-1.48,1.48);
+          marker.frontLon=lon+Math.sin(bearing)*angularStep/Math.max(.12,Math.cos(lat));
+          const normal=new THREE.Vector3(Math.cos(marker.frontLat)*Math.cos(marker.frontLon),Math.sin(marker.frontLat),Math.cos(marker.frontLat)*Math.sin(marker.frontLon));
+          marker.front.position.copy(normal).multiplyScalar(WORLD_SURFACE_RADIUS+.075);
+          marker.front.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+        }
       }
       // Les marqueurs avancent le long de tous les courants pour rendre leur sens visible.
       for (const track of oceanCurrentTracks) {
