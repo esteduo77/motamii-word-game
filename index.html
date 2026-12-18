@@ -1294,23 +1294,46 @@
     globalWindLayer.renderOrder=6;
     currentGroup.add(globalWindLayer);
 
-    // Contrôles indépendants des couches de la carte météo mondiale.
-    function bindWeatherLayerToggle(buttonId, layer, label){
-      const button=document.getElementById(buttonId);
-      if(!button) return;
-      button.addEventListener("click",()=>{
-        layer.visible=!layer.visible;
-        button.setAttribute("aria-pressed",String(layer.visible));
-        button.style.background=layer.visible?"#d9f2ff":"#29475a";
-        button.style.color=layer.visible?"#17445c":"#e6f3fa";
-        button.style.borderColor=layer.visible?"#8fc5d8":"#59798b";
-        button.textContent=(layer.visible?"✓ ":"○ ")+label;
-      });
+    // Chaque phénomène météo possède son propre interrupteur.
+    const weatherLayerState={clouds:true,precipitation:false,wind:false,humidity:false};
+    globalCloudShell.visible=weatherLayerState.clouds;
+    globalWeatherOverlay.visible=weatherLayerState.precipitation;
+    globalWindLayer.visible=weatherLayerState.wind;
+    globalHumidityLayer.visible=weatherLayerState.humidity;
+    function updateWeatherLayerButtons(){
+      const definitions=[["toggleCloudLayer","clouds","☁️ Nuages"],["togglePrecipLayer","precipitation","🌧️ Pluie / neige"],["toggleWindLayer","wind","💨 Vents"],["toggleHumidityLayer","humidity","💧 Humidité"]];
+      for(const [id,key,label] of definitions){
+        const button=document.getElementById(id); if(!button) continue;
+        const enabled=weatherLayerState[key];
+        button.setAttribute("aria-pressed",String(enabled));
+        button.style.background=enabled?"#d9f2ff":"#29475a";
+        button.style.color=enabled?"#17445c":"#e6f3fa";
+        button.style.borderColor=enabled?"#8fc5d8":"#59798b";
+        button.textContent=(enabled?"✓ ":"○ ")+label;
+      }
     }
-    bindWeatherLayerToggle("toggleCloudLayer",globalCloudShell,"☁️ Nuages");
-    bindWeatherLayerToggle("togglePrecipLayer",globalWeatherOverlay,"🌧️ Pluie");
-    bindWeatherLayerToggle("toggleWindLayer",globalWindLayer,"💨 Vents");
-    bindWeatherLayerToggle("toggleHumidityLayer",globalHumidityLayer,"💧 Humidité");
+    function applyWeatherLayerVisibility(){
+      globalCloudShell.visible=weatherLayerState.clouds;
+      globalWeatherOverlay.visible=weatherLayerState.precipitation;
+      globalWindLayer.visible=weatherLayerState.wind;
+      globalHumidityLayer.visible=weatherLayerState.humidity;
+      for(const marker of globalWeatherMarkers){
+        if(marker.cloudLayer) marker.cloudLayer.visible=weatherLayerState.clouds && (marker.weather?.cloudCover||0)>=12;
+        if(marker.front) marker.front.visible=weatherLayerState.precipitation;
+        if(marker.zone) marker.zone.visible=false;
+        if(marker.heatZone) marker.heatZone.visible=false;
+      }
+      updateWeatherLayerButtons();
+    }
+    function bindWeatherLayerToggle(buttonId,key){
+      const button=document.getElementById(buttonId); if(!button) return;
+      button.addEventListener("click",()=>{weatherLayerState[key]=!weatherLayerState[key];applyWeatherLayerVisibility();});
+    }
+    bindWeatherLayerToggle("toggleCloudLayer","clouds");
+    bindWeatherLayerToggle("togglePrecipLayer","precipitation");
+    bindWeatherLayerToggle("toggleWindLayer","wind");
+    bindWeatherLayerToggle("toggleHumidityLayer","humidity");
+    applyWeatherLayerVisibility();
 
     // Centres de tempête estimés depuis la pression, le vent et les précipitations de la grille.
     const globalStormMarkers=[];
