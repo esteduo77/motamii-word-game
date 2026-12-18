@@ -1120,7 +1120,32 @@
       const frontMaterial=new THREE.MeshBasicMaterial({color:0x65b9e8,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});
       const front=new THREE.Mesh(new THREE.CircleGeometry(1.05,28),frontMaterial);
       front.renderOrder=3; currentGroup.add(front);
-      globalWeatherMarkers.push({group:markerGroup,cloud,ring,ringMaterial,zone,zoneMaterial,markerMaterial,heatZone,heatMaterial,front,frontMaterial,frontLat:station.lat*Math.PI/180,frontLon:station.lon*Math.PI/180,station,phase:index*.7,weather:null});
+      // Couche nuageuse satellite : texture procédurale douce, découpée en masses irrégulières.
+      const cloudMaterial=new THREE.ShaderMaterial({
+        uniforms:{uCoverage:{value:0},uTime:{value:0},uTint:{value:new THREE.Color(0xe9f1f5)}},
+        vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+        fragmentShader:`uniform float uCoverage; uniform float uTime; uniform vec3 uTint; varying vec2 vUv;
+          float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+          float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+            return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);}
+          float fbm(vec2 p){float v=0.0,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p=p*2.03+vec2(13.7,7.1);a*=.5;}return v;}
+          void main(){float d=length(vUv-vec2(.5))*2.0;vec2 p=(vUv-.5)*5.2;
+            float n=fbm(p+vec2(uTime*.018,uTime*.009));
+            float wisps=fbm(p*1.9-vec2(uTime*.012,uTime*.016));
+            float threshold=mix(.76,.43,clamp(uCoverage,0.0,1.0));
+            float mass=smoothstep(threshold-.10,threshold+.12,n*.72+wisps*.42);
+            float edge=1.0-smoothstep(.62,1.0,d);
+            float alpha=mass*edge*clamp(uCoverage,0.0,1.0)*.82;
+            gl_FragColor=vec4(uTint,alpha);
+          }`,
+        transparent:true,depthWrite:false,side:THREE.DoubleSide
+      });
+      const cloudLayer=new THREE.Mesh(new THREE.CircleGeometry(5.2,64),cloudMaterial);
+      cloudLayer.renderOrder=4;
+      cloudLayer.position.copy(normal).multiplyScalar(WORLD_SURFACE_RADIUS+.105);
+      cloudLayer.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+      currentGroup.add(cloudLayer);
+      globalWeatherMarkers.push({group:markerGroup,cloud,ring,ringMaterial,zone,zoneMaterial,markerMaterial,heatZone,heatMaterial,front,frontMaterial,cloudLayer,cloudMaterial,frontLat:station.lat*Math.PI/180,frontLon:station.lon*Math.PI/180,station,phase:index*.7,weather:null});
     });
     currentGroup.position.copy(planetCenter);
     currentGroup.rotation.y = planet.rotation.y;
@@ -2009,6 +2034,11 @@
           marker.frontMaterial.color.setHex(frontColor);
           marker.frontMaterial.opacity=["orage","pluie","neige","nuageux"].includes(type)?(type==="orage"?.38:type==="pluie"?.3:type==="neige"?.24:.16):0;
           marker.front.scale.setScalar(type==="orage"?1.45:type==="pluie"?1.3:1.05);
+          // La couverture nuageuse réelle règle la densité et la teinte des masses visibles.
+          marker.cloudMaterial.uniforms.uCoverage.value=THREE.MathUtils.clamp(cloudCover/100,0,1);
+          marker.cloudMaterial.uniforms.uTint.value.setHex(type==="orage"?0x8996a5:type==="pluie"?0xb8c7d2:type==="neige"?0xf2f7fb:0xe9f1f5);
+          marker.cloudLayer.visible=cloudCover>=12;
+          marker.cloudLayer.scale.setScalar(.78+THREE.MathUtils.clamp(cloudCover/100,0,1)*.52);
           const stops=[[-20,0x2458d8],[0,0x39b9dc],[15,0x54bd83],[25,0xf1d34b],[32,0xf28a36],[40,0xd94343]];
           const t=THREE.MathUtils.clamp(temperature,-20,40); let lower=stops[0],upper=stops[stops.length-1];
           for(let s=0;s<stops.length-1;s++){if(t>=stops[s][0]&&t<=stops[s+1][0]){lower=stops[s];upper=stops[s+1];break;}}
@@ -4503,7 +4533,8 @@
         marker.zone.scale.setScalar((marker.weather?.type==="orage"?1.25:marker.weather?.type==="pluie"?1.12:1)*pulse);
         if(marker.weather?.type==="orage") marker.zoneMaterial.opacity=.36+Math.sin(clock.elapsedTime*2.2+marker.phase)*.07;
         // Fronts météo dérivant sur la sphère dans le sens réel du vent.
-        if(marker.weather && marker.frontMaterial.opacity>0){
+        if(marker.weather){
+          marker.cloudMaterial.uniforms.uTime.value=clock.elapsedTime+marker.phase;
           const angularStep=(marker.weather.wind/3600)*.00022*dt;
           const bearing=(marker.weather.directionDegrees+180)*Math.PI/180;
           const lat=marker.frontLat, lon=marker.frontLon;
@@ -4512,6 +4543,9 @@
           const normal=new THREE.Vector3(Math.cos(marker.frontLat)*Math.cos(marker.frontLon),Math.sin(marker.frontLat),Math.cos(marker.frontLat)*Math.sin(marker.frontLon));
           marker.front.position.copy(normal).multiplyScalar(WORLD_SURFACE_RADIUS+.075);
           marker.front.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+          // Les nappes nuageuses dérivent avec le vent régional.
+          marker.cloudLayer.position.copy(normal).multiplyScalar(WORLD_SURFACE_RADIUS+.105);
+          marker.cloudLayer.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
         }
       }
       // Les marqueurs avancent le long de tous les courants pour rendre leur sens visible.
