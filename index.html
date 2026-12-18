@@ -1149,21 +1149,27 @@
     });
     // Couche nuageuse globale : enveloppe continue autour de toute la planète.
     // Sa couverture moyenne est recalculée à partir des 12 observations météo régionales.
+    const initialWeatherGrid = new THREE.DataTexture(new Uint8Array([0,0,128,255]),1,1,THREE.RGBAFormat,THREE.UnsignedByteType);
+    initialWeatherGrid.minFilter=THREE.LinearFilter;
+    initialWeatherGrid.magFilter=THREE.LinearFilter;
+    initialWeatherGrid.needsUpdate=true;
     const globalCloudMaterial = new THREE.ShaderMaterial({
-      uniforms:{uCoverage:{value:.28},uTime:{value:0}},
+      uniforms:{uCoverage:{value:.28},uTime:{value:0},uWeatherGrid:{value:initialWeatherGrid},uHasGrid:{value:0}},
       vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
-      fragmentShader:`uniform float uCoverage; uniform float uTime; varying vec2 vUv;
+      fragmentShader:`uniform float uCoverage; uniform float uTime; uniform sampler2D uWeatherGrid; uniform float uHasGrid; varying vec2 vUv;
         float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
         float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
           return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);}
         float fbm(vec2 p){float v=0.0,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p=p*2.02+vec2(17.1,9.2);a*=.5;}return v;}
-        void main(){vec2 p=vec2(vUv.x*18.0,vUv.y*9.0);
-          float broad=fbm(p+vec2(uTime*.0025,uTime*.0012));
-          float detail=fbm(p*2.4-vec2(uTime*.003,uTime*.002));
-          float coverage=clamp(uCoverage,0.0,1.0);
-          float threshold=mix(.82,.58,coverage);
-          float clouds=smoothstep(threshold-.06,threshold+.12,broad*.72+detail*.36);
-          float alpha=clouds*coverage*.22;
+        void main(){vec2 mapUv=vec2(fract(vUv.x+.5),clamp(vUv.y,0.001,.999));
+          float sampledCoverage=texture2D(uWeatherGrid,mapUv).r;
+          float coverage=mix(uCoverage,sampledCoverage,uHasGrid);
+          vec2 p=vec2(vUv.x*36.0,vUv.y*18.0);
+          float broad=fbm(p+vec2(uTime*.0012,uTime*.0006));
+          float detail=fbm(p*2.4-vec2(uTime*.0015,uTime*.001));
+          float threshold=mix(.94,.48,clamp(coverage,0.0,1.0));
+          float clouds=smoothstep(threshold-.07,threshold+.12,broad*.72+detail*.36);
+          float alpha=clouds*coverage*.34;
           gl_FragColor=vec4(vec3(.91,.95,.98),alpha);
         }`,
       transparent:true,depthWrite:false,side:THREE.FrontSide
@@ -2095,13 +2101,34 @@
         const response = await fetch("/api/global-weather", {cache:"no-store"});
         if (!response.ok) throw new Error("Relais météo HTTP " + response.status);
         const payload = await response.json();
-        if (!Array.isArray(payload) || payload.length !== globalWeatherStations.length) {
-          throw new Error("Réponse météo incomplète");
+        if (!payload || !Array.isArray(payload.stations) || payload.stations.length !== globalWeatherStations.length ||
+            !Array.isArray(payload.grid) || payload.grid.length !== 16200 ||
+            !Array.isArray(payload.latitudes) || !Array.isArray(payload.longitudes)) {
+          throw new Error("Grille météo mondiale incomplète");
         }
         const fragment = document.createDocumentFragment();
-        const globalCoverage=payload.reduce((sum,entry)=>sum+THREE.MathUtils.clamp((Number(entry?.current?.cloud_cover)||0)/100,0,1),0)/payload.length;
+        const globalCoverage=payload.grid.reduce((sum,entry)=>sum+THREE.MathUtils.clamp((Number(entry?.cloud_cover)||0)/100,0,1),0)/payload.grid.length;
         globalCloudMaterial.uniforms.uCoverage.value=globalCoverage;
-        payload.forEach((entry,index) => {
+        const gridBytes=new Uint8Array(payload.grid.length*4);
+        payload.grid.forEach((current,index)=>{
+          const at=index*4;
+          gridBytes[at]=Math.round(THREE.MathUtils.clamp((Number(current.cloud_cover)||0)/100,0,1)*255);
+          gridBytes[at+1]=Math.round(THREE.MathUtils.clamp((Number(current.precipitation)||0)/15,0,1)*255);
+          gridBytes[at+2]=Math.round(THREE.MathUtils.clamp(((Number(current.temperature_2m)||0)+50)/100,0,1)*255);
+          gridBytes[at+3]=Math.round(THREE.MathUtils.clamp((Number(current.relative_humidity_2m)||0)/100,0,1)*255);
+        });
+        const weatherTexture=new THREE.DataTexture(gridBytes,payload.longitudes.length,payload.latitudes.length,THREE.RGBAFormat,THREE.UnsignedByteType);
+        weatherTexture.minFilter=THREE.LinearFilter;
+        weatherTexture.magFilter=THREE.LinearFilter;
+        weatherTexture.wrapS=THREE.RepeatWrapping;
+        weatherTexture.wrapT=THREE.ClampToEdgeWrapping;
+        weatherTexture.generateMipmaps=false;
+        weatherTexture.needsUpdate=true;
+        const previousWeatherTexture=globalCloudMaterial.uniforms.uWeatherGrid.value;
+        globalCloudMaterial.uniforms.uWeatherGrid.value=weatherTexture;
+        globalCloudMaterial.uniforms.uHasGrid.value=1;
+        if(previousWeatherTexture && previousWeatherTexture!==initialWeatherGrid) previousWeatherTexture.dispose();
+        payload.stations.forEach((entry,index) => {
           const station = globalWeatherStations[index];
           const current = entry?.current;
           if (!current || !Number.isFinite(Number(current.temperature_2m)) ||
@@ -2138,14 +2165,14 @@
           item.append(title,detail,windLine); fragment.append(item);
         });
         globalWeatherList.replaceChildren(fragment);
-        globalWeatherUpdated.textContent="12 secteurs · données actualisées "+new Date().toLocaleTimeString();
+        globalWeatherUpdated.textContent="Globe entier · grille 2° ("+payload.grid.length.toLocaleString("fr-FR")+" points) · "+new Date().toLocaleTimeString();
       } catch(error) {
         console.warn("Motamii global weather:",error);
         globalWeatherUpdated.textContent="Météo mondiale indisponible · "+(error?.message||"réessaie plus tard");
       } finally { globalWeatherRequestPending=false; }
     }
     refreshGlobalWeather();
-    setInterval(refreshGlobalWeather,15*60*1000);
+    setInterval(refreshGlobalWeather,30*60*1000);
     // Vent réel mesuré aux coordonnées actuelles de l'île, distinct de la météo de la capitale.
     let liveIslandWind = null;
     let islandWindRequestPending = false;
