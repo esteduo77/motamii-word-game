@@ -1155,9 +1155,9 @@
     initialWeatherGrid.magFilter=THREE.LinearFilter;
     initialWeatherGrid.needsUpdate=true;
     const globalCloudMaterial = new THREE.ShaderMaterial({
-      uniforms:{uCoverage:{value:.28},uTime:{value:0},uWeatherGrid:{value:initialWeatherGrid},uHasGrid:{value:0}},
+      uniforms:{uCoverage:{value:.28},uTime:{value:0},uWeatherGrid:{value:initialWeatherGrid},uWindGrid:{value:initialWindGrid},uHasGrid:{value:0}},
       vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
-      fragmentShader:`uniform float uCoverage; uniform float uTime; uniform sampler2D uWeatherGrid; uniform float uHasGrid; varying vec2 vUv;
+      fragmentShader:`uniform float uCoverage; uniform float uTime; uniform sampler2D uWeatherGrid; uniform sampler2D uWindGrid; uniform float uHasGrid; varying vec2 vUv;
         float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
         float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
           return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);}
@@ -1170,9 +1170,19 @@
           // Cela évite les traînées radiales et conserve des formes nuageuses cohérentes dans les deux hémisphères.
           float latitude=(vUv.y-.5)*3.14159265;
           float longitudeScale=max(cos(latitude),.08);
-          vec2 p=vec2(vUv.x*42.0*longitudeScale,vUv.y*21.0);
-          float broad=fbm(p+vec2(uTime*.0010*longitudeScale,uTime*.0005));
-          float detail=fbm(p*2.15-vec2(uTime*.0012*longitudeScale,uTime*.0008));
+          vec2 windUv=vec2(fract(vUv.x+.5),clamp(vUv.y,.003,.997));
+          vec2 windSample=texture2D(uWindGrid,windUv).rg;
+          float windBearing=windSample.r*6.2831853+3.14159265;
+          float windSpeed=windSample.g;
+          // Déplacement local des motifs nuageux selon le vent mesuré dans chaque cellule.
+          float drift=uTime*windSpeed*.012;
+          vec2 driftUv=vec2(sin(windBearing)/longitudeScale,cos(windBearing))*drift;
+          vec2 cloudUv=vUv-driftUv;
+          float cloudLatitude=(cloudUv.y-.5)*3.14159265;
+          float cloudScale=max(cos(cloudLatitude),.08);
+          vec2 p=vec2(cloudUv.x*42.0*cloudScale,cloudUv.y*21.0);
+          float broad=fbm(p);
+          float detail=fbm(p*2.15+vec2(4.7,2.3));
           // Le bruit dessine les contours, mais la quantité de nuages vient bien de la météo locale.
           float shapedCoverage=clamp(coverage+(broad-.5)*.26+(detail-.5)*.12,0.0,1.0);
           // Seuils abaissés pour que les nappes nuageuses soient visibles même avec une couverture moyenne.
@@ -2495,6 +2505,7 @@
         const previousWindTexture=globalWindMaterial.uniforms.uWindGrid.value;
         globalWindMaterial.uniforms.uWindGrid.value=windTexture;
         globalWindMaterial.uniforms.uHasGrid.value=1;
+        globalCloudMaterial.uniforms.uWindGrid.value=windTexture;
         if(previousWindTexture && previousWindTexture!==initialWindGrid) previousWindTexture.dispose();
         const weatherTexture=new THREE.DataTexture(gridBytes,payload.longitudes.length,payload.latitudes.length,THREE.RGBAFormat,THREE.UnsignedByteType);
         weatherTexture.minFilter=THREE.LinearFilter;
