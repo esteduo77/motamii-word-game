@@ -1132,10 +1132,10 @@
           void main(){float d=length(vUv-vec2(.5))*2.0;vec2 p=(vUv-.5)*5.2;
             float n=fbm(p+vec2(uTime*.018,uTime*.009));
             float wisps=fbm(p*1.9-vec2(uTime*.012,uTime*.016));
-            float threshold=mix(.76,.43,clamp(uCoverage,0.0,1.0));
+            float threshold=mix(.84,.59,clamp(uCoverage,0.0,1.0));
             float mass=smoothstep(threshold-.10,threshold+.12,n*.72+wisps*.42);
             float edge=1.0-smoothstep(.62,1.0,d);
-            float alpha=mass*edge*clamp(uCoverage,0.0,1.0)*.82;
+            float alpha=mass*edge*clamp(uCoverage,0.0,1.0)*.38;
             gl_FragColor=vec4(uTint,alpha);
           }`,
         transparent:true,depthWrite:false,side:THREE.DoubleSide
@@ -1147,6 +1147,33 @@
       currentGroup.add(cloudLayer);
       globalWeatherMarkers.push({group:markerGroup,cloud,ring,ringMaterial,zone,zoneMaterial,markerMaterial,heatZone,heatMaterial,front,frontMaterial,cloudLayer,cloudMaterial,frontLat:station.lat*Math.PI/180,frontLon:station.lon*Math.PI/180,station,phase:index*.7,weather:null});
     });
+    // Couche nuageuse globale : enveloppe continue autour de toute la planète.
+    // Sa couverture moyenne est recalculée à partir des 12 observations météo régionales.
+    const globalCloudMaterial = new THREE.ShaderMaterial({
+      uniforms:{uCoverage:{value:.28},uTime:{value:0}},
+      vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+      fragmentShader:`uniform float uCoverage; uniform float uTime; varying vec2 vUv;
+        float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+        float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+          return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);}
+        float fbm(vec2 p){float v=0.0,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p=p*2.02+vec2(17.1,9.2);a*=.5;}return v;}
+        void main(){vec2 p=vec2(vUv.x*18.0,vUv.y*9.0);
+          float broad=fbm(p+vec2(uTime*.0025,uTime*.0012));
+          float detail=fbm(p*2.4-vec2(uTime*.003,uTime*.002));
+          float coverage=clamp(uCoverage,0.0,1.0);
+          float threshold=mix(.82,.58,coverage);
+          float clouds=smoothstep(threshold-.06,threshold+.12,broad*.72+detail*.36);
+          float alpha=clouds*coverage*.22;
+          gl_FragColor=vec4(vec3(.91,.95,.98),alpha);
+        }`,
+      transparent:true,depthWrite:false,side:THREE.FrontSide
+    });
+    const globalCloudShell = new THREE.Mesh(
+      new THREE.SphereGeometry(WORLD_SURFACE_RADIUS+.09,96,64),
+      globalCloudMaterial
+    );
+    globalCloudShell.renderOrder=3;
+    currentGroup.add(globalCloudShell);
     currentGroup.position.copy(planetCenter);
     currentGroup.rotation.y = planet.rotation.y;
     scene.add(currentGroup);
@@ -2019,6 +2046,8 @@
           throw new Error("Réponse météo incomplète");
         }
         const fragment = document.createDocumentFragment();
+        const globalCoverage=payload.reduce((sum,entry)=>sum+THREE.MathUtils.clamp((Number(entry?.current?.cloud_cover)||0)/100,0,1),0)/payload.length;
+        globalCloudMaterial.uniforms.uCoverage.value=globalCoverage;
         payload.forEach((entry,index) => {
           const station = globalWeatherStations[index];
           const current = entry?.current;
@@ -4527,6 +4556,7 @@
       if (spaceView) island.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), playerIslandNormal);
       else island.quaternion.copy(currentGroup.quaternion).invert();
       // Les repères météo restent fixés à leurs régions pendant la rotation.
+      globalCloudMaterial.uniforms.uTime.value=clock.elapsedTime;
       for (const marker of globalWeatherMarkers) {
         marker.group.rotation.y = Math.sin(clock.elapsedTime*.35 + marker.phase)*.12;
         const pulse=1+Math.sin(clock.elapsedTime*1.35+marker.phase)*.035;
