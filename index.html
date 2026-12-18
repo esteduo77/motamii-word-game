@@ -1217,11 +1217,11 @@
           float gradient=length(vec2(pressureEast-pressure,pressureNorth-pressure));
           float isobar=1.0-smoothstep(.7,1.8,abs(fract(pressure/4.0)-.5)*4.0);
           float pressureLine=isobar*smoothstep(.25,1.4,gradient)*.20;
-          float precip=smoothstep(.004,.045,rain);
+          float precip=smoothstep(.001,.018,rain);
           vec3 rainColor=mix(vec3(.12,.57,.91),vec3(.48,.25,.78),smoothstep(.45,.9,rain));
           vec3 snowColor=vec3(.72,.91,1.0);
           vec3 precipColor=mix(rainColor,snowColor,1.0-smoothstep(-3.0,2.0,temp));
-          float alpha=precip*.82;
+          float alpha=precip*.94;
           vec3 color=mix(precipColor,vec3(.98,.98,1.0),pressureLine);
           alpha=max(alpha,pressureLine);
           gl_FragColor=vec4(color,alpha);
@@ -1229,7 +1229,7 @@
       transparent:true,depthWrite:false,side:THREE.FrontSide
     });
     const globalWeatherOverlay=new THREE.Mesh(
-      new THREE.SphereGeometry(WORLD_SURFACE_RADIUS+.115,128,96),
+      new THREE.SphereGeometry(WORLD_SURFACE_RADIUS+.12,128,96),
       globalWeatherOverlayMaterial
     );
     globalWeatherOverlay.renderOrder=4;
@@ -1255,9 +1255,9 @@
         }`,
       transparent:true,depthWrite:false,side:THREE.FrontSide
     });
-    const globalHumidityLayer=new THREE.Mesh(new THREE.SphereGeometry(WORLD_SURFACE_RADIUS+.14,128,96),globalHumidityMaterial);
-    globalHumidityLayer.renderOrder=6;
-    globalHumidityLayer.visible=true;
+    const globalHumidityLayer=new THREE.Mesh(new THREE.SphereGeometry(WORLD_SURFACE_RADIUS+.18,128,96),globalHumidityMaterial);
+    globalHumidityLayer.renderOrder=7;
+    globalHumidityLayer.visible=false;
     currentGroup.add(globalHumidityLayer);
 
     // Champ de vent mondial : texture dédiée (direction météorologique + vitesse).
@@ -1281,17 +1281,17 @@
           float dash=1.0-smoothstep(.12,.27,abs(along-.5));
           float line=(1.0-smoothstep(.035,.095,lane))*dash;
           float glow=(1.0-smoothstep(.07,.17,lane))*dash*.42;
-          float alpha=(line*.62+glow)*smoothstep(.008,.045,speed);
+          float alpha=(line*.92+glow*.75)*smoothstep(.002,.018,speed);
           vec3 color=mix(vec3(.40,.82,.94),vec3(.92,.98,1.0),smoothstep(.35,.8,speed));
           gl_FragColor=vec4(color,alpha);
         }`,
       transparent:true,depthWrite:false,side:THREE.FrontSide
     });
     const globalWindLayer=new THREE.Mesh(
-      new THREE.SphereGeometry(WORLD_SURFACE_RADIUS+.13,128,96),
+      new THREE.SphereGeometry(WORLD_SURFACE_RADIUS+.15,128,96),
       globalWindMaterial
     );
-    globalWindLayer.renderOrder=5;
+    globalWindLayer.renderOrder=6;
     currentGroup.add(globalWindLayer);
 
     // Contrôles indépendants des couches de la carte météo mondiale.
