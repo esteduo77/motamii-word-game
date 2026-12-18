@@ -715,6 +715,46 @@
       }
       return true;
     }
+    let selectedRoomPlayer = null;
+    function openRoomPlayerCard(player) {
+      selectedRoomPlayer = player;
+      let card = document.getElementById('roomPlayerCard');
+      if (!card) {
+        card = document.createElement('section');
+        card.id = 'roomPlayerCard';
+        card.style.cssText = 'margin-top:10px;padding:12px;border:1px solid #6b83a8;border-radius:12px;background:rgba(18,31,53,.94);color:#fff;display:grid;gap:8px;';
+        roomPresence.appendChild(card);
+      }
+      card.replaceChildren();
+      const heading = document.createElement('strong');
+      heading.textContent = '👤 ' + (player.nickname || 'Joueur Motamii');
+      card.appendChild(heading);
+      const info = document.createElement('span');
+      info.textContent = 'Joueur présent dans ce salon · ' + (player.user_id === getRoomSimulationLeaderId() ? 'responsable de simulation' : 'visiteur');
+      card.appendChild(info);
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
+      const message = document.createElement('button');
+      message.type = 'button'; message.textContent = '💬 Envoyer un message';
+      message.addEventListener('click', async () => {
+        if (!selectedRoomPlayer || !roomChannelSubscribed) return;
+        const body = prompt('Ton message (120 caractères maximum) :');
+        if (body === null) return;
+        const clean = body.trim().slice(0,120);
+        if (!clean) return;
+        const result = await roomChannel.send({type:'broadcast',event:'player_message',payload:{from_id:motamiiUser.id,to_id:selectedRoomPlayer.user_id,from_name:motamiiUser.user_metadata?.nickname || 'Joueur Motamii',body:clean}});
+        accountMessageText(result === 'ok' || result?.status === 'ok' ? 'Message envoyé à ' + (selectedRoomPlayer.nickname || 'ce joueur') + '.' : 'Message non envoyé : vérifie la connexion.');
+      });
+      const coBuild = document.createElement('button');
+      coBuild.type = 'button'; coBuild.textContent = '🧱 Proposer de construire ensemble';
+      coBuild.addEventListener('click', async () => {
+        if (!selectedRoomPlayer || !roomChannelSubscribed) return;
+        const result = await roomChannel.send({type:'broadcast',event:'co_build_invite',payload:{from_id:motamiiUser.id,to_id:selectedRoomPlayer.user_id,from_name:motamiiUser.user_metadata?.nickname || 'Joueur Motamii'}});
+        accountMessageText(result === 'ok' || result?.status === 'ok' ? 'Proposition envoyée.' : 'Proposition non envoyée : vérifie la connexion.');
+      });
+      actions.append(message,coBuild);
+      card.appendChild(actions);
+    }
     function renderRoomPresence() {
       if (!roomChannel || !activeRoom) return;
       const state = roomChannel.presenceState();
@@ -726,6 +766,21 @@
       const leaderId = getRoomSimulationLeaderId();
       const leader = players.find(p => p.user_id === leaderId);
       const playerNames = players.map(p => (p.nickname || 'Joueur Motamii') + (p.user_id === leaderId ? ' ⚙️' : ''));
+      let playerList = document.getElementById('roomPlayerList');
+      if (!playerList) {
+        playerList = document.createElement('div');
+        playerList.id = 'roomPlayerList';
+        playerList.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;';
+        roomPresence.appendChild(playerList);
+      }
+      playerList.replaceChildren();
+      players.filter(p => p.user_id !== motamiiUser?.id).forEach(p => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = '👤 ' + (p.nickname || 'Joueur Motamii');
+        button.addEventListener('click', () => openRoomPlayerCard(p));
+        playerList.appendChild(button);
+      });
       roomPlayers.textContent = 'En ligne (' + players.length + ') : ' + (playerNames.join(' · ') || 'connexion…') +
         (leader ? '\nSimulation du monde : ' + (leader.nickname || 'Joueur Motamii') : '\nÉlection du responsable de simulation…');
       syncRemotePlayers(players);
@@ -750,6 +805,22 @@
         }
       });
       roomChannel.on('broadcast', { event: 'player_state' }, message => applyRemotePlayerState(message.payload));
+      roomChannel.on('broadcast', { event: 'player_message' }, message => {
+        const p = message.payload;
+        if (p?.to_id === motamiiUser?.id && p.from_id !== motamiiUser.id) accountMessageText('💬 Message de ' + (p.from_name || 'un joueur') + ' : ' + String(p.body || '').slice(0,120));
+      });
+      roomChannel.on('broadcast', { event: 'co_build_invite' }, message => {
+        const p = message.payload;
+        if (p?.to_id === motamiiUser?.id && p.from_id !== motamiiUser.id) {
+          const accepted = confirm((p.from_name || 'Un joueur') + ' te propose de construire ensemble dans ce salon. Accepter ?');
+          accountMessageText(accepted ? 'Invitation acceptée : vous pouvez commencer à construire dans le monde partagé.' : 'Invitation refusée.');
+          if (accepted) roomChannel.send({type:'broadcast',event:'co_build_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,accepted:true,from_name:motamiiUser.user_metadata?.nickname || 'Joueur Motamii'}});
+        }
+      });
+      roomChannel.on('broadcast', { event: 'co_build_reply' }, message => {
+        const p = message.payload;
+        if (p?.to_id === motamiiUser?.id && p.from_id !== motamiiUser.id) accountMessageText((p.from_name || 'Le joueur') + (p.accepted ? ' a accepté de construire avec toi.' : ' a répondu à ta proposition.'));
+      });
       roomChannel.subscribe(async status => {
         if (status === 'SUBSCRIBED') {
           roomChannelSubscribed = true;
