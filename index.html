@@ -1246,11 +1246,13 @@
       fragmentShader:`uniform sampler2D uHumidityGrid; uniform float uHasGrid; varying vec2 vUv;
         void main(){
           if(uHasGrid<.5){gl_FragColor=vec4(0.0);return;}
-          float humidity=texture2D(uHumidityGrid,vec2(fract(vUv.x+.5),clamp(vUv.y,.003,.997))).r;
-          vec3 dry=vec3(.88,.70,.34), moderate=vec3(.28,.72,.72), humid=vec3(.20,.42,.88);
-          vec3 color=mix(dry,moderate,smoothstep(.25,.58,humidity));
-          color=mix(color,humid,smoothstep(.58,.88,humidity));
-          float alpha=mix(.28,.88,smoothstep(.05,.72,humidity));
+          vec2 uv=vec2(fract(vUv.x+.5),clamp(vUv.y,.003,.997));
+          float humidity=texture2D(uHumidityGrid,uv).r;
+          // Isolignes fines plutôt qu'un aplat coloré qui masque le globe.
+          float contour=abs(fract(humidity*8.0)-.5);
+          float line=1.0-smoothstep(.035,.12,contour);
+          float alpha=line*smoothstep(.20,.42,humidity)*.42;
+          vec3 color=mix(vec3(.24,.78,.72),vec3(.20,.48,.96),smoothstep(.55,.9,humidity));
           gl_FragColor=vec4(color,alpha);
         }`,
       transparent:true,depthWrite:false,depthTest:false,side:THREE.DoubleSide
@@ -1265,32 +1267,37 @@
       uniforms:{uWindGrid:{value:initialWindGrid},uHasGrid:{value:0},uTime:{value:0}},
       vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
       fragmentShader:`uniform sampler2D uWindGrid; uniform float uHasGrid; uniform float uTime; varying vec2 vUv;
+        float windHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
         void main(){
           if(uHasGrid<.5){gl_FragColor=vec4(0.0);return;}
           vec2 uv=vec2(fract(vUv.x+.5),clamp(vUv.y,.003,.997));
           vec4 wind=texture2D(uWindGrid,uv);
           float bearing=wind.r*6.2831853+3.14159265;
           float speed=wind.g;
-          if(speed<.025){gl_FragColor=vec4(0.0);return;}
+          if(speed<.035){gl_FragColor=vec4(0.0);return;}
           float latitude=(uv.y-.5)*3.14159265;
-          vec2 flow=normalize(vec2(sin(bearing)/max(.20,cos(latitude)),cos(bearing)));
+          vec2 flow=normalize(vec2(sin(bearing)/max(.25,cos(latitude)),cos(bearing)));
           vec2 across=vec2(-flow.y,flow.x);
-          vec2 position=uv*vec2(360.0,180.0);
-          // Lignes serrées, légèrement courbées par le changement local de direction du vent.
-          float lanePhase=fract(dot(position,across)*.18);
-          float laneDistance=abs(lanePhase-.5);
-          float lane=1.0-smoothstep(.16,.34,laneDistance);
-          float phase=fract(dot(position,flow)*.055-uTime*(.16+speed*2.8));
-          // Une traînée lumineuse suivie d'une particule nette donne un vrai effet de déplacement.
-          float trail=smoothstep(.005,.08,phase)*(1.0-smoothstep(.30,.52,phase));
-          float particle=exp(-pow((phase-.035)*30.0,2.0));
-          float softGlow=(1.0-smoothstep(.12,.34,laneDistance))*trail*.42;
-          float brightLine=lane*(.38+trail*.58);
-          float alpha=max(brightLine+softGlow+lane*particle,lane*.24)*smoothstep(.001,.025,speed);
+          // Particules courtes et espacées, orientées selon le vent local :
+          // elles remplacent les longues bandes parallèles qui ressemblaient à des vagues.
+          vec2 field=uv*vec2(120.0,60.0);
+          vec2 cell=floor(field);
+          vec2 local=fract(field)-.5;
+          float seed=windHash(cell);
+          vec2 start=vec2(windHash(cell+vec2(17.0,3.0)),windHash(cell+vec2(5.0,29.0)))-.5;
+          float travel=uTime*(.10+speed*.24)+seed*6.2831853;
+          vec2 center=start+flow*sin(travel)*.20;
+          vec2 delta=local-center;
+          delta-=floor(delta+.5);
+          float along=dot(delta,flow);
+          float side=abs(dot(delta,across));
+          float dash=(1.0-smoothstep(.018,.052,side))*(1.0-smoothstep(.16,.25,abs(along)));
+          float head=exp(-pow((along-.10)*22.0,2.0))*exp(-pow(side*45.0,2.0));
+          float alpha=(dash*.48+head*.48)*smoothstep(.025,.16,speed);
           vec3 calmColor=vec3(.20,.78,.96);
           vec3 strongColor=vec3(1.0,.96,.78);
-          vec3 color=mix(calmColor,strongColor,smoothstep(.28,.78,speed));
-          gl_FragColor=vec4(color,clamp(alpha,0.0,.96));
+          vec3 color=mix(calmColor,strongColor,smoothstep(.35,.8,speed));
+          gl_FragColor=vec4(color,clamp(alpha,0.0,.82));
         }`,
       transparent:true,depthWrite:false,depthTest:false,side:THREE.DoubleSide
     });
@@ -2502,8 +2509,9 @@
           gridBytes[at]=Math.round(THREE.MathUtils.clamp((Number(current.cloud_cover)||0)/100,0,1)*255);
           const weatherCode=Number(current.weather_code)||0;
           const measuredRain=Math.max(0,Number(current.precipitation)||0);
-          const precipCodes=[51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99,71,73,75,77,85,86];
-          const precipSignal=measuredRain>0?Math.min(1,measuredRain/15):(precipCodes.includes(weatherCode)?0.12:0);
+          // La couche pluie/neige utilise la quantité réellement mesurée,
+          // pas un code météo qui peindrait toute une grande cellule sans précipitation.
+          const precipSignal=Math.min(1,measuredRain/8);
           gridBytes[at+1]=Math.round(THREE.MathUtils.clamp(precipSignal,0,1)*255);
           gridBytes[at+2]=Math.round(THREE.MathUtils.clamp(((Number(current.temperature_2m)||0)+50)/100,0,1)*255);
           gridBytes[at+3]=Math.round(THREE.MathUtils.clamp(((Number(current.pressure_msl)||1000)-940)/120,0,1)*255);
