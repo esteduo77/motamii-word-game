@@ -1875,10 +1875,14 @@
     const clouds = [];
     for (let i = 0; i < 5; i++) {
       const c = new THREE.Group();
-      const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
+      const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent:true, opacity:.86, depthWrite:false });
       block(c, 0, 0, 0, 2.4, .55, .8, cloudMat, false);
       block(c, -.65, .25, 0, 1.1, .5, .8, cloudMat, false);
-      c.position.set(-13 + i * 7, 7 + (i % 2), -9 - (i % 3) * 4);
+      block(c, .72, .18, -.12, 1.25, .48, .9, cloudMat, false);
+      block(c, .12, -.22, .08, 1.8, .32, .85, cloudMat, false);
+      c.userData.baseScale = 1;
+      c.userData.baseY = 7 + (i % 2);
+      c.position.set(-13 + i * 7, c.userData.baseY, -9 - (i % 3) * 4);
       island.add(c); clouds.push(c);
     }
 
@@ -2166,9 +2170,19 @@
         scene.fog.far = 230 - cloudCover * 65 - rainIntensity * 55;
         weatherMaterial.opacity = weather === 'vent' ? .42 : weather === 'pluie' ? .55 + rainIntensity * .4 : .8;
       }
-      clouds.forEach(cloud => cloud.traverse(part => {
-        if (part.material && part.material.color) part.material.color.setHex(weather === 'pluie' ? 0x71808d : weather === 'nuageux' ? 0xb8c3ca : 0xffffff);
-      }));
+      const stormClouds = weather === 'orage';
+      const cloudColor = stormClouds ? 0x303b4b : weather === 'pluie' ? 0x71808d : weather === 'nuageux' ? 0xb8c3ca : weather === 'neige' ? 0xe6edf2 : 0xffffff;
+      const cloudScale = stormClouds ? 1.42 : weather === 'pluie' ? 1.18 : weather === 'nuageux' ? 1.12 : 1;
+      clouds.forEach(cloud => {
+        cloud.scale.setScalar(cloudScale);
+        cloud.position.y = (cloud.userData.baseY || 7) - (stormClouds ? 1.0 : weather === 'pluie' ? .35 : 0);
+        cloud.traverse(part => {
+          if (part.material && part.material.color) {
+            part.material.color.setHex(cloudColor);
+            part.material.opacity = stormClouds ? .96 : weather === 'pluie' ? .9 : .82;
+          }
+        });
+      });
     }
     regionSelect.disabled = true;
     regionSelect.setAttribute('aria-label','Région climatique déterminée automatiquement par la navigation');
@@ -4824,7 +4838,19 @@
         }
       }
       }
-      clouds.forEach((c, i) => { c.position.x += dt * (.12 + i * .015); if (c.position.x > 18) c.position.x = -18; });
+      const cloudWindSpeed = liveWeather ? liveWeather.windSpeed : (liveIslandWind ? liveIslandWind.speedKmh : 12);
+      const cloudWindFrom = (liveWeather ? liveWeather.windDirection : (liveIslandWind ? liveIslandWind.directionDegrees : 90)) * Math.PI / 180;
+      const cloudDrift = Math.min(1.25, Math.max(.08, cloudWindSpeed / 32)) * (currentWeather === 'orage' ? 1.35 : 1);
+      const cloudDx = -Math.sin(cloudWindFrom) * cloudDrift * dt;
+      const cloudDz = -Math.cos(cloudWindFrom) * cloudDrift * dt;
+      clouds.forEach(c => {
+        c.position.x += cloudDx;
+        c.position.z += cloudDz;
+        if (c.position.x < -20) c.position.x = 20;
+        if (c.position.x > 20) c.position.x = -20;
+        if (c.position.z < -24) c.position.z = 8;
+        if (c.position.z > 12) c.position.z = -24;
+      });
       weatherElapsed += dt;
       if (weatherElapsed >= nextWeatherChange) chooseNextWeather();
       const currentWeather = liveWeather ? liveWeather.type : climateRegions[activeRegion].sequence[weatherIndex];
