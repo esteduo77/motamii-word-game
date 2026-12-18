@@ -88,7 +88,7 @@
     #interactionPanel button,#interactionPanel select { margin:3px; padding:8px 10px; border:1px solid #91aeb8; border-radius:8px; background:#fff; color:#23475a; font:700 11px system-ui,sans-serif; }
     #interactionPanel button.active { background:#285d70; color:#fff; }
     #buildbar > button:not(#buildMode):not(#removeMode), #buildbar > select, #buildbar > .recipe, #buildbar > .consume, #buildbar > .placeItem { display:none !important; }
-    @media(max-width:560px) { #interactToggle { right:10px; bottom:max(125px,calc(env(safe-area-inset-bottom) + 122px)); } #interactionPanel { right:10px; bottom:max(180px,calc(env(safe-area-inset-bottom) + 177px)); width:min(245px,70vw); } }
+    @media(max-width:900px) { #interactToggle { left:18px; right:auto; bottom:max(225px,calc(env(safe-area-inset-bottom) + 220px)); } #interactionPanel { left:18px; right:auto; bottom:max(280px,calc(env(safe-area-inset-bottom) + 275px)); width:min(245px,70vw); max-height:34vh; } }
     #navigationToggle { width:100%; margin-top:7px; padding:9px; display:flex; justify-content:space-between; border:1px solid #87a7b4; border-radius:9px; background:#dcecf2; color:#21465a; font:800 12px system-ui,sans-serif; }
     #navigationPanel { position:absolute; z-index:12; top:clamp(285px,36vh,340px); left:14px; right:auto; width:min(220px,48vw); max-height:calc(100dvh - 365px); overflow-y:auto; overscroll-behavior:contain; padding:9px 11px; border:1px solid #8baab6; border-radius:12px; background:#eaf5f8ed; box-shadow:0 3px 14px #31566b20; font-size:11px; line-height:1.45; pointer-events:auto; }
     #navigationPanel > strong { display:block; margin-bottom:5px; font-size:12px; }
@@ -1348,6 +1348,7 @@
     const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({ color:0xffffff, size:1.05, sizeAttenuation:false, transparent:true, opacity:.9 }));
     scene.add(stars);
     const moon = new THREE.Mesh(new THREE.SphereGeometry(4.2, 32, 24), new THREE.MeshStandardMaterial({ color:0xd9e1eb, roughness:1, emissive:0x263044 }));
+    moon.visible = false;
     scene.add(moon);
     const sunVisual = new THREE.Mesh(new THREE.SphereGeometry(5.2, 24, 16), new THREE.MeshBasicMaterial({ color:0xffe6a1 }));
     scene.add(sunVisual);
@@ -1502,7 +1503,7 @@
       }
       // Les astres et les étoiles appartiennent uniquement au décor spatial.
       stars.visible = spaceView;
-      moon.visible = spaceView;
+      moon.visible = false;
       sunVisual.visible = spaceView;
       // L'île construite par le joueur devient un minuscule repère à l'échelle du globe.
       island.scale.setScalar(spaceView ? WORLD_KM_SCALE : 1);
@@ -1985,99 +1986,60 @@
       if (globalWeatherRequestPending) return;
       globalWeatherRequestPending = true;
       try {
-        // L'API Open-Meteo limite les requêtes multi-localisations :
-        // on découpe les 12 stations en lots de 10 maximum.
         const fields = "temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,cloud_cover";
-        const batches = [];
-        for (let offset = 0; offset < globalWeatherStations.length; offset += 10) {
-          batches.push(globalWeatherStations.slice(offset, offset + 10));
-        }
-        const batchResults = await Promise.all(batches.map(async (stations) => {
-          const latitudes = stations.map(s => s.lat).join(",");
-          const longitudes = stations.map(s => s.lon).join(",");
-          const url = "https://api.open-meteo.com/v1/forecast?latitude=" + latitudes +
-            "&longitude=" + longitudes + "&current=" + fields +
-            "&wind_speed_unit=kmh&timezone=auto";
-          const response = await fetch(url, { cache: "no-store" });
-          if (!response.ok) throw new Error("Weather service " + response.status);
+        const results = await Promise.all(globalWeatherStations.map(async (station) => {
+          const params = new URLSearchParams({
+            latitude: String(station.lat), longitude: String(station.lon),
+            current: fields, wind_speed_unit: "kmh", timezone: "auto"
+          });
+          const response = await fetch("https://api.open-meteo.com/v1/forecast?" + params.toString(), {cache:"no-store"});
+          if (!response.ok) throw new Error(station.name + ": HTTP " + response.status);
           const payload = await response.json();
-          const results = Array.isArray(payload) ? payload : [payload];
-          if (results.length !== stations.length || results.some(result =>
-            !result?.current ||
-            !Number.isFinite(Number(result.current.temperature_2m)) ||
-            !Number.isFinite(Number(result.current.weather_code))
-          )) throw new Error("Incomplete global weather batch");
-          return results;
+          const current = payload?.current;
+          if (!current || !Number.isFinite(Number(current.temperature_2m)) ||
+              !Number.isFinite(Number(current.weather_code))) throw new Error(station.name + ": données absentes");
+          return {station, current};
         }));
-        const results = batchResults.flat();
-        if (results.length !== globalWeatherStations.length) throw new Error("Global weather locations mismatch");
-
-        // Ne remplace les anciennes données qu'après réception des 12 stations.
-        const records = results.map((result, index) => {
-          const current = result.current;
-          const [icon, description, type] = weatherDescription(Number(current.weather_code));
-          return {
-            station: globalWeatherStations[index], icon, description, type,
-            temperature: Number(current.temperature_2m),
-            wind: Number(current.wind_speed_10m) || 0,
-            directionDegrees: Number(current.wind_direction_10m) || 0,
-            precipitation: Number(current.precipitation) || 0,
-            cloudCover: Number(current.cloud_cover) || 0
-          };
-        });
-
         const fragment = document.createDocumentFragment();
-        records.forEach((record, index) => {
-          const {station, icon, description, type, temperature, wind, directionDegrees, precipitation, cloudCover} = record;
+        results.forEach(({station,current}) => {
+          const index = globalWeatherStations.indexOf(station);
+          const [icon,description,type] = weatherDescription(Number(current.weather_code));
+          const temperature = Number(current.temperature_2m);
+          const wind = Number(current.wind_speed_10m) || 0;
+          const directionDegrees = Number(current.wind_direction_10m) || 0;
           const direction = windDirectionName(directionDegrees);
+          const precipitation = Number(current.precipitation) || 0;
+          const cloudCover = Number(current.cloud_cover) || 0;
           const marker = globalWeatherMarkers[index];
-          marker.weather = {type, temperature:Math.round(temperature), wind:Math.round(wind), direction,
-            directionDegrees, precipitation, cloudCover, description};
-          const frontColor = type === "orage" ? 0x7564c9 : type === "pluie" ? 0x258fd0 :
-            type === "neige" ? 0xc8eaff : type === "nuageux" ? 0x8b9eae : 0xe6b94e;
+          marker.weather = {type,temperature:Math.round(temperature),wind:Math.round(wind),direction,directionDegrees,precipitation,cloudCover,description};
+          const frontColor = type==="orage"?0x7564c9:type==="pluie"?0x258fd0:type==="neige"?0xc8eaff:type==="nuageux"?0x8b9eae:0xe6b94e;
           marker.frontMaterial.color.setHex(frontColor);
-          marker.frontMaterial.opacity = ["orage","pluie","neige","nuageux"].includes(type) ?
-            (type === "orage" ? .38 : type === "pluie" ? .3 : type === "neige" ? .24 : .16) : 0;
-          marker.front.scale.setScalar(type === "orage" ? 1.45 : type === "pluie" ? 1.3 : 1.05);
-
-          const stops = [[-20,0x2458d8],[0,0x39b9dc],[15,0x54bd83],[25,0xf1d34b],[32,0xf28a36],[40,0xd94343]];
-          const t = THREE.MathUtils.clamp(temperature, -20, 40);
-          let lower = stops[0], upper = stops[stops.length - 1];
-          for (let s = 0; s < stops.length - 1; s++) {
-            if (t >= stops[s][0] && t <= stops[s+1][0]) { lower = stops[s]; upper = stops[s+1]; break; }
-          }
-          const heatColor = new THREE.Color(lower[1]).lerp(new THREE.Color(upper[1]), (t-lower[0])/(upper[0]-lower[0]));
+          marker.frontMaterial.opacity = ["orage","pluie","neige","nuageux"].includes(type) ? (type==="orage"?.38:type==="pluie"?.3:type==="neige"?.24:.16) : 0;
+          marker.front.scale.setScalar(type==="orage"?1.45:type==="pluie"?1.3:1.05);
+          const stops=[[-20,0x2458d8],[0,0x39b9dc],[15,0x54bd83],[25,0xf1d34b],[32,0xf28a36],[40,0xd94343]];
+          const t=THREE.MathUtils.clamp(temperature,-20,40);
+          let lower=stops[0],upper=stops[stops.length-1];
+          for(let s=0;s<stops.length-1;s++){if(t>=stops[s][0]&&t<=stops[s+1][0]){lower=stops[s];upper=stops[s+1];break;}}
+          const heatColor=new THREE.Color(lower[1]).lerp(new THREE.Color(upper[1]),(t-lower[0])/(upper[0]-lower[0]));
           marker.heatMaterial.uniforms.uColor.value.copy(heatColor);
-          marker.heatMaterial.uniforms.uOpacity.value = .48;
-          marker.heatZone.scale.setScalar(THREE.MathUtils.clamp(1.12 + Math.abs(t-15)*.008, 1.05, 1.38));
-
-          const color = type === "orage" ? 0x7867c9 : type === "pluie" ? 0x238fd0 :
-            type === "neige" ? 0xd9f2ff : type === "vent" ? 0xd5a64a : type === "clair" ? 0xe6b94e : 0x839eae;
-          marker.markerMaterial.color.setHex(color);
-          marker.ringMaterial.color.setHex(color);
-          marker.zoneMaterial.color.setHex(color);
-          marker.zoneMaterial.opacity = type === "clair" ? .12 : type === "nuageux" ? .22 : type === "orage" ? .42 : .32;
-          marker.zone.scale.setScalar(type === "orage" ? 1.25 : type === "pluie" ? 1.12 : 1);
-
-          const item = document.createElement("div");
-          item.className = "globalWeatherItem";
-          const title = document.createElement("strong");
-          title.textContent = icon + " " + station.name;
-          const detail = document.createElement("span");
-          detail.textContent = Math.round(temperature) + " °C · " + description;
-          const windLine = document.createElement("span");
-          windLine.textContent = "Vent " + Math.round(wind) + " km/h " + direction;
-          item.append(title, detail, windLine);
-          fragment.append(item);
+          marker.heatMaterial.uniforms.uOpacity.value=.48;
+          marker.heatZone.scale.setScalar(THREE.MathUtils.clamp(1.12+Math.abs(t-15)*.008,1.05,1.38));
+          const color=type==="orage"?0x7867c9:type==="pluie"?0x238fd0:type==="neige"?0xd9f2ff:type==="vent"?0xd5a64a:type==="clair"?0xe6b94e:0x839eae;
+          marker.markerMaterial.color.setHex(color); marker.ringMaterial.color.setHex(color); marker.zoneMaterial.color.setHex(color);
+          marker.zoneMaterial.opacity=type==="clair"?.12:type==="nuageux"?.22:type==="orage"?.42:.32;
+          marker.zone.scale.setScalar(type==="orage"?1.25:type==="pluie"?1.12:1);
+          const item=document.createElement("div"); item.className="globalWeatherItem";
+          const title=document.createElement("strong"); title.textContent=icon+" "+station.name;
+          const detail=document.createElement("span"); detail.textContent=Math.round(temperature)+" °C · "+description;
+          const windLine=document.createElement("span"); windLine.textContent="Vent "+Math.round(wind)+" km/h "+direction;
+          item.append(title,detail,windLine); fragment.append(item);
         });
         globalWeatherList.replaceChildren(fragment);
-        globalWeatherUpdated.textContent = "12 secteurs · données actualisées " + new Date().toLocaleTimeString();
+        globalWeatherUpdated.textContent="12 secteurs · données actualisées "+new Date().toLocaleTimeString();
       } catch(error) {
-        console.warn("Motamii global weather:", error);
-        globalWeatherUpdated.textContent = "Météo mondiale indisponible · nouvelle tentative dans 15 min";
-      } finally {
-        globalWeatherRequestPending = false;
-      }
+        console.warn("Motamii global weather:",error);
+        globalWeatherUpdated.textContent="Météo mondiale indisponible · vérifie la connexion puis réessaie";
+      } finally { globalWeatherRequestPending=false; }
     }
     refreshGlobalWeather();
     setInterval(refreshGlobalWeather,15*60*1000);
@@ -4592,13 +4554,12 @@
       // Soleil fixe dans l'espace, Terre qui tourne dessous : l'ombre se déplace réellement sur le globe.
       const sunDirection = new THREE.Vector3(1, .10, 0).normalize();
       sunVisual.position.copy(planetCenter).addScaledVector(sunDirection, 105);
-      moon.position.copy(planetCenter).addScaledVector(sunDirection, -62);
-      moon.position.y += 8;
+      moon.visible = false;
       const islandWorldPosition = island.getWorldPosition(new THREE.Vector3());
       const islandWorldNormal = islandWorldPosition.clone().sub(planetCenter).normalize();
       const sunHeight = islandWorldNormal.dot(sunDirection);
       const daylight = THREE.MathUtils.smoothstep(sunHeight, -.12, .18);
-      moon.rotation.y += dt * .08;
+      // La lune est volontairement masquée dans la vue spatiale.
       stars.material.opacity = .35 + (1 - daylight) * .65;
       // Le soleil visuel, la lune et les étoiles ne sont visibles qu'en vue espace.
       sunVisual.visible = spaceView;
