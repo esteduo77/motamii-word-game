@@ -1173,7 +1173,60 @@
       globalCloudMaterial
     );
     globalCloudShell.renderOrder=3;
+    globalCloudShell.visible=false; // Aucun faux nuage si les observations réelles ne sont pas disponibles.
     currentGroup.add(globalCloudShell);
+
+    // Nuages observés par satellite : composite global MODIS Terra (NASA GIBS).
+    // Le shader isole les pixels blancs/gris des nuages et évite de repeindre les océans/continents.
+    const satelliteCloudMaterial = new THREE.ShaderMaterial({
+      uniforms:{uSatellite:{value:null},uOpacity:{value:.78}},
+      vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+      fragmentShader:`uniform sampler2D uSatellite; uniform float uOpacity; varying vec2 vUv;
+        void main(){
+          vec4 sampleColor=texture2D(uSatellite,vUv);
+          float hi=max(max(sampleColor.r,sampleColor.g),sampleColor.b);
+          float lo=min(min(sampleColor.r,sampleColor.g),sampleColor.b);
+          float saturation=hi>0.001?(hi-lo)/hi:0.0;
+          float luminance=dot(sampleColor.rgb,vec3(.299,.587,.114));
+          float cloudWhite=smoothstep(.48,.78,luminance)*(1.0-smoothstep(.10,.34,saturation));
+          float cloudGrey=smoothstep(.34,.58,luminance)*(1.0-smoothstep(.18,.48,saturation))*.52;
+          float alpha=max(cloudWhite,cloudGrey)*uOpacity*sampleColor.a;
+          gl_FragColor=vec4(vec3(.91,.94,.97),alpha);
+        }`,
+      transparent:true,depthWrite:false,side:THREE.FrontSide
+    });
+    const satelliteCloudLayer = new THREE.Mesh(
+      new THREE.SphereGeometry(WORLD_SURFACE_RADIUS+.14,128,96),
+      satelliteCloudMaterial
+    );
+    satelliteCloudLayer.renderOrder=4;
+    currentGroup.add(satelliteCloudLayer);
+    let satelliteCloudLoaded=false;
+    function loadGlobalSatelliteClouds(dayOffset=0){
+      const date=new Date(Date.now()-dayOffset*86400000).toISOString().slice(0,10);
+      const params=new URLSearchParams({
+        SERVICE:"WMS",VERSION:"1.1.1",REQUEST:"GetMap",
+        LAYERS:"MODIS_Terra_CorrectedReflectance_TrueColor",STYLES:"",
+        SRS:"EPSG:4326",BBOX:"-180,-90,180,90",
+        WIDTH:"2048",HEIGHT:"1024",FORMAT:"image/jpeg",TIME:date
+      });
+      const url="https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?"+params.toString();
+      const loader=new THREE.TextureLoader();
+      loader.setCrossOrigin("anonymous");
+      loader.load(url,(texture)=>{
+        texture.colorSpace=THREE.SRGBColorSpace;
+        texture.minFilter=THREE.LinearMipmapLinearFilter;
+        texture.magFilter=THREE.LinearFilter;
+        satelliteCloudMaterial.uniforms.uSatellite.value=texture;
+        satelliteCloudLoaded=true;
+        globalCloudShell.visible=false;
+        if(globalWeatherUpdated) globalWeatherUpdated.textContent="Satellite NASA MODIS · observation du "+date+" · modèle météo actualisé séparément";
+      },undefined,()=>{
+        if(dayOffset<2) loadGlobalSatelliteClouds(dayOffset+1);
+        else if(globalWeatherUpdated) globalWeatherUpdated.textContent="Satellite global momentanément indisponible · prévisions météo conservées";
+      });
+    }
+    loadGlobalSatelliteClouds();
     currentGroup.position.copy(planetCenter);
     currentGroup.rotation.y = planet.rotation.y;
     scene.add(currentGroup);
