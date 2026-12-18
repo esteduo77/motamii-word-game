@@ -4117,6 +4117,36 @@
       }
     }
 
+    // Collision horizontale du personnage avec les constructions.
+    // Les boîtes sont calculées dans le monde, puis comparées à la position locale candidate du joueur.
+    const playerCollisionBox = new THREE.Box3();
+    const obstacleCollisionBox = new THREE.Box3();
+    const collisionWorldPosition = new THREE.Vector3();
+    function canPlayerOccupyPosition(x, z) {
+      const parent = player.parent;
+      if (!parent) return true;
+      collisionWorldPosition.set(x, player.position.y + .9, z);
+      parent.localToWorld(collisionWorldPosition);
+      playerCollisionBox.min.set(collisionWorldPosition.x - .29, collisionWorldPosition.y - .88, collisionWorldPosition.z - .25);
+      playerCollisionBox.max.set(collisionWorldPosition.x + .29, collisionWorldPosition.y + .88, collisionWorldPosition.z + .25);
+      const obstacles = isVisitingWorldIsland && visitIslandBuildGroup
+        ? visitIslandBuildGroup.children
+        : placedBlocks;
+      for (const obstacle of obstacles) {
+        if (!obstacle || obstacle === player || !obstacle.visible) continue;
+        obstacleCollisionBox.setFromObject(obstacle);
+        if (obstacleCollisionBox.isEmpty()) continue;
+        // Un léger jeu évite que le joueur reste accroché aux faces des blocs.
+        if (playerCollisionBox.max.x > obstacleCollisionBox.min.x + .015 &&
+            playerCollisionBox.min.x < obstacleCollisionBox.max.x - .015 &&
+            playerCollisionBox.max.y > obstacleCollisionBox.min.y + .015 &&
+            playerCollisionBox.min.y < obstacleCollisionBox.max.y - .015 &&
+            playerCollisionBox.max.z > obstacleCollisionBox.min.z + .015 &&
+            playerCollisionBox.min.z < obstacleCollisionBox.max.z - .015) return false;
+      }
+      return true;
+    }
+
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), .04);
@@ -4152,8 +4182,11 @@
       const speed = 3.6;
       const dx = (Math.sin(yaw) * forward + Math.cos(yaw) * side) * speed * dt;
       const dz = (Math.cos(yaw) * forward - Math.sin(yaw) * side) * speed * dt;
-      player.position.x = THREE.MathUtils.clamp(player.position.x + dx, -6.7, 6.7);
-      player.position.z = THREE.MathUtils.clamp(player.position.z + dz, -5.7, 5.7);
+      // Résolution axe par axe : le personnage bute contre les blocs tout en pouvant glisser le long d'un mur.
+      const nextX = THREE.MathUtils.clamp(player.position.x + dx, -6.7, 6.7);
+      const nextZ = THREE.MathUtils.clamp(player.position.z + dz, -5.7, 5.7);
+      if (canPlayerOccupyPosition(nextX, player.position.z)) player.position.x = nextX;
+      if (canPlayerOccupyPosition(player.position.x, nextZ)) player.position.z = nextZ;
       if (Math.abs(forward) + Math.abs(side) > .08) {
         player.rotation.y = Math.atan2(dx, dz);
         if (!isVisitingWorldIsland) energy = Math.max(0, energy - dt * 1.2);
