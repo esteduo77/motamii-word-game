@@ -155,6 +155,7 @@
       </select>
       <span id="weatherLocationInfo" style="display:block;font-size:10px;color:#456477;padding-top:3px">Météo réelle · recherche de la capitale…</span>
       <span id="weatherInfo">Météo : chargement…</span>
+       <button id="thunderSoundToggle" type="button" aria-pressed="false" style="display:block;margin-top:5px;padding:4px 8px;border:1px solid #8aa8b8;border-radius:8px;background:#ffffffb8;color:#28485a;font-size:10px;cursor:pointer">🔇 Tonnerre désactivé</button>
       <span id="dayNightInfo">☀️ Jour · 12:00</span>
       <span id="currentInfo">🌊 Courants marins : 8 flux + 4 traversées · météo mondiale</span>
       <div id="electricDashboard"><strong>⚡ Réseau électrique</strong><span id="electricProduction">Production : 0 W</span><span id="electricConsumption">Consommation : 0 / 0 W</span><span id="electricStorage">Batteries : 0 / 0</span><span id="electricMeterInfo">Compteurs : aucun</span><span id="electricStatus">Aucun réseau détecté</span></div>
@@ -1938,7 +1939,8 @@
       if (code === 2) return ['⛅','partiellement nuageux','nuageux'];
       if (code === 3) return ['☁️','couvert','nuageux'];
       if (code === 45 || code === 48) return ['🌫️','brouillard','nuageux'];
-      if ([51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99].includes(code)) return ['🌧️','pluie ou averses','pluie'];
+      if ([95,96,99].includes(code)) return ['⛈️','orage','orage'];
+      if ([51,53,55,56,57,61,63,65,66,67,80,81,82].includes(code)) return ['🌧️','pluie ou averses','pluie'];
       if ([71,73,75,77,85,86].includes(code)) return ['❄️','neige','neige'];
       return ['🌤️','conditions variables','nuageux'];
     }
@@ -2065,6 +2067,53 @@
     const weatherParticles = new THREE.Points(weatherGeometry, weatherMaterial);
     weatherParticles.visible = false;
     island.add(weatherParticles);
+    const lightningGroup = new THREE.Group();
+    const lightningMaterial = new THREE.LineBasicMaterial({ color:0xe8f5ff, transparent:true, opacity:.98 });
+    const lightningLight = new THREE.PointLight(0xb9dcff, 0, 42, 2);
+    lightningLight.position.set(0, 8, 0);
+    island.add(lightningGroup, lightningLight);
+    let lightningTimer = 4 + Math.random() * 7, lightningFlashTime = 0, thunderDelay = -1;
+    let thunderSoundEnabled = false, thunderAudioContext = null, thunderNoiseBuffer = null;
+    const thunderSoundToggle = document.getElementById('thunderSoundToggle');
+    function createThunderNoise() {
+      if (!thunderAudioContext || thunderNoiseBuffer) return;
+      const length = Math.floor(thunderAudioContext.sampleRate * 2.4);
+      thunderNoiseBuffer = thunderAudioContext.createBuffer(1, length, thunderAudioContext.sampleRate);
+      const data = thunderNoiseBuffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+    }
+    function playThunderSound() {
+      if (!thunderSoundEnabled || !thunderAudioContext || !thunderNoiseBuffer) return;
+      const now = thunderAudioContext.currentTime;
+      const source = thunderAudioContext.createBufferSource(), filter = thunderAudioContext.createBiquadFilter(), gain = thunderAudioContext.createGain();
+      source.buffer = thunderNoiseBuffer; filter.type = 'lowpass'; filter.frequency.setValueAtTime(190, now);
+      gain.gain.setValueAtTime(.0001, now); gain.gain.exponentialRampToValueAtTime(.13, now + .08); gain.gain.exponentialRampToValueAtTime(.0001, now + 2.3);
+      source.connect(filter); filter.connect(gain); gain.connect(thunderAudioContext.destination);
+      source.start(now); source.stop(now + 2.4);
+    }
+    thunderSoundToggle.addEventListener('click', async () => {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) { thunderSoundToggle.textContent = 'Son non disponible'; return; }
+        if (!thunderAudioContext) thunderAudioContext = new AudioContextClass();
+        await thunderAudioContext.resume(); createThunderNoise();
+        thunderSoundEnabled = !thunderSoundEnabled;
+        thunderSoundToggle.setAttribute('aria-pressed', String(thunderSoundEnabled));
+        thunderSoundToggle.textContent = thunderSoundEnabled ? '🔊 Tonnerre activé' : '🔇 Tonnerre désactivé';
+      } catch (error) { thunderSoundToggle.textContent = 'Son indisponible sur cet appareil'; }
+    });
+    function triggerLightning() {
+      while (lightningGroup.children.length) {
+        const oldBolt = lightningGroup.children[0]; lightningGroup.remove(oldBolt); oldBolt.geometry.dispose();
+      }
+      const x = (Math.random() - .5) * 13, z = (Math.random() - .5) * 11;
+      const points = [new THREE.Vector3(x, 15, z)];
+      let px = x, pz = z;
+      for (let i = 0; i < 5; i++) { px += (Math.random() - .5) * 2.1; pz += (Math.random() - .5) * 1.4; points.push(new THREE.Vector3(px, 12 - i * 2.25, pz)); }
+      lightningGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), lightningMaterial));
+      lightningGroup.visible = true; lightningLight.position.set(x, 6, z); lightningLight.intensity = 5.5;
+      lightningFlashTime = .16; thunderDelay = 1.4 + Math.random() * 2.1;
+    }
     const climateRegions = {
       north: { name:'Nord froid', sequence:['neige','nuageux','vent','clair'], temperature:'-8 à 5 °C', weights:[.34,.34,.22,.10] },
       south: { name:'Sud tropical', sequence:['pluie','nuageux','clair','vent'], temperature:'22 à 36 °C', weights:[.38,.22,.30,.10] },
@@ -2100,19 +2149,19 @@
     function updateWeatherDisplay() {
       const region = climateRegions[activeRegion];
       const weather = liveWeather ? liveWeather.type : region.sequence[weatherIndex];
-      const icons = { clair:'🌤️', pluie:'🌧️', neige:'❄️', nuageux:'☁️', vent:'💨' };
+      const icons = { clair:'🌤️', pluie:'🌧️', neige:'❄️', nuageux:'☁️', vent:'💨', orage:'⛈️' };
       if (liveWeather) weatherInfo.textContent = liveWeather.text;
       else weatherInfo.textContent = region.name + ' · ' + icons[weather] + ' ' + weather + ' · ' + region.temperature;
       weatherMaterial.color.setHex(weather === 'neige' ? 0xf2fbff : weather === 'vent' ? 0xd8c28c : 0x9bdcff);
       weatherMaterial.size = weather === 'neige' ? .11 : .075;
-      weatherParticles.visible = weather === 'pluie' || weather === 'neige' || weather === 'vent';
+      weatherParticles.visible = weather === 'pluie' || weather === 'neige' || weather === 'vent' || weather === 'orage';
       weatherMaterial.opacity = weather === 'vent' ? .42 : .8;
-      sun.userData.weatherDimmer = weather === 'nuageux' || weather === 'pluie' || weather === 'neige' ? .62 : 1;
+      sun.userData.weatherDimmer = weather === 'nuageux' || weather === 'pluie' || weather === 'orage' || weather === 'neige' ? .62 : 1;
       if (!spaceView) {
-        const sky = weather === 'pluie' ? 0x71879a : weather === 'neige' ? 0xb9cbd8 : weather === 'nuageux' ? 0x9eafb8 : weather === 'vent' ? 0xc3b99e : 0x9bd9ef;
+        const sky = weather === 'pluie' || weather === 'orage' ? 0x536579 : weather === 'neige' ? 0xb9cbd8 : weather === 'nuageux' ? 0x9eafb8 : weather === 'vent' ? 0xc3b99e : 0x9bd9ef;
         scene.fog.color.setHex(sky); scene.background.setHex(sky);
-        const cloudCover = liveWeather ? liveWeather.cloudCover : (weather === 'nuageux' ? .72 : weather === 'pluie' ? .88 : weather === 'neige' ? .68 : .18);
-        const rainIntensity = liveWeather ? Math.min(1, liveWeather.precipitation / 5) : (weather === 'pluie' ? .55 : 0);
+        const cloudCover = liveWeather ? liveWeather.cloudCover : (weather === 'nuageux' ? .72 : weather === 'pluie' || weather === 'orage' ? .92 : weather === 'neige' ? .68 : .18);
+        const rainIntensity = liveWeather ? Math.min(1, liveWeather.precipitation / 5) : (weather === 'pluie' || weather === 'orage' ? .7 : 0);
         scene.fog.near = 85 - cloudCover * 22 - rainIntensity * 18;
         scene.fog.far = 230 - cloudCover * 65 - rainIntensity * 55;
         weatherMaterial.opacity = weather === 'vent' ? .42 : weather === 'pluie' ? .55 + rainIntensity * .4 : .8;
@@ -4776,6 +4825,18 @@
       weatherElapsed += dt;
       if (weatherElapsed >= nextWeatherChange) chooseNextWeather();
       const currentWeather = liveWeather ? liveWeather.type : climateRegions[activeRegion].sequence[weatherIndex];
+      if (currentWeather === 'orage' && !spaceView) {
+        lightningTimer -= dt;
+        if (lightningTimer <= 0) { triggerLightning(); lightningTimer = 5 + Math.random() * 11; }
+      } else {
+        lightningTimer = Math.min(lightningTimer, 2);
+        lightningGroup.visible = false; lightningLight.intensity = 0;
+      }
+      if (lightningFlashTime > 0) {
+        lightningFlashTime -= dt;
+        if (lightningFlashTime <= 0) { lightningGroup.visible = false; lightningLight.intensity = 0; }
+      }
+      if (thunderDelay >= 0) { thunderDelay -= dt; if (thunderDelay <= 0) { playThunderSound(); thunderDelay = -1; } }
       const particlePositions = weatherGeometry.attributes.position;
       for (let i = 0; i < particlePositions.count; i++) {
         let x = particlePositions.getX(i), y = particlePositions.getY(i), z = particlePositions.getZ(i);
