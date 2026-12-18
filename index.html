@@ -1278,7 +1278,7 @@
           const index=row*cols+col, cell=grid[index];
           const pressure=Number(cell.pressure_msl), wind=Number(cell.wind_speed_10m)||0;
           const rain=Number(cell.precipitation)||0, code=Number(cell.weather_code)||0;
-          if(!Number.isFinite(pressure) || pressure>1010 || wind<32) continue;
+          if(!Number.isFinite(pressure) || pressure>1018) continue;
           let localMinimum=true;
           for(let dy=-1;dy<=1&&localMinimum;dy++){
             for(let dx=-1;dx<=1;dx++){
@@ -1289,12 +1289,14 @@
               if(Number.isFinite(neighborPressure)&&neighborPressure<pressure-.2){localMinimum=false;break;}
             }
           }
-          if(!localMinimum && ![95,96,99].includes(code)) continue;
-          if(rain<.2 && ![95,96,99].includes(code) && wind<50) continue;
+          const severeWeather=[95,96,99].includes(code);
+          if(!localMinimum && !severeWeather) continue;
+          if(!severeWeather && (wind<14 || (rain<.15 && pressure>1008))) continue;
           candidates.push({row,col,lat:payload.latitudes[row],lon:payload.longitudes[col],pressure,wind,rain,code});
         }
       }
-      candidates.sort((a,b)=>(b.wind+a.rain*1.5)-(a.wind+b.rain*1.5));
+      // Priorité aux basses pressions, puis aux vents et précipitations associés.
+      candidates.sort((a,b)=>(a.pressure-b.pressure)+(b.wind-a.wind)*.035+(b.rain-a.rain)*.8);
       const selected=[];
       for(const candidate of candidates){
         if(selected.every(other=>{
@@ -1303,7 +1305,7 @@
           return Math.hypot(latDistance,lonDistance*Math.cos(candidate.lat*Math.PI/180))>9;
         })){
           selected.push(candidate);
-          if(selected.length>=10) break;
+          if(selected.length>=12) break;
         }
       }
       selected.forEach(storm=>{
@@ -1329,8 +1331,8 @@
       });
       const summary=document.getElementById("globalStormSummary");
       if(summary) summary.textContent=selected.length
-        ? "🌀 "+selected.length+" centres de tempête estimés · vent ≥ 32 km/h"
-        : "Aucun centre de tempête marqué dans la grille actuelle";
+        ? "🌀 "+selected.length+" dépressions / perturbations estimées"
+        : "Aucune dépression marquée dans la grille actuelle";
     }
 
     // Nuages observés par satellite : composite global MODIS Terra (NASA GIBS).
