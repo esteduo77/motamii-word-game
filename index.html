@@ -2127,6 +2127,7 @@
         const previousWeatherTexture=globalCloudMaterial.uniforms.uWeatherGrid.value;
         globalCloudMaterial.uniforms.uWeatherGrid.value=weatherTexture;
         globalCloudMaterial.uniforms.uHasGrid.value=1;
+        globalCloudShell.visible=true;
         if(previousWeatherTexture && previousWeatherTexture!==initialWeatherGrid) previousWeatherTexture.dispose();
         payload.stations.forEach((entry,index) => {
           const station = globalWeatherStations[index];
