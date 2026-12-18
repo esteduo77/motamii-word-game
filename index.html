@@ -1154,6 +1154,10 @@
     initialWeatherGrid.minFilter=THREE.LinearFilter;
     initialWeatherGrid.magFilter=THREE.LinearFilter;
     initialWeatherGrid.needsUpdate=true;
+    const initialWindGrid = new THREE.DataTexture(new Uint8Array([128,0,0,255]),1,1,THREE.RGBAFormat,THREE.UnsignedByteType);
+    initialWindGrid.minFilter=THREE.LinearFilter;
+    initialWindGrid.magFilter=THREE.LinearFilter;
+    initialWindGrid.needsUpdate=true;
     const globalCloudMaterial = new THREE.ShaderMaterial({
       uniforms:{uCoverage:{value:.28},uTime:{value:0},uWeatherGrid:{value:initialWeatherGrid},uWindGrid:{value:initialWindGrid},uHasGrid:{value:0}},
       vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
@@ -1267,10 +1271,6 @@
     currentGroup.add(globalHumidityLayer);
 
     // Champ de vent mondial : texture dédiée (direction météorologique + vitesse).
-    const initialWindGrid = new THREE.DataTexture(new Uint8Array([128,0,0,255]),1,1,THREE.RGBAFormat,THREE.UnsignedByteType);
-    initialWindGrid.minFilter=THREE.LinearFilter;
-    initialWindGrid.magFilter=THREE.LinearFilter;
-    initialWindGrid.needsUpdate=true;
     const globalWindMaterial = new THREE.ShaderMaterial({
       uniforms:{uWindGrid:{value:initialWindGrid},uHasGrid:{value:0},uTime:{value:0}},
       vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
