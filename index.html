@@ -1176,7 +1176,8 @@
           float windSpeed=windSample.g;
           // Déplacement local des motifs nuageux selon le vent mesuré dans chaque cellule.
           // Déplacement très lent et borné : évite l'accumulation qui déforme toute la texture en spirale.
-          float drift=uTime*.000018*windSpeed;
+          float windAnimationTime=mod(uTime,1800.0);
+          float drift=windAnimationTime*.00000035*windSpeed;
           float safeLongitudeScale=max(longitudeScale,.30);
           vec2 driftUv=vec2(sin(windBearing)/safeLongitudeScale,cos(windBearing))*drift;
           vec2 cloudUv=vUv-driftUv;
