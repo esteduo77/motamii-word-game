@@ -1167,9 +1167,9 @@
           vec2 p=vec2(vUv.x*36.0,vUv.y*18.0);
           float broad=fbm(p+vec2(uTime*.0012,uTime*.0006));
           float detail=fbm(p*2.4-vec2(uTime*.0015,uTime*.001));
-          float threshold=mix(.94,.48,clamp(coverage,0.0,1.0));
+          float threshold=mix(.88,.43,clamp(coverage,0.0,1.0));
           float clouds=smoothstep(threshold-.07,threshold+.12,broad*.72+detail*.36);
-          float alpha=clouds*coverage*.34;
+          float alpha=clouds*coverage*.58;
           gl_FragColor=vec4(vec3(.91,.95,.98),alpha);
         }`,
       transparent:true,depthWrite:false,side:THREE.FrontSide
@@ -1225,7 +1225,10 @@
         texture.magFilter=THREE.LinearFilter;
         satelliteCloudMaterial.uniforms.uSatellite.value=texture;
         satelliteCloudLoaded=true;
-        globalCloudShell.visible=false;
+        // Garder visible la couche météo mondiale issue de la grille Open-Meteo :
+        // le masque nuageux extrait du composite satellite peut être très peu contrasté.
+        globalCloudShell.visible=true;
+        satelliteCloudMaterial.uniforms.uOpacity.value=.32;
         if(globalWeatherUpdated) globalWeatherUpdated.textContent="Satellite NASA MODIS · observation du "+date+" · modèle météo actualisé séparément";
       },undefined,()=>{
         if(dayOffset<2) loadGlobalSatelliteClouds(dayOffset+1);
