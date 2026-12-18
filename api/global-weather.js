@@ -1,3 +1,5 @@
+export const config = { maxDuration: 60 };
+
 export default async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
@@ -59,11 +61,11 @@ export default async function handler(req, res) {
         gridResults[index] = await fetchLocations(gridBatches[index]);
       }
     }
+    // Les observations des villes sont récupérées en parallèle de la grille, pas après.
+    const stationWeatherPromise = fetchLocations(stations);
     await Promise.all(Array.from({ length: Math.min(6, gridBatches.length) }, () => worker()));
     const grid = gridResults.flat();
-
-    // Les 12 villes restent disponibles pour les cartes de synthèse du panneau.
-    const stationWeather = await fetchLocations(stations);
+    const stationWeather = await stationWeatherPromise;
     res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=3600");
     return res.status(200).json({
       source: "Open-Meteo · modèles météorologiques mondiaux",
