@@ -1232,7 +1232,7 @@
           if(uHasGrid<.5){gl_FragColor=vec4(0.0);return;}
           vec2 uv=vec2(fract(vUv.x+.5),clamp(vUv.y,.003,.997));
           vec4 wind=texture2D(uWindGrid,uv);
-          float bearing=wind.r*6.2831853;
+          float bearing=wind.r*6.2831853+3.14159265; // vent meteorologique : direction vers laquelle il souffle
           float speed=wind.g;
           if(speed<.035){gl_FragColor=vec4(0.0);return;}
           float lat=(uv.y-.5)*3.14159265;
