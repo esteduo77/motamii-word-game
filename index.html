@@ -1986,43 +1986,35 @@
       if (globalWeatherRequestPending) return;
       globalWeatherRequestPending = true;
       try {
-        const fields = "temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,cloud_cover";
-        const results = await Promise.all(globalWeatherStations.map(async (station) => {
-          const params = new URLSearchParams({
-            latitude: String(station.lat), longitude: String(station.lon),
-            current: fields, wind_speed_unit: "kmh", timezone: "auto"
-          });
-          const response = await fetch("https://api.open-meteo.com/v1/forecast?" + params.toString(), {cache:"no-store"});
-          if (!response.ok) throw new Error(station.name + ": HTTP " + response.status);
-          const payload = await response.json();
-          const current = payload?.current;
-          if (!current || !Number.isFinite(Number(current.temperature_2m)) ||
-              !Number.isFinite(Number(current.weather_code))) throw new Error(station.name + ": données absentes");
-          return {station, current};
-        }));
+        // Appel same-origin : le serveur Vercel contacte Open-Meteo,
+        // ce qui évite les blocages réseau/CORS du navigateur iPad.
+        const response = await fetch("/api/global-weather", {cache:"no-store"});
+        if (!response.ok) throw new Error("Relais météo HTTP " + response.status);
+        const payload = await response.json();
+        if (!Array.isArray(payload) || payload.length !== globalWeatherStations.length) {
+          throw new Error("Réponse météo incomplète");
+        }
         const fragment = document.createDocumentFragment();
-        results.forEach(({station,current}) => {
-          const index = globalWeatherStations.indexOf(station);
+        payload.forEach((entry,index) => {
+          const station = globalWeatherStations[index];
+          const current = entry?.current;
+          if (!current || !Number.isFinite(Number(current.temperature_2m)) ||
+              !Number.isFinite(Number(current.weather_code))) throw new Error("Données absentes pour " + station.name);
           const [icon,description,type] = weatherDescription(Number(current.weather_code));
-          const temperature = Number(current.temperature_2m);
-          const wind = Number(current.wind_speed_10m) || 0;
-          const directionDegrees = Number(current.wind_direction_10m) || 0;
-          const direction = windDirectionName(directionDegrees);
-          const precipitation = Number(current.precipitation) || 0;
-          const cloudCover = Number(current.cloud_cover) || 0;
-          const marker = globalWeatherMarkers[index];
-          marker.weather = {type,temperature:Math.round(temperature),wind:Math.round(wind),direction,directionDegrees,precipitation,cloudCover,description};
-          const frontColor = type==="orage"?0x7564c9:type==="pluie"?0x258fd0:type==="neige"?0xc8eaff:type==="nuageux"?0x8b9eae:0xe6b94e;
+          const temperature=Number(current.temperature_2m), wind=Number(current.wind_speed_10m)||0;
+          const directionDegrees=Number(current.wind_direction_10m)||0, direction=windDirectionName(directionDegrees);
+          const precipitation=Number(current.precipitation)||0, cloudCover=Number(current.cloud_cover)||0;
+          const marker=globalWeatherMarkers[index];
+          marker.weather={type,temperature:Math.round(temperature),wind:Math.round(wind),direction,directionDegrees,precipitation,cloudCover,description};
+          const frontColor=type==="orage"?0x7564c9:type==="pluie"?0x258fd0:type==="neige"?0xc8eaff:type==="nuageux"?0x8b9eae:0xe6b94e;
           marker.frontMaterial.color.setHex(frontColor);
-          marker.frontMaterial.opacity = ["orage","pluie","neige","nuageux"].includes(type) ? (type==="orage"?.38:type==="pluie"?.3:type==="neige"?.24:.16) : 0;
+          marker.frontMaterial.opacity=["orage","pluie","neige","nuageux"].includes(type)?(type==="orage"?.38:type==="pluie"?.3:type==="neige"?.24:.16):0;
           marker.front.scale.setScalar(type==="orage"?1.45:type==="pluie"?1.3:1.05);
           const stops=[[-20,0x2458d8],[0,0x39b9dc],[15,0x54bd83],[25,0xf1d34b],[32,0xf28a36],[40,0xd94343]];
-          const t=THREE.MathUtils.clamp(temperature,-20,40);
-          let lower=stops[0],upper=stops[stops.length-1];
+          const t=THREE.MathUtils.clamp(temperature,-20,40); let lower=stops[0],upper=stops[stops.length-1];
           for(let s=0;s<stops.length-1;s++){if(t>=stops[s][0]&&t<=stops[s+1][0]){lower=stops[s];upper=stops[s+1];break;}}
           const heatColor=new THREE.Color(lower[1]).lerp(new THREE.Color(upper[1]),(t-lower[0])/(upper[0]-lower[0]));
-          marker.heatMaterial.uniforms.uColor.value.copy(heatColor);
-          marker.heatMaterial.uniforms.uOpacity.value=.48;
+          marker.heatMaterial.uniforms.uColor.value.copy(heatColor); marker.heatMaterial.uniforms.uOpacity.value=.48;
           marker.heatZone.scale.setScalar(THREE.MathUtils.clamp(1.12+Math.abs(t-15)*.008,1.05,1.38));
           const color=type==="orage"?0x7867c9:type==="pluie"?0x238fd0:type==="neige"?0xd9f2ff:type==="vent"?0xd5a64a:type==="clair"?0xe6b94e:0x839eae;
           marker.markerMaterial.color.setHex(color); marker.ringMaterial.color.setHex(color); marker.zoneMaterial.color.setHex(color);
@@ -2038,7 +2030,7 @@
         globalWeatherUpdated.textContent="12 secteurs · données actualisées "+new Date().toLocaleTimeString();
       } catch(error) {
         console.warn("Motamii global weather:",error);
-        globalWeatherUpdated.textContent="Météo mondiale indisponible · vérifie la connexion puis réessaie";
+        globalWeatherUpdated.textContent="Météo mondiale indisponible · "+(error?.message||"réessaie plus tard");
       } finally { globalWeatherRequestPending=false; }
     }
     refreshGlobalWeather();
@@ -5055,3 +5047,7 @@
   </script>
 </body>
 </html>
+<style id="motamii-interact-layout-fix">
+#interactToggle { left:18px !important; right:auto !important; bottom:225px !important; }
+#interactionPanel { left:18px !important; right:auto !important; bottom:280px !important; width:min(270px,72vw) !important; max-height:34vh !important; }
+</style>
