@@ -4264,7 +4264,10 @@
       }
       vertical -= 12 * dt; player.position.y = Math.max(.2, player.position.y + vertical * dt);
       if (player.position.y <= .201) vertical = 0;
-      const islandBob = Math.sin(clock.elapsedTime * .55) * .12;
+      const windForMotion = liveIslandWind ? liveIslandWind.speedKmh : 0;
+      const windWaveStrength = THREE.MathUtils.clamp(windForMotion / 70, 0, 1);
+      const islandBob = Math.sin(clock.elapsedTime * (.55 + windWaveStrength * .22)) *
+        (.12 + windWaveStrength * .1);
       // Navigation sphérique de l'île entière : cap au compas + puissance + dérive du courant.
       if (!isVisitingWorldIsland) {
       // Les courants gardent une faible dérive ; la propulsion dépend du vent réel.
@@ -4290,10 +4293,16 @@
       }
       updatePlayerIslandSurface(islandBob);
       }
+      // Les vagues du rivage réagissent à la force et à la direction du vent local.
+      const windWaveSpeed = .9 + windWaveStrength * 1.5;
+      const windWaveAmplitude = .07 + windWaveStrength * .12;
+      const windWaveDirection = liveIslandWind ? liveIslandWind.directionDegrees * Math.PI / 180 : 0;
       shoreWaves.forEach((wave,index) => {
-        const pulse = .9 + Math.sin(clock.elapsedTime*1.7 + index*.65)*.12;
+        const directionalPhase = Math.cos(windWaveDirection + index * .8) * windWaveStrength;
+        const phase = clock.elapsedTime * windWaveSpeed + index * .65 + directionalPhase;
+        const pulse = .9 + Math.sin(phase) * windWaveAmplitude;
         wave.scale.setScalar(pulse);
-        wave.material.opacity = .42 + (Math.sin(clock.elapsedTime*1.7 + index*.65)+1)*.12;
+        wave.material.opacity = .38 + (Math.sin(phase)+1) * (.08 + windWaveStrength * .09);
       });
       // Terre synchronisée sur l'heure UTC réelle : 360° en 24 heures.
       // À midi UTC, le méridien de Greenwich fait face au Soleil.
