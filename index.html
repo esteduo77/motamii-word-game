@@ -2033,6 +2033,10 @@
         const wind = Math.round(current.wind_speed_10m || 0);
         liveWeather = {
           type: wind >= 45 && type === 'clair' ? 'vent' : type,
+          precipitation: Math.max(0, Number(current.precipitation) || 0),
+          cloudCover: THREE.MathUtils.clamp((Number(current.cloud_cover) || 0) / 100, 0, 1),
+          windSpeed: wind,
+          windDirection: Number(current.wind_direction_10m) || 0,
           text: icon + ' ' + description + ' · ' + Math.round(current.temperature_2m) + ' °C · vent ' + wind + ' km/h ' + windDirectionName(current.wind_direction_10m || 0) + ' · pluie ' + Number(current.precipitation || 0).toFixed(1) + ' mm'
         };
         weatherInfo.textContent = liveWeather.text;
@@ -2105,6 +2109,11 @@
       if (!spaceView) {
         const sky = weather === 'pluie' ? 0x71879a : weather === 'neige' ? 0xb9cbd8 : weather === 'nuageux' ? 0x9eafb8 : weather === 'vent' ? 0xc3b99e : 0x9bd9ef;
         scene.fog.color.setHex(sky); scene.background.setHex(sky);
+        const cloudCover = liveWeather ? liveWeather.cloudCover : (weather === 'nuageux' ? .72 : weather === 'pluie' ? .88 : weather === 'neige' ? .68 : .18);
+        const rainIntensity = liveWeather ? Math.min(1, liveWeather.precipitation / 5) : (weather === 'pluie' ? .55 : 0);
+        scene.fog.near = 85 - cloudCover * 22 - rainIntensity * 18;
+        scene.fog.far = 230 - cloudCover * 65 - rainIntensity * 55;
+        weatherMaterial.opacity = weather === 'vent' ? .42 : weather === 'pluie' ? .55 + rainIntensity * .4 : .8;
       }
       clouds.forEach(cloud => cloud.traverse(part => {
         if (part.material && part.material.color) part.material.color.setHex(weather === 'pluie' ? 0x71808d : weather === 'nuageux' ? 0xb8c3ca : 0xffffff);
@@ -4755,10 +4764,26 @@
       const particlePositions = weatherGeometry.attributes.position;
       for (let i = 0; i < particlePositions.count; i++) {
         let x = particlePositions.getX(i), y = particlePositions.getY(i), z = particlePositions.getZ(i);
-        if (currentWeather === 'pluie') { y -= dt * 13; x += dt * 1.8; }
-        else if (currentWeather === 'neige') { y -= dt * 1.8; x += Math.sin(clock.elapsedTime + i) * dt * .45; }
-        else if (currentWeather === 'vent') { x += dt * 5.5; y += Math.sin(clock.elapsedTime * 2 + i) * dt * .25; }
-        if (y < .2 || x > 15) { x = (Math.random() - .5) * 28; y = 12 + Math.random() * 5; z = (Math.random() - .5) * 26; }
+        const liveWindSpeed = liveWeather ? liveWeather.windSpeed : (liveIslandWind ? liveIslandWind.speed : 12);
+        const liveWindDirection = (liveWeather ? liveWeather.windDirection : (liveIslandWind ? liveIslandWind.directionDegrees : 90)) * Math.PI / 180;
+        const windDrift = Math.min(1.8, liveWindSpeed / 35);
+        if (currentWeather === 'pluie') {
+          const rainBoost = liveWeather ? Math.min(1.8, liveWeather.precipitation / 3) : .8;
+          y -= dt * (10 + rainBoost * 8);
+          x += Math.sin(liveWindDirection) * dt * (1.2 + windDrift * 4);
+          z += Math.cos(liveWindDirection) * dt * (1.2 + windDrift * 4);
+        }
+        else if (currentWeather === 'neige') {
+          y -= dt * 1.8;
+          x += Math.sin(clock.elapsedTime + i) * dt * .45 + Math.sin(liveWindDirection) * dt * windDrift;
+          z += Math.cos(liveWindDirection) * dt * windDrift;
+        }
+        else if (currentWeather === 'vent') {
+          x += Math.sin(liveWindDirection) * dt * (2 + windDrift * 5);
+          z += Math.cos(liveWindDirection) * dt * (2 + windDrift * 5);
+          y += Math.sin(clock.elapsedTime * 2 + i) * dt * .25;
+        }
+        if (y < .2 || Math.abs(x) > 15 || Math.abs(z) > 14) { x = (Math.random() - .5) * 28; y = 12 + Math.random() * 5; z = (Math.random() - .5) * 26; }
         particlePositions.setXYZ(i, x, y, z);
       }
       particlePositions.needsUpdate = true;
