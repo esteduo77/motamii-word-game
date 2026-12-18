@@ -1638,7 +1638,7 @@
               roomWorldPublishPending = false;
               roomWorldRevision = Number(data?.revision || 0);
               if (data?.snapshot) applyRemoteWorldSnapshot(data.snapshot);
-              accountMessageText('Une version plus récente du monde a été récupérée. Ta sauvegarde locale n’a pas écrasé cette version.');
+              accountMessageText('Conflit de sauvegarde : une version plus récente du monde a été rechargée. Tes dernières modifications locales n’ont pas été enregistrées ; refais-les après vérification.');
               break;
             }
             roomWorldRevision = Number(data.revision || roomWorldRevision + 1);
