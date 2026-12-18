@@ -1277,16 +1277,16 @@
           vec2 across=vec2(-flow.y,flow.x);
           vec2 position=uv*vec2(360.0,180.0);
           // Lignes serrées, légèrement courbées par le changement local de direction du vent.
-          float lanePhase=fract(dot(position,across)*.22);
+          float lanePhase=fract(dot(position,across)*.18);
           float laneDistance=abs(lanePhase-.5);
-          float lane=1.0-smoothstep(.075,.19,laneDistance);
-          float phase=fract(dot(position,flow)*.065-uTime*(.12+speed*2.2));
+          float lane=1.0-smoothstep(.10,.25,laneDistance);
+          float phase=fract(dot(position,flow)*.055-uTime*(.16+speed*2.8));
           // Une traînée lumineuse suivie d'une particule nette donne un vrai effet de déplacement.
-          float trail=smoothstep(.015,.10,phase)*(1.0-smoothstep(.24,.43,phase));
-          float particle=exp(-pow((phase-.045)*24.0,2.0));
+          float trail=smoothstep(.005,.08,phase)*(1.0-smoothstep(.30,.52,phase));
+          float particle=exp(-pow((phase-.035)*30.0,2.0));
           float softGlow=(1.0-smoothstep(.12,.34,laneDistance))*trail*.42;
-          float brightLine=lane*(.22+trail*.62);
-          float alpha=(brightLine+softGlow+lane*particle*.95)*smoothstep(.012,.10,speed);
+          float brightLine=lane*(.38+trail*.58);
+          float alpha=(brightLine+softGlow+lane*particle)*smoothstep(.004,.055,speed);
           vec3 calmColor=vec3(.20,.78,.96);
           vec3 strongColor=vec3(1.0,.96,.78);
           vec3 color=mix(calmColor,strongColor,smoothstep(.28,.78,speed));
@@ -1302,7 +1302,7 @@
     currentGroup.add(globalWindLayer);
 
     // Chaque phénomène météo possède son propre interrupteur.
-    const weatherLayerState={clouds:true,precipitation:false,wind:false,humidity:false};
+    const weatherLayerState={clouds:true,precipitation:false,wind:true,humidity:false};
     globalCloudShell.visible=weatherLayerState.clouds;
     globalWeatherOverlay.visible=weatherLayerState.precipitation;
     globalWindLayer.visible=weatherLayerState.wind;
