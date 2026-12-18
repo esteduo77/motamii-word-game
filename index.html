@@ -175,6 +175,7 @@
           <input id="islandThrottle" type="range" min="0" max="100" value="60" step="5">
           <button id="startIslandNav" type="button">▶ Démarrer la navigation</button>
           <span id="islandNavStatus">Île à l'arrêt · règle ton cap puis démarre.</span>
+          <span id="islandWindStatus" style="display:block;padding-top:4px;font-size:10px">🌬️ Vent local : récupération des données…</span>
         </div>
       </div>
     </div>
@@ -1928,6 +1929,51 @@
     function windDirectionName(degrees) {
       return ['Nord','Nord-Est','Est','Sud-Est','Sud','Sud-Ouest','Ouest','Nord-Ouest'][Math.round(degrees / 45) % 8];
     }
+    // Vent réel mesuré aux coordonnées actuelles de l'île, distinct de la météo de la capitale.
+    let liveIslandWind = null;
+    let islandWindRequestPending = false;
+    const islandWindStatus = document.getElementById('islandWindStatus');
+    async function refreshIslandWind() {
+      if (islandWindRequestPending) return;
+      islandWindRequestPending = true;
+      const latitude = playerIslandLatitude * 180 / Math.PI;
+      const longitude = playerIslandLongitude * 180 / Math.PI;
+      try {
+        const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + latitude.toFixed(3) +
+          '&longitude=' + longitude.toFixed(3) +
+          '&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=kmh&timezone=auto';
+        const response = await fetch(url, { cache:'no-store' });
+        if (!response.ok) throw new Error('Wind service ' + response.status);
+        const data = await response.json();
+        const current = data.current;
+        if (!current || !Number.isFinite(Number(current.wind_speed_10m)) ||
+            !Number.isFinite(Number(current.wind_direction_10m))) throw new Error('Wind data missing');
+        liveIslandWind = {
+          speedKmh: Math.max(0, Number(current.wind_speed_10m)),
+          directionDegrees: ((Number(current.wind_direction_10m) % 360) + 360) % 360,
+          updatedAt: Date.now()
+        };
+        islandWindStatus.textContent = '🌬️ Vent réel près de l’île : ' +
+          Math.round(liveIslandWind.speedKmh) + ' km/h · ' +
+          windDirectionName(liveIslandWind.directionDegrees) + ' · actualisé';
+      } catch (error) {
+        console.warn('Motamii island wind:', error);
+        islandWindStatus.textContent = liveIslandWind
+          ? '🌬️ Dernier vent connu : ' + Math.round(liveIslandWind.speedKmh) + ' km/h · actualisation indisponible'
+          : '🌬️ Vent réel indisponible · vitesse réduite';
+      } finally {
+        islandWindRequestPending = false;
+      }
+    }
+    function getWindSpeedFactor(headingDegrees) {
+      if (!liveIslandWind) return 0.25;
+      // La météo indique d'où vient le vent : on inverse pour obtenir sa poussée.
+      const windPushBearing = (liveIslandWind.directionDegrees + 180) % 360;
+      const difference = (headingDegrees - windPushBearing) * Math.PI / 180;
+      // Vent arrière : facteur 1 ; vent de travers : 0,6 ; vent de face : 0,2.
+      return 0.2 + 0.8 * ((1 + Math.cos(difference)) / 2);
+    }
+
     async function refreshLiveWeather() {
       const countryCode = getBrowserCountryCode();
       const capital = countryCode ? countryCapitals[countryCode] : null;
@@ -1956,6 +2002,7 @@
           regionSelect.value = capitalRegion;
           setClimateRegion(capitalRegion);
         }
+        refreshIslandWind();
         const [icon, description, type] = weatherDescription(current.weather_code);
         const wind = Math.round(current.wind_speed_10m || 0);
         liveWeather = {
@@ -2042,6 +2089,7 @@
     setClimateRegion(climateRegionAt(playerIslandLatitude, playerIslandLongitude));
     refreshLiveWeather();
     setInterval(refreshLiveWeather, 15 * 60 * 1000);
+    setInterval(refreshIslandWind, 5 * 60 * 1000);
 
     let yaw = 0, pitch = .22, moveX = 0, moveY = 0, vertical = 0;
     const clock = new THREE.Clock();
@@ -4196,13 +4244,17 @@
       const islandBob = Math.sin(clock.elapsedTime * .55) * .12;
       // Navigation sphérique de l'île entière : cap au compas + puissance + dérive du courant.
       if (!isVisitingWorldIsland) {
+      // Les courants gardent une faible dérive ; la propulsion dépend du vent réel.
       const currentStrength = routeMode === 'follow' ? .00045 : .00014;
       let latitudeStep = 0;
       let longitudeStep = dt * currentStrength;
       if (islandNavigationActive && islandThrottle > 0) {
         const headingRadians = islandHeadingDegrees * Math.PI / 180;
-        // Vitesse augmentée pour rendre la navigation perceptible en quelques secondes.
-        const angularSpeed = .0125 * islandThrottle;
+        const windSpeed = liveIslandWind ? liveIslandWind.speedKmh : 0;
+        // 40 km/h donnent environ 0,20°/s avant réglage de voile et orientation du vent.
+        const windAngularSpeed = Math.min(0.007, windSpeed / 40 * 0.0035);
+        const windAlignment = getWindSpeedFactor(islandHeadingDegrees);
+        const angularSpeed = windAngularSpeed * islandThrottle * windAlignment;
         latitudeStep += Math.cos(headingRadians) * angularSpeed * dt;
         const safeCosLatitude = Math.max(.18, Math.cos(playerIslandLatitude));
         longitudeStep += Math.sin(headingRadians) * angularSpeed * dt / safeCosLatitude;
@@ -4211,7 +4263,7 @@
       playerIslandLongitude = (playerIslandLongitude + longitudeStep) % (Math.PI * 2);
       if (playerIslandLongitude < 0) playerIslandLongitude += Math.PI * 2;
       if (islandNavigationActive && islandThrottle > 0) {
-        islandNavStatus.textContent = 'En navigation · cap ' + islandHeadingDegrees + '° · ' + (islandThrottle*100).toFixed(0) + ' % · courant ' + (routeMode === 'follow' ? 'favorable' : 'traversé') + '.';
+        islandNavStatus.textContent = 'En navigation · cap ' + islandHeadingDegrees + '° · voile ' + (islandThrottle*100).toFixed(0) + ' % · vent ' + Math.round(liveIslandWind?.speedKmh || 0) + ' km/h · ' + (routeMode === 'follow' ? 'courant favorable' : 'courant traversé') + '.';
       }
       updatePlayerIslandSurface(islandBob);
       }
