@@ -167,7 +167,7 @@
       <span id="currentInfo">🌊 Courants marins : 8 flux + 4 traversées · météo mondiale</span>
       <div id="electricDashboard"><strong>⚡ Réseau électrique</strong><span id="electricProduction">Production : 0 W</span><span id="electricConsumption">Consommation : 0 / 0 W</span><span id="electricStorage">Batteries : 0 / 0</span><span id="electricMeterInfo">Compteurs : aucun</span><span id="electricStatus">Aucun réseau détecté</span></div>
       <button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
-      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button><section id="globalWeatherPanel"><strong>🌦️ Météo mondiale en direct</strong><span id="globalWeatherUpdated">Chargement des régions…</span><div id="globalStormSummary" style="font-size:9px;color:#ffd2ad;margin:3px 0 5px">🌀 Analyse des systèmes de tempête…</div><div id="globalStormDetails" style="max-height:125px;overflow:auto;margin-bottom:5px"></div><div style="margin:5px 0 7px;font-size:9px;color:#c7e4f0">🌡️ Températures régionales interpolées</div><div style="height:8px;border-radius:8px;background:linear-gradient(90deg,#2458d8,#39b9dc,#54bd83,#f1d34b,#f28a36,#d94343);border:1px solid #ffffff55"></div><div style="display:flex;justify-content:space-between;font-size:8px;color:#c7e4f0"><span>−20 °C</span><span>0 °C</span><span>20 °C</span><span>40 °C</span></div><div id="globalWeatherList"></div></section><div id="worldIslandInfo" style="margin-top:7px;padding:7px;border-radius:8px;background:#102b40;color:#fff;font-size:11px">🌍 Touche une île pour voir son propriétaire.</div><button id="visitWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#287b62;color:white;font-weight:700">🔎 Visiter cette île</button><button id="exploreWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#267a9c;color:white;font-weight:700">🚶 Explorer en marchant</button><button id="returnWorldViewButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#244b70;color:white;font-weight:700">🌍 Retour au globe</button></div>
+      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button><section id="globalWeatherPanel"><strong>🌦️ Météo mondiale en direct</strong><span id="globalWeatherUpdated">Chargement des régions…</span><div id="globalStormSummary" style="font-size:9px;color:#ffd2ad;margin:3px 0 5px">🌀 Analyse des systèmes de tempête…</div><div id="globalStormDetails" style="max-height:125px;overflow:auto;margin-bottom:5px"></div><div id="stormForecastPanel" style="display:none;padding:6px;margin:4px 0 7px;border-radius:7px;background:#0b263a;color:#e8f5fb;font-size:9px"><strong id="stormForecastTitle">Prévision du système</strong><div id="stormForecastStatus" style="margin:3px 0;color:#b8d5e3">Sélectionne une perturbation pour charger sa prévision horaire.</div><div id="stormForecastHours"></div></div><div style="margin:5px 0 7px;font-size:9px;color:#c7e4f0">🌡️ Températures régionales interpolées</div><div style="height:8px;border-radius:8px;background:linear-gradient(90deg,#2458d8,#39b9dc,#54bd83,#f1d34b,#f28a36,#d94343);border:1px solid #ffffff55"></div><div style="display:flex;justify-content:space-between;font-size:8px;color:#c7e4f0"><span>−20 °C</span><span>0 °C</span><span>20 °C</span><span>40 °C</span></div><div id="globalWeatherList"></div></section><div id="worldIslandInfo" style="margin-top:7px;padding:7px;border-radius:8px;background:#102b40;color:#fff;font-size:11px">🌍 Touche une île pour voir son propriétaire.</div><button id="visitWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#287b62;color:white;font-weight:700">🔎 Visiter cette île</button><button id="exploreWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#267a9c;color:white;font-weight:700">🚶 Explorer en marchant</button><button id="returnWorldViewButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#244b70;color:white;font-weight:700">🌍 Retour au globe</button></div>
     </div>
     <div id="navigationPanel" aria-label="Panneau de navigation">
       <strong>🧭 Navigation de l’île</strong>
@@ -1360,7 +1360,47 @@
           hint.textContent="Toucher pour centrer le globe ici ↗";
           hint.style.cssText="color:#8edcf3;margin-top:2px;font-weight:700";
           row.append(title,info,conditions,hint);
-          row.addEventListener("click",()=>{
+          row.addEventListener("click",async()=>{
+            const forecastPanel=document.getElementById("stormForecastPanel");
+            const forecastTitle=document.getElementById("stormForecastTitle");
+            const forecastStatus=document.getElementById("stormForecastStatus");
+            const forecastHours=document.getElementById("stormForecastHours");
+            if(forecastPanel) forecastPanel.style.display="block";
+            if(forecastTitle) forecastTitle.textContent="Prévision · "+describeWeather(storm.code)+" · "+formatCoordinate(storm.lat,true)+", "+formatCoordinate(storm.lon,false);
+            if(forecastStatus) forecastStatus.textContent="Chargement des 24 prochaines heures…";
+            if(forecastHours) forecastHours.replaceChildren();
+            try{
+              const response=await fetch("/api/storm-forecast?latitude="+encodeURIComponent(storm.lat)+"&longitude="+encodeURIComponent(storm.lon));
+              if(!response.ok) throw new Error("HTTP "+response.status);
+              const forecast=await response.json();
+              if(!Array.isArray(forecast.hours)||!forecast.hours.length) throw new Error("Données horaires absentes");
+              const labelForCode=code=>{
+                if([95,96,99].includes(code)) return "Orage";
+                if([71,73,75,77,85,86].includes(code)) return "Neige";
+                if([51,53,55,56,57,61,63,65,66,67,80,81,82].includes(code)) return "Pluie";
+                if(code===0) return "Dégagé";
+                if([1,2,3].includes(code)) return "Nuageux";
+                return "Variable";
+              };
+              const chosen=forecast.hours.filter((hour,index)=>index%3===0);
+              chosen.forEach(hour=>{
+                const item=document.createElement("div");
+                item.style.cssText="display:grid;grid-template-columns:42px 1fr;gap:5px;padding:3px 0;border-top:1px solid #ffffff20";
+                const time=document.createElement("strong");
+                time.textContent=new Date(hour.time).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+                const values=document.createElement("span");
+                const temp=hour.temperature==null?"—":Math.round(hour.temperature)+"°";
+                const wind=hour.windSpeed==null?"—":Math.round(hour.windSpeed)+" km/h";
+                const rain=hour.precipitation==null?"—":Number(hour.precipitation).toFixed(1)+" mm";
+                const pressure=hour.pressure==null?"—":Math.round(hour.pressure)+" hPa";
+                values.textContent=labelForCode(hour.weatherCode)+" · "+temp+" · vent "+wind+" · pluie "+rain+" · "+pressure;
+                item.append(time,values);
+                forecastHours.appendChild(item);
+              });
+              if(forecastStatus) forecastStatus.textContent="Prévision horaire · 24 h · modèle Open-Meteo · fuseau "+forecast.timezone;
+            }catch(error){
+              if(forecastStatus) forecastStatus.textContent="Prévision momentanément indisponible. Réessaie dans quelques instants.";
+            }
             const lat=storm.lat*Math.PI/180,lon=storm.lon*Math.PI/180;
             const worldNormal=new THREE.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
             worldNormal.applyAxisAngle(new THREE.Vector3(0,1,0),currentGroup.rotation.y).normalize();
