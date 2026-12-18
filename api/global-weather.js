@@ -12,30 +12,69 @@ export default async function handler(req, res) {
   ];
 
   try {
-    const latitude = stations.map(p => p[0]).join(",");
-    const longitude = stations.map(p => p[1]).join(",");
-    const params = new URLSearchParams({
-      latitude,
-      longitude,
-      current: "temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,cloud_cover",
-      wind_speed_unit: "kmh",
-      timezone: "auto"
-    });
-    const upstream = await fetch("https://api.open-meteo.com/v1/forecast?" + params.toString(), {
-      headers: { "Accept": "application/json" }
-    });
-    if (!upstream.ok) {
-      const detail = await upstream.text();
-      return res.status(502).json({ error: "Open-Meteo HTTP " + upstream.status, detail: detail.slice(0,300) });
+    const currentFields = "temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,cloud_cover,pressure_msl";
+    async function fetchLocations(locations) {
+      const params = new URLSearchParams({
+        latitude: locations.map(p => p[0]).join(","),
+        longitude: locations.map(p => p[1]).join(","),
+        current: currentFields,
+        wind_speed_unit: "kmh",
+        timezone: "UTC",
+        cell_selection: "nearest"
+      });
+      const upstream = await fetch("https://api.open-meteo.com/v1/forecast", {
+        method: "POST",
+        headers: { "Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+        body: params.toString()
+      });
+      if (!upstream.ok) {
+        const detail = await upstream.text();
+        throw new Error("Open-Meteo HTTP " + upstream.status + ": " + detail.slice(0,180));
+      }
+      const data = await upstream.json();
+      const records = Array.isArray(data) ? data : [data];
+      if (records.length !== locations.length || records.some(item => !item || !item.current)) {
+        throw new Error("Réponse météo incomplète (" + records.length + "/" + locations.length + ")");
+      }
+      return records.map(item => item.current);
     }
-    const data = await upstream.json();
-    const records = Array.isArray(data) ? data : [data];
-    if (records.length !== stations.length || records.some(item => !item || !item.current)) {
-      return res.status(502).json({ error: "Réponse météo incomplète", received: records.length });
+
+    // Grille régulière mondiale à 2° : 180 longitudes × 90 latitudes.
+    // Les coordonnées sont les centres des cellules, des océans comme des continents.
+    const step = 2, latitudes = [], longitudes = [];
+    for (let lat = -89; lat <= 89; lat += step) latitudes.push(lat);
+    for (let lon = -179; lon <= 179; lon += step) longitudes.push(lon);
+    const gridLocations = [];
+    for (const lat of latitudes) for (const lon of longitudes) gridLocations.push([lat, lon]);
+
+    const gridBatches = [];
+    for (let i = 0; i < gridLocations.length; i += 900) {
+      gridBatches.push(gridLocations.slice(i, i + 900));
     }
-    res.setHeader("Cache-Control", "s-maxage=300, stale-while-revalidate=600");
-    return res.status(200).json(records.map(item => ({ current: item.current })));
+    const gridResults = new Array(gridBatches.length);
+    let nextBatch = 0;
+    async function worker() {
+      while (nextBatch < gridBatches.length) {
+        const index = nextBatch++;
+        gridResults[index] = await fetchLocations(gridBatches[index]);
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(6, gridBatches.length) }, () => worker()));
+    const grid = gridResults.flat();
+
+    // Les 12 villes restent disponibles pour les cartes de synthèse du panneau.
+    const stationWeather = await fetchLocations(stations);
+    res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=3600");
+    return res.status(200).json({
+      source: "Open-Meteo · modèles météorologiques mondiaux",
+      resolutionDegrees: step,
+      updatedAt: new Date().toISOString(),
+      latitudes,
+      longitudes,
+      stations: stationWeather.map(current => ({ current })),
+      grid
+    });
   } catch (error) {
-    return res.status(502).json({ error: "Relais météo indisponible", detail: String(error).slice(0,300) });
+    return res.status(502).json({ error: "Relais météo mondial indisponible", detail: String(error).slice(0,300) });
   }
 }
