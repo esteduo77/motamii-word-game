@@ -2572,6 +2572,15 @@
           humidityBytes[at]=Math.round(THREE.MathUtils.clamp((Number(current.relative_humidity_2m)||0)/100,0,1)*255);
           humidityBytes[at+1]=0; humidityBytes[at+2]=0; humidityBytes[at+3]=255;
         });
+        // Aux deux calottes, toutes les longitudes convergent vers le même pôle :
+        // on utilise donc une couverture moyenne pour éviter les motifs circulaires UV.
+        const gridWidth=payload.longitudes.length, gridHeight=payload.latitudes.length;
+        for(const row of [0,gridHeight-1]){
+          let total=0;
+          for(let col=0;col<gridWidth;col++) total+=gridBytes[(row*gridWidth+col)*4];
+          const mean=Math.round(total/gridWidth);
+          for(let col=0;col<gridWidth;col++) gridBytes[(row*gridWidth+col)*4]=mean;
+        }
         const humidityTexture=new THREE.DataTexture(humidityBytes,payload.longitudes.length,payload.latitudes.length,THREE.RGBAFormat,THREE.UnsignedByteType);
         humidityTexture.minFilter=THREE.LinearFilter;
         humidityTexture.magFilter=THREE.LinearFilter;
