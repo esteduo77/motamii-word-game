@@ -1175,11 +1175,13 @@
           float windBearing=windSample.r*6.2831853+3.14159265;
           float windSpeed=windSample.g;
           // Déplacement local des motifs nuageux selon le vent mesuré dans chaque cellule.
-          float drift=uTime*windSpeed*.012;
-          vec2 driftUv=vec2(sin(windBearing)/longitudeScale,cos(windBearing))*drift;
+          // Déplacement très lent et borné : évite l'accumulation qui déforme toute la texture en spirale.
+          float drift=uTime*.000018*windSpeed;
+          float safeLongitudeScale=max(longitudeScale,.30);
+          vec2 driftUv=vec2(sin(windBearing)/safeLongitudeScale,cos(windBearing))*drift;
           vec2 cloudUv=vUv-driftUv;
           float cloudLatitude=(cloudUv.y-.5)*3.14159265;
-          float cloudScale=max(cos(cloudLatitude),.08);
+          float cloudScale=max(cos(cloudLatitude),.16);
           vec2 p=vec2(cloudUv.x*42.0*cloudScale,cloudUv.y*21.0);
           float broad=fbm(p);
           float detail=fbm(p*2.15+vec2(4.7,2.3));
