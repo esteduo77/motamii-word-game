@@ -167,7 +167,7 @@
       <span id="currentInfo">🌊 Courants marins : 8 flux + 4 traversées · météo mondiale</span>
       <div id="electricDashboard"><strong>⚡ Réseau électrique</strong><span id="electricProduction">Production : 0 W</span><span id="electricConsumption">Consommation : 0 / 0 W</span><span id="electricStorage">Batteries : 0 / 0</span><span id="electricMeterInfo">Compteurs : aucun</span><span id="electricStatus">Aucun réseau détecté</span></div>
       <button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
-      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button><section id="globalWeatherPanel"><strong>🌦️ Météo mondiale en direct</strong><span id="globalWeatherUpdated">Chargement des régions…</span><div id="globalStormSummary" style="font-size:9px;color:#ffd2ad;margin:3px 0 5px">🌀 Analyse des systèmes de tempête…</div><div id="globalStormDetails" style="max-height:125px;overflow:auto;margin-bottom:5px"></div><div id="stormForecastPanel" style="display:none;padding:6px;margin:4px 0 7px;border-radius:7px;background:#0b263a;color:#e8f5fb;font-size:9px"><strong id="stormForecastTitle">Prévision du système</strong><div id="stormForecastStatus" style="margin:3px 0;color:#b8d5e3">Sélectionne une perturbation pour charger sa prévision horaire.</div><div id="stormForecastHours"></div></div><div style="margin:5px 0 7px;font-size:9px;color:#c7e4f0">🌡️ Températures régionales interpolées</div><div style="height:8px;border-radius:8px;background:linear-gradient(90deg,#2458d8,#39b9dc,#54bd83,#f1d34b,#f28a36,#d94343);border:1px solid #ffffff55"></div><div style="display:flex;justify-content:space-between;font-size:8px;color:#c7e4f0"><span>−20 °C</span><span>0 °C</span><span>20 °C</span><span>40 °C</span></div><div id="weatherLayerControls" style="display:flex;flex-wrap:wrap;gap:4px;margin:5px 0"><button id="toggleCloudLayer" type="button" aria-pressed="true" style="flex:1;padding:5px 4px;border:1px solid #8fc5d8;border-radius:6px;background:#d9f2ff;color:#17445c;font-size:9px;font-weight:700">☁️ Nuages</button><button id="togglePrecipLayer" type="button" aria-pressed="true" style="flex:1;padding:5px 4px;border:1px solid #8fc5d8;border-radius:6px;background:#d9f2ff;color:#17445c;font-size:9px;font-weight:700">🌧️ Pluie</button><button id="toggleWindLayer" type="button" aria-pressed="true" style="flex:1;padding:5px 4px;border:1px solid #8fc5d8;border-radius:6px;background:#d9f2ff;color:#17445c;font-size:9px;font-weight:700">💨 Vents</button></div><div id="globalWeatherList"></div><div id="globalWeatherPointInfo" style="display:none;margin-top:6px;padding:7px;border-radius:7px;background:#173c54;color:#e8f5fb;font-size:10px;line-height:1.5"></div><div id="globalMapLegend" style="margin-top:7px;padding-top:6px;border-top:1px solid #ffffff35;font-size:9px;line-height:1.55;color:#d9eaf4"><strong style="display:block;margin-bottom:3px">Légende de la carte météo</strong><span>☁️ Blanc translucide : couverture nuageuse</span><br><span style="color:#67bdff">● Bleu : précipitations</span> · <span style="color:#c9eaff">● Bleu pâle : neige</span><br><span style="color:#f4d28a">〰 Jaune : isobares / pression</span><br><span style="color:#69d9e8">➜ Turquoise : flux de vent</span><div style="margin-top:4px;color:#a9c5d6">Données de modèle mondial, grille 2° (environ 220 km). Ce n’est pas une image radar.</div></div></section><div id="worldIslandInfo" style="margin-top:7px;padding:7px;border-radius:8px;background:#102b40;color:#fff;font-size:11px">🌍 Touche une île pour voir son propriétaire.</div><button id="visitWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#287b62;color:white;font-weight:700">🔎 Visiter cette île</button><button id="exploreWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#267a9c;color:white;font-weight:700">🚶 Explorer en marchant</button><button id="returnWorldViewButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#244b70;color:white;font-weight:700">🌍 Retour au globe</button></div>
+      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button><section id="globalWeatherPanel"><strong>🌦️ Météo mondiale en direct</strong><span id="globalWeatherUpdated">Chargement des régions…</span><div id="globalStormSummary" style="font-size:9px;color:#ffd2ad;margin:3px 0 5px">🌀 Analyse des systèmes de tempête…</div><div id="globalStormDetails" style="max-height:125px;overflow:auto;margin-bottom:5px"></div><div id="stormForecastPanel" style="display:none;padding:6px;margin:4px 0 7px;border-radius:7px;background:#0b263a;color:#e8f5fb;font-size:9px"><strong id="stormForecastTitle">Prévision du système</strong><div id="stormForecastStatus" style="margin:3px 0;color:#b8d5e3">Sélectionne une perturbation pour charger sa prévision horaire.</div><div id="stormForecastHours"></div></div><div style="margin:5px 0 7px;font-size:9px;color:#c7e4f0">🌡️ Températures régionales interpolées</div><div style="height:8px;border-radius:8px;background:linear-gradient(90deg,#2458d8,#39b9dc,#54bd83,#f1d34b,#f28a36,#d94343);border:1px solid #ffffff55"></div><div style="display:flex;justify-content:space-between;font-size:8px;color:#c7e4f0"><span>−20 °C</span><span>0 °C</span><span>20 °C</span><span>40 °C</span></div><div id="weatherLayerControls" style="display:flex;flex-wrap:wrap;gap:4px;margin:5px 0"><button id="toggleCloudLayer" type="button" aria-pressed="true" style="flex:1;padding:5px 4px;border:1px solid #8fc5d8;border-radius:6px;background:#d9f2ff;color:#17445c;font-size:9px;font-weight:700">☁️ Nuages</button><button id="togglePrecipLayer" type="button" aria-pressed="true" style="flex:1;padding:5px 4px;border:1px solid #8fc5d8;border-radius:6px;background:#d9f2ff;color:#17445c;font-size:9px;font-weight:700">🌧️ Pluie</button><button id="toggleWindLayer" type="button" aria-pressed="true" style="flex:1;padding:5px 4px;border:1px solid #8fc5d8;border-radius:6px;background:#d9f2ff;color:#17445c;font-size:9px;font-weight:700">💨 Vents</button><button id="toggleHumidityLayer" type="button" aria-pressed="false" style="flex:1;padding:5px 4px;border:1px solid #8fc5d8;border-radius:6px;background:#29475a;color:#e6f3fa;font-size:9px;font-weight:700">💧 Humidité</button></div><div id="globalWeatherList"></div><div id="globalWeatherPointInfo" style="display:none;margin-top:6px;padding:7px;border-radius:7px;background:#173c54;color:#e8f5fb;font-size:10px;line-height:1.5"></div><div id="globalMapLegend" style="margin-top:7px;padding-top:6px;border-top:1px solid #ffffff35;font-size:9px;line-height:1.55;color:#d9eaf4"><strong style="display:block;margin-bottom:3px">Légende de la carte météo</strong><span>☁️ Blanc translucide : couverture nuageuse</span><br><span style="color:#67bdff">● Bleu : précipitations</span> · <span style="color:#c9eaff">● Bleu pâle : neige</span><br><span style="color:#f4d28a">〰 Jaune : isobares / pression</span><br><span style="color:#69d9e8">➜ Turquoise : flux de vent</span><div style="margin-top:4px;color:#a9c5d6">Données de modèle mondial, grille 2° (environ 220 km). Ce n’est pas une image radar.</div></div></section><div id="worldIslandInfo" style="margin-top:7px;padding:7px;border-radius:8px;background:#102b40;color:#fff;font-size:11px">🌍 Touche une île pour voir son propriétaire.</div><button id="visitWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#287b62;color:white;font-weight:700">🔎 Visiter cette île</button><button id="exploreWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#267a9c;color:white;font-weight:700">🚶 Explorer en marchant</button><button id="returnWorldViewButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#244b70;color:white;font-weight:700">🌍 Retour au globe</button></div>
     </div>
     <div id="navigationPanel" aria-label="Panneau de navigation">
       <strong>🧭 Navigation de l’île</strong>
@@ -1224,6 +1224,31 @@
     globalWeatherOverlay.renderOrder=4;
     currentGroup.add(globalWeatherOverlay);
 
+    // Humidité relative mondiale, issue de la même grille météorologique.
+    const initialHumidityGrid=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1,THREE.RGBAFormat,THREE.UnsignedByteType);
+    initialHumidityGrid.minFilter=THREE.LinearFilter;
+    initialHumidityGrid.magFilter=THREE.LinearFilter;
+    initialHumidityGrid.needsUpdate=true;
+    const globalHumidityMaterial=new THREE.ShaderMaterial({
+      uniforms:{uHumidityGrid:{value:initialHumidityGrid},uHasGrid:{value:0}},
+      vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+      fragmentShader:`uniform sampler2D uHumidityGrid; uniform float uHasGrid; varying vec2 vUv;
+        void main(){
+          if(uHasGrid<.5){gl_FragColor=vec4(0.0);return;}
+          float humidity=texture2D(uHumidityGrid,vec2(fract(vUv.x+.5),clamp(vUv.y,.003,.997))).r;
+          vec3 dry=vec3(.88,.70,.34), moderate=vec3(.28,.72,.72), humid=vec3(.20,.42,.88);
+          vec3 color=mix(dry,moderate,smoothstep(.25,.58,humidity));
+          color=mix(color,humid,smoothstep(.58,.88,humidity));
+          float alpha=smoothstep(.18,.38,humidity)*.48;
+          gl_FragColor=vec4(color,alpha);
+        }`,
+      transparent:true,depthWrite:false,side:THREE.FrontSide
+    });
+    const globalHumidityLayer=new THREE.Mesh(new THREE.SphereGeometry(WORLD_SURFACE_RADIUS+.14,128,96),globalHumidityMaterial);
+    globalHumidityLayer.renderOrder=6;
+    globalHumidityLayer.visible=false;
+    currentGroup.add(globalHumidityLayer);
+
     // Champ de vent mondial : texture dédiée (direction météorologique + vitesse).
     const initialWindGrid = new THREE.DataTexture(new Uint8Array([128,0,0,255]),1,1,THREE.RGBAFormat,THREE.UnsignedByteType);
     initialWindGrid.minFilter=THREE.LinearFilter;
@@ -1278,6 +1303,7 @@
     bindWeatherLayerToggle("toggleCloudLayer",globalCloudShell,"☁️ Nuages");
     bindWeatherLayerToggle("togglePrecipLayer",globalWeatherOverlay,"🌧️ Pluie");
     bindWeatherLayerToggle("toggleWindLayer",globalWindLayer,"💨 Vents");
+    bindWeatherLayerToggle("toggleHumidityLayer",globalHumidityLayer,"💧 Humidité");
 
     // Centres de tempête estimés depuis la pression, le vent et les précipitations de la grille.
     const globalStormMarkers=[];
@@ -2430,6 +2456,7 @@
         globalCloudMaterial.uniforms.uCoverage.value=globalCoverage;
         const gridBytes=new Uint8Array(payload.grid.length*4);
         const windBytes=new Uint8Array(payload.grid.length*4);
+        const humidityBytes=new Uint8Array(payload.grid.length*4);
         payload.grid.forEach((current,index)=>{
           const at=index*4;
           gridBytes[at]=Math.round(THREE.MathUtils.clamp((Number(current.cloud_cover)||0)/100,0,1)*255);
@@ -2440,7 +2467,20 @@
           windBytes[at+1]=Math.round(THREE.MathUtils.clamp((Number(current.wind_speed_10m)||0)/100,0,1)*255);
           windBytes[at+2]=0;
           windBytes[at+3]=255;
+          humidityBytes[at]=Math.round(THREE.MathUtils.clamp((Number(current.relative_humidity_2m)||0)/100,0,1)*255);
+          humidityBytes[at+1]=0; humidityBytes[at+2]=0; humidityBytes[at+3]=255;
         });
+        const humidityTexture=new THREE.DataTexture(humidityBytes,payload.longitudes.length,payload.latitudes.length,THREE.RGBAFormat,THREE.UnsignedByteType);
+        humidityTexture.minFilter=THREE.LinearFilter;
+        humidityTexture.magFilter=THREE.LinearFilter;
+        humidityTexture.wrapS=THREE.RepeatWrapping;
+        humidityTexture.wrapT=THREE.ClampToEdgeWrapping;
+        humidityTexture.generateMipmaps=false;
+        humidityTexture.needsUpdate=true;
+        const previousHumidityTexture=globalHumidityMaterial.uniforms.uHumidityGrid.value;
+        globalHumidityMaterial.uniforms.uHumidityGrid.value=humidityTexture;
+        globalHumidityMaterial.uniforms.uHasGrid.value=1;
+        if(previousHumidityTexture && previousHumidityTexture!==initialHumidityGrid) previousHumidityTexture.dispose();
         const windTexture=new THREE.DataTexture(windBytes,payload.longitudes.length,payload.latitudes.length,THREE.RGBAFormat,THREE.UnsignedByteType);
         windTexture.minFilter=THREE.LinearFilter;
         windTexture.magFilter=THREE.LinearFilter;
