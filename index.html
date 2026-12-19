@@ -313,6 +313,9 @@
       <button data-material="irrigation" class="material" type="button">Canal d’irrigation</button>
       <button data-material="watermill" class="material" type="button">Moulin à eau</button>
       <button data-material="conveyor" class="material" type="button">Tapis roulant</button>
+      <button data-material="printer" class="material" type="button">Imprimante de dessins</button>
+      <label>Motif <select id="printerDesign"><option value="star">Étoile</option><option value="heart">Cœur</option><option value="flower">Fleur</option><option value="smile">Smiley</option><option value="stripes">Rayures</option><option value="rainbow">Arc-en-ciel</option></select></label>
+      <label>Importer une image <input id="printerImageUpload" type="file" accept="image/png,image/jpeg,image/webp"></label>
       <button id="conveyorSelectMode" type="button">Choisir un tapis</button>
       <button id="machineSelectMode" type="button">Choisir une machine</button>
       <button id="chestSelectMode" type="button">Associer un coffre au matériau</button>
@@ -4311,6 +4314,14 @@
     });
 
     // Construction tactile : les blocs créés restent attachés à l'île.
+    let uploadedPrinterImage = null;
+    const printerDesignSelect = document.getElementById('printerDesign');
+    const printerImageUpload = document.getElementById('printerImageUpload');
+    printerImageUpload.addEventListener('change', () => {
+      const file=printerImageUpload.files?.[0]; if(!file) return;
+      if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>4*1024*1024){buildStatus.textContent='Image refusée : PNG, JPG ou WebP de 4 Mo maximum.';printerImageUpload.value='';return;}
+      const reader=new FileReader(); reader.onload=()=>{const img=new Image();img.onload=()=>{const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,256,256);const scale=Math.min(256/img.width,256/img.height),w=img.width*scale,h=img.height*scale;ctx.drawImage(img,(256-w)/2,(256-h)/2,w,h);uploadedPrinterImage=canvas;buildStatus.textContent='Image prête pour impression.';};img.src=reader.result;};reader.readAsDataURL(file);
+    });
     let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, smeltMode = false, placeMode = false, valveMode = false, electricMode = false, conveyorSelectMode = false, selectedMaterial = 'grass', selectedCraftedItem = null;
     const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes', fertilizer: 'Engrais', wood: 'Bois', sand: 'Sable', glass: 'Verre', plank: 'Planches', brick: 'Briques', fish: 'Poissons', sardine: 'Sardines', trout: 'Truites', tuna: 'Thons', crab: 'Crabes', driftwood: 'Bois flotté', parcel: 'Colis récupérés' };
     const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, fertilizer: 0, wood: 0, sand: 0, glass: 0, plank: 0, brick: 0, fish: 0, sardine: 0, trout: 0, tuna: 0, crab: 0, driftwood: 0, parcel: 0 };
@@ -4702,7 +4713,7 @@
       const data = target.userData || {};
       showObjectControls(data);
       const title = document.createElement('strong');
-      const objectKind = data.chest ? '📦 Coffre' : data.isBed ? '🛏️ Lit' : data.crop ? '🌱 Plantation' : data.conveyor ? '➡️ Tapis roulant' : data.valve ? '🚰 Vanne' : data.electricSwitch ? '🔌 Interrupteur' : data.furnace ? '🔥 Four' : data.electricWorkshop || data.productionMachine || data.farmMachine ? '⚙️ Machine' : data.securityCamera ? '📷 Caméra' : data.electricDoor ? '🚪 Porte électrique' : data.waterPump ? '💧 Pompe' : data.waterTank ? '🛢️ Réservoir' : data.electricSprinkler ? '🚿 Arroseur' : data.electricBattery ? '🔋 Batterie' : data.electricSource ? '⚡ Source électrique' : data.electricWire ? '🔌 Câble électrique' : data.electricTransformer ? '🔧 Transformateur' : data.electricMeter ? '📟 Compteur' : data.electricLamp ? '💡 Lampe' : data.electricFan ? '🌀 Ventilateur' : data.watermill ? '🌊 Moulin à eau' : data.pipe ? '🧪 Tuyau' : '🧱 Objet';
+      const objectKind = data.printer ? '🖨️ Imprimante' : data.chest ? '📦 Coffre' : data.isBed ? '🛏️ Lit' : data.crop ? '🌱 Plantation' : data.conveyor ? '➡️ Tapis roulant' : data.valve ? '🚰 Vanne' : data.electricSwitch ? '🔌 Interrupteur' : data.furnace ? '🔥 Four' : data.electricWorkshop || data.productionMachine || data.farmMachine ? '⚙️ Machine' : data.securityCamera ? '📷 Caméra' : data.electricDoor ? '🚪 Porte électrique' : data.waterPump ? '💧 Pompe' : data.waterTank ? '🛢️ Réservoir' : data.electricSprinkler ? '🚿 Arroseur' : data.electricBattery ? '🔋 Batterie' : data.electricSource ? '⚡ Source électrique' : data.electricWire ? '🔌 Câble électrique' : data.electricTransformer ? '🔧 Transformateur' : data.electricMeter ? '📟 Compteur' : data.electricLamp ? '💡 Lampe' : data.electricFan ? '🌀 Ventilateur' : data.watermill ? '🌊 Moulin à eau' : data.pipe ? '🧪 Tuyau' : '🧱 Objet';
       title.textContent = objectKind;
       contextualActions.appendChild(title);
       const detail = document.createElement('span');
@@ -4736,6 +4747,7 @@
       if (data.valve) addAction(data.open ? 'Fermer la vanne' : 'Ouvrir la vanne', 'valve');
       if (data.electricSwitch) addAction(data.closed ? 'Activer le courant' : 'Couper le courant', 'switch');
       if (data.conveyor) addAction('➡️ Configurer ce tapis', 'conveyor');
+      if (data.printer) addAction('🖨️ Imprimante prête : motif global sélectionné', 'inspect');
       if (data.electricWorkshop || data.productionMachine || data.farmMachine) addAction('⚙️ Sélectionner cette machine', 'machine');
       if (data.securityCamera || data.electricDoor || data.waterPump || data.electricSprinkler || data.electricFan || data.electricLamp || data.automaticBreaker) {
         addAction(data.active ? 'Désactiver cet équipement' : 'Activer cet équipement', 'toggleActive');
@@ -5795,6 +5807,12 @@
         workshop.userData.playerPlaced = true; workshop.userData.buildingPart = 'workshop';
         placedBlocks.push(workshop);
         buildStatus.textContent = 'Atelier automatique posé ! Relie-le au courant et garde au moins 3 bois dans ton inventaire : il fabriquera des tables.';
+      } else if (selectedMaterial === 'printer') {
+        const printer=new THREE.Group(); printer.position.set(x,.2,z); island.add(printer);
+        block(printer,0,.32,0,.92,.64,.78,concrete); block(printer,0,.68,0,.70,.08,.60,tankMetal); block(printer,0,.83,0,.24,.22,.24,dark); block(printer,0,.98,0,.12,.10,.12,tomatoRed); block(printer,0,.54,.405,.48,.22,.025,beltRubber,false);
+        const lamp=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),new THREE.MeshStandardMaterial({color:0x55dd88,emissive:0x155533}));lamp.position.set(0,.84,.42);printer.add(lamp);
+        printer.userData.printer=true;printer.userData.playerPlaced=true;printer.userData.buildingPart='printer';printer.userData.printerLamp=lamp;placedBlocks.push(printer);
+        buildStatus.textContent='Imprimante posée ! Place-la à moins de 2,4 m d’un tapis roulant. Choisis un motif ou importe une image : chaque objet sera imprimé automatiquement.';
       } else if (selectedMaterial === 'composter') {
         const machine = new THREE.Group(); machine.position.set(x, .2, z); island.add(machine);
         block(machine, 0, .34, 0, .92, .68, .82, soil);
@@ -6959,6 +6977,15 @@
           }
           for (let cargoIndex = machine.userData.cargo.length - 1; cargoIndex >= 0; cargoIndex--) {
             const cargo = machine.userData.cargo[cargoIndex];
+            if (!cargo.printed) {
+              const printer=placedBlocks.find(candidate=>candidate.userData.printer&&Math.hypot(candidate.position.x-machine.position.x,candidate.position.z-machine.position.z)<2.4);
+              if(printer){
+                const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,256,256);
+                if(uploadedPrinterImage)ctx.drawImage(uploadedPrinterImage,0,0,256,256);else{const motifs={star:'★',heart:'♥',flower:'✿',smile:'☺',stripes:'▤',rainbow:'🌈'},motif=printerDesignSelect.value;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='190px sans-serif';ctx.fillStyle=motif==='heart'?'#e83e65':motif==='flower'?'#e7a52e':motif==='rainbow'?'#6c63d9':motif==='star'?'#f0b52c':'#2878b9';ctx.fillText(motifs[motif]||'★',128,132);}
+                const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;const decal=new THREE.Mesh(new THREE.PlaneGeometry(.30,.22),new THREE.MeshBasicMaterial({map:texture,transparent:true,side:THREE.DoubleSide,depthWrite:false}));decal.position.set(0,.13,.132);cargo.mesh.add(decal);cargo.printed=true;if(printer.userData.printerLamp)printer.userData.printerLamp.material.emissive.setHex(0x33cc66);
+                buildStatus.textContent='Impression terminée : dessin appliqué sur un objet.';
+              }
+            }
             const desiredX = cargo.mesh.position.x + dt * .8 * (machine.userData.speed || 1);
             const leader = cargoIndex > 0 ? machine.userData.cargo[cargoIndex - 1] : null;
             const safeX = leader ? Math.min(desiredX, leader.mesh.position.x - .34) : desiredX;
