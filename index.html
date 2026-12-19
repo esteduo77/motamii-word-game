@@ -2551,7 +2551,7 @@
           remote.avatar.quaternion.identity();
           remote.local = true;
           remote.islandLatitude = lat; remote.islandLongitude = lon;
-          remote.target.set(THREE.MathUtils.clamp(Number(data.player_x) || 0, -6.7, 6.7), THREE.MathUtils.clamp(Number(data.player_y) || .2, .2, 4), THREE.MathUtils.clamp(Number(data.player_z) || 0, -5.7, 5.7));
+          remote.target.set(THREE.MathUtils.clamp(Number(data.player_x) || 0, -(6.7 + islandExpansionLevel * 2.4), 6.7 + islandExpansionLevel * 2.4), THREE.MathUtils.clamp(Number(data.player_y) || .2, .2, 4), THREE.MathUtils.clamp(Number(data.player_z) || 0, -(5.7 + islandExpansionLevel * 2.4), 5.7 + islandExpansionLevel * 2.4));
           remote.targetYaw = Number(data.player_yaw) || 0;
           remote.avatar.scale.setScalar(1);
         } else {
@@ -2657,7 +2657,7 @@
       if (remote.local) {
         if (remote.avatar.parent !== island) island.add(remote.avatar);
         remote.avatar.quaternion.identity(); remote.avatar.scale.setScalar(1);
-        remote.target.set(THREE.MathUtils.clamp(Number(data.player_x) || 0, -6.7, 6.7), THREE.MathUtils.clamp(Number(data.player_y) || .2, .2, 4), THREE.MathUtils.clamp(Number(data.player_z) || 0, -5.7, 5.7));
+        remote.target.set(THREE.MathUtils.clamp(Number(data.player_x) || 0, -(6.7 + islandExpansionLevel * 2.4), 6.7 + islandExpansionLevel * 2.4), THREE.MathUtils.clamp(Number(data.player_y) || .2, .2, 4), THREE.MathUtils.clamp(Number(data.player_z) || 0, -(5.7 + islandExpansionLevel * 2.4), 5.7 + islandExpansionLevel * 2.4));
         remote.targetYaw = Number(data.player_yaw) || 0;
       } else {
         if (remote.avatar.parent !== currentGroup) currentGroup.add(remote.avatar);
@@ -3575,7 +3575,7 @@
         updateEnergy();
         setIslandExpansionLevel(snapshot.islandExpansionLevel || 0);
         if (snapshot.player && [snapshot.player.x, snapshot.player.y, snapshot.player.z].every(Number.isFinite)) {
-          player.position.set(THREE.MathUtils.clamp(snapshot.player.x, -5.5, 5.5), THREE.MathUtils.clamp(snapshot.player.y, .2, 4), THREE.MathUtils.clamp(snapshot.player.z, -4.5, 4.5));
+          player.position.set(THREE.MathUtils.clamp(snapshot.player.x, -(5.5 + islandExpansionLevel * 2.4), 5.5 + islandExpansionLevel * 2.4), THREE.MathUtils.clamp(snapshot.player.y, .2, 4), THREE.MathUtils.clamp(snapshot.player.z, -(4.5 + islandExpansionLevel * 2.4), 4.5 + islandExpansionLevel * 2.4));
         }
         if (snapshot.islandNavigation && Number.isFinite(snapshot.islandNavigation.latitude) && Number.isFinite(snapshot.islandNavigation.longitude)) {
           playerIslandLatitude = THREE.MathUtils.clamp(snapshot.islandNavigation.latitude, -.92, .92);
