@@ -448,6 +448,11 @@
         </form>
         <div id="signedInArea" hidden>
           <strong id="accountIdentity">Connecté à Motamii</strong>
+          <section id="appealReplyNotice" hidden role="status" style="margin:10px 0;padding:10px;border:2px solid #6c9b78;border-radius:10px;background:#edf8ee;color:#244b36">
+            <strong>📬 Une réponse à ta contestation est disponible</strong>
+            <p id="appealReplyNoticeText" style="margin:5px 0;line-height:1.4">Consulte ton historique social pour lire la décision du modérateur.</p>
+            <button id="appealReplyNoticeOpen" type="button" style="border:0;border-radius:8px;padding:8px 10px;background:#315f45;color:#fff;font-weight:800">Voir la réponse</button>
+          </section>
           <section id="safetyStatus" style="margin:10px 0;padding:10px;border:1px solid #b9cbd2;border-radius:10px;background:#eaf5f8">
             <strong>🛡️ Sécurité du compte</strong>
             <span id="safetyStatusText" style="display:block;margin-top:5px;line-height:1.4">Vérification du statut…</span>
@@ -944,6 +949,10 @@
       if (open) loadPlayerSocialHistory();
     });
     document.getElementById('playerSocialHistoryRefresh').addEventListener('click', loadPlayerSocialHistory);
+    document.getElementById('appealReplyNoticeOpen').addEventListener('click', () => {
+      if (playerHistoryContent.hidden) playerHistoryToggle.click();
+      else loadPlayerSocialHistory();
+    });
 
     function addHistoryLine(container, title, detail) {
       const item = document.createElement('div');
@@ -990,6 +999,15 @@
         'Contestation · '+statusLabel(item.status),
         new Date(item.created_at).toLocaleString('fr-FR')+' · Ton message : '+item.message+
         (item.moderator_note ? ' · Réponse : '+item.moderator_note : ' · Pas encore de réponse')));
+      const answeredAppeal = (appealsResult.data || []).find(item =>
+        ['accepted','rejected'].includes(item.status) && item.reviewed_at);
+      const appealNotice = document.getElementById('appealReplyNotice');
+      appealNotice.hidden = !answeredAppeal;
+      if (answeredAppeal) {
+        document.getElementById('appealReplyNoticeText').textContent =
+          'Ta contestation a été '+statusLabel(answeredAppeal.status).toLowerCase()+' le '+
+          new Date(answeredAppeal.reviewed_at).toLocaleString('fr-FR')+'. Ouvre ton historique social pour lire la réponse.';
+      }
       if (!reportsBox.childElementCount) addHistoryLine(reportsBox,'Aucun signalement envoyé','');
       if (!sanctionsBox.childElementCount) addHistoryLine(sanctionsBox,'Aucune sanction enregistrée','');
       if (!appealsBox.childElementCount) addHistoryLine(appealsBox,'Aucune contestation envoyée','');
