@@ -4786,13 +4786,19 @@
       island.add(plant); placedBlocks.push(plant); return plant;
     }
     function ensureStartingEcosystem(){
-      const animals=placedBlocks.filter(o=>o.userData?.islandAnimal);
-      if(animals.length<2){
-        if(!animals.some(o=>o.userData.animalSpecies==='chicken')) createIslandAnimal('chicken',-2.8,-2.2);
-        if(placedBlocks.filter(o=>o.userData?.islandAnimal&&o.userData.animalSpecies==='chicken').length<2) createIslandAnimal('chicken',-1.3,-2.2);
+      let animals=placedBlocks.filter(o=>o.userData?.islandAnimal);
+      // Au premier démarrage, l'île reçoit exactement deux animaux de la même espèce.
+      // Si une sauvegarde contient déjà un animal unique, son espèce est conservée.
+      const starterSpecies=['chicken','rabbit','sheep','duck','deer'];
+      if(animals.length===0){
+        const species=starterSpecies[Math.floor(Math.random()*starterSpecies.length)];
+        createIslandAnimal(species,-1.7,-2.1);
+        createIslandAnimal(species,1.7,-2.1);
+      }else if(animals.length===1){
+        const species=animals[0].userData.animalSpecies||'chicken';
+        createIslandAnimal(species,animals[0].position.x+1.4,animals[0].position.z);
       }
-      const starterWildlife=[['rabbit',-5.2,2.4],['sheep',4.8,-2.5],['duck',-4.6,-4.2],['deer',5.4,4.2]];
-      for(const [species,x,z] of starterWildlife) if(!placedBlocks.some(o=>o.userData?.islandAnimal&&o.userData.animalSpecies===species)) createIslandAnimal(species,x,z);
+      animals=placedBlocks.filter(o=>o.userData?.islandAnimal);
       for(const animal of animals){const a=animal.userData;if(a.animalStage==='baby'){const duration=speciesGrowthSeconds('animal',a.animalSpecies);if(a.growthSeconds!==duration){a.growthStartedAt=Date.now()-Math.max(0,Math.min(1,a.growth||0))*duration*1000;a.growthSeconds=duration;}else if(!Number.isFinite(a.growthStartedAt))a.growthStartedAt=Date.now()-Math.max(0,Math.min(1,a.growth||0))*duration*1000;}}
       const plants=placedBlocks.filter(o=>o.userData?.islandPlant);
       for(const plant of plants){const p=plant.userData;const duration=speciesGrowthSeconds('plant',p.plantSpecies);if(p.growthSeconds!==duration){p.growthStartedAt=Date.now()-Math.max(0,Math.min(1,p.growth||0))*duration*1000;p.growthSeconds=duration;}else if(!Number.isFinite(p.growthStartedAt))p.growthStartedAt=Date.now()-Math.max(0,Math.min(1,p.growth||0))*duration*1000;}
