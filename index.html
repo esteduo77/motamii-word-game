@@ -2508,10 +2508,18 @@
       block(avatar, 0, -.12, 0, 1.05, .12, .9, platformMaterial, false);
       avatar.userData.avatarParts = {
         shirt:block(avatar, 0, .48, 0, .62, .72, .38, shirtMaterial),
-        skin:[block(avatar, 0, 1.04, 0, .48, .48, .45, skinMaterial),block(avatar, -.39, .5, 0, .2, .62, .22, skinMaterial),block(avatar, .39, .5, 0, .2, .62, .22, skinMaterial)],
+        skin:[block(avatar, 0, 1.04, 0, .48, .48, .45, skinMaterial),block(avatar, -.39, .5, 0, .2, .62, .22, skinMaterial),block(avatar, .39, .5, 0, .2, .62, .22, skinMaterial),block(avatar, 0, .76, 0, .18, .16, .20, skinMaterial)],
         pants:[block(avatar, -.16, -.01, 0, .22, .58, .25, pantsMaterial),block(avatar, .16, -.01, 0, .22, .58, .25, pantsMaterial)],
-        hat:block(avatar, 0, 1.32, 0, .58, .14, .56, darkMaterial)
+        hat:block(avatar, 0, 1.32, 0, .58, .14, .56, darkMaterial),
+        shoes:[block(avatar, -.16, -.31, .045, .27, .16, .38, darkMaterial),block(avatar, .16, -.31, .045, .27, .16, .38, darkMaterial)]
       };
+      const eyeMaterial = new THREE.MeshStandardMaterial({ color:0x202a32, roughness:.8 });
+      const mouthMaterial = new THREE.MeshStandardMaterial({ color:0x8e5148, roughness:.9 });
+      for (const x of [-.105,.105]) {
+        block(avatar, x, 1.09, .232, .065, .075, .025, eyeMaterial, false);
+        block(avatar, x, 1.185, .232, .085, .025, .025, darkMaterial, false);
+      }
+      block(avatar, 0, .945, .236, .13, .035, .025, mouthMaterial, false);
       applyAvatarAppearance(avatar, style || avatarStyleDefaults);
       return avatar;
     }
@@ -2837,11 +2845,19 @@
     player = new THREE.Group(); island.add(player);
     const skin = mat(avatarStyle.skin), shirt = mat(avatarStyle.shirt), pants = mat(avatarStyle.pants), dark = mat(0x263344);
     const avatarParts = {
-      skin:[block(player, 0, 1.48, 0, .48, .48, .45, skin),block(player, -.39, .95, 0, .2, .62, .22, skin),block(player, .39, .95, 0, .2, .62, .22, skin)],
+      skin:[block(player, 0, 1.48, 0, .48, .48, .45, skin),block(player, -.39, .95, 0, .2, .62, .22, skin),block(player, .39, .95, 0, .2, .62, .22, skin),block(player, 0, 1.20, 0, .18, .16, .20, skin)],
       shirt:block(player, 0, .92, 0, .62, .72, .38, shirt),
       pants:[block(player, -.16, .43, 0, .22, .58, .25, pants),block(player, .16, .43, 0, .22, .58, .25, pants)],
-      hat:block(player, 0, 1.79, 0, .58, .14, .56, dark)
+      hat:block(player, 0, 1.79, 0, .58, .14, .56, dark),
+      shoes:[block(player, -.16, .13, .045, .27, .16, .38, dark),block(player, .16, .13, .045, .27, .16, .38, dark)]
     };
+    // Visage lisible de face : yeux, sourcils et sourire en petits blocs.
+    const eyeMaterial = mat(0x202a32), mouthMaterial = mat(0x8e5148);
+    for (const x of [-.105,.105]) {
+      block(player, x, 1.53, .232, .065, .075, .025, eyeMaterial, false);
+      block(player, x, 1.625, .232, .085, .025, .025, dark, false);
+    }
+    block(player, 0, 1.385, .236, .13, .035, .025, mouthMaterial, false);
     player.userData.avatarParts = avatarParts;
     player.position.set(0, .2, 2);
 
