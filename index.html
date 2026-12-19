@@ -466,6 +466,17 @@
             <strong>🛡️ Modération Motamii</strong>
             <p id="moderationStatus" role="status">Vérification des droits…</p>
             <button id="moderationRefresh" type="button">Actualiser les signalements</button>
+            <h4 style="margin:12px 0 6px">Contestations des joueurs</h4>
+            <div id="moderationAppealList" style="display:grid;gap:6px"></div>
+            <section id="moderationAppealCase" hidden style="margin-top:10px;padding:10px;background:#fff;border-radius:9px">
+              <strong id="moderationAppealTitle">Contestation</strong>
+              <p id="moderationAppealMessage"></p>
+              <label for="moderationAppealStatus">Décision</label>
+              <select id="moderationAppealStatus"><option value="under_review">En cours d’examen</option><option value="accepted">Acceptée</option><option value="rejected">Refusée</option></select>
+              <label for="moderationAppealNote">Réponse au joueur</label>
+              <textarea id="moderationAppealNote" maxlength="800" rows="3" placeholder="Explique la décision de façon claire et respectueuse."></textarea>
+              <button id="moderationAppealSave" type="button">Envoyer la réponse</button>
+            </section>
             <div id="moderationReportList" style="display:grid;gap:6px;margin-top:8px"></div>
             <section id="moderationCase" hidden style="margin-top:10px;padding:10px;background:#fff;border-radius:9px">
               <strong id="moderationCaseTitle">Dossier</strong>
@@ -781,6 +792,42 @@
       });
     }
 
+    let moderationSelectedAppealId = null;
+    async function refreshModerationAppeals() {
+      const list = document.getElementById('moderationAppealList');
+      const detail = document.getElementById('moderationAppealCase');
+      list.replaceChildren();
+      const {data,error}=await supabase.from('motamii_sanction_appeals')
+        .select('id,user_id,sanction_id,message,status,created_at')
+        .order('created_at',{ascending:false}).limit(50);
+      if(error){moderationStatus.textContent='Chargement des contestations impossible : '+error.message;return;}
+      if(!data.length){list.textContent='Aucune contestation.';return;}
+      data.forEach(item=>{
+        const b=document.createElement('button');b.type='button';
+        b.style.cssText='padding:9px;text-align:left;border:1px solid #9ab5c2;border-radius:8px;background:#fff;color:#17364a;';
+        b.textContent=new Date(item.created_at).toLocaleString('fr-FR')+' · '+item.status+' · compte '+item.user_id.slice(0,8);
+        b.addEventListener('click',()=>{
+          moderationSelectedAppealId=item.id;detail.hidden=false;
+          document.getElementById('moderationAppealTitle').textContent='Contestation · compte '+item.user_id.slice(0,8);
+          document.getElementById('moderationAppealMessage').textContent=item.message;
+          document.getElementById('moderationAppealStatus').value=item.status;
+          document.getElementById('moderationAppealNote').value='';
+        });
+        list.appendChild(b);
+      });
+    }
+    document.getElementById('moderationAppealSave').addEventListener('click',async()=>{
+      if(!moderationSelectedAppealId||!motamiiUser)return;
+      const status=document.getElementById('moderationAppealStatus').value;
+      const note=document.getElementById('moderationAppealNote').value.trim();
+      if(!note){moderationStatus.textContent='Ajoute une réponse avant de traiter la contestation.';return;}
+      const {error}=await supabase.from('motamii_sanction_appeals').update({
+        status,moderator_note:note,reviewed_by:motamiiUser.id,reviewed_at:new Date().toISOString()
+      }).eq('id',moderationSelectedAppealId);
+      moderationStatus.textContent=error?'Réponse non enregistrée : '+error.message:'Réponse envoyée au dossier.';
+      if(!error)await refreshModerationAppeals();
+    });
+
     async function loadModerationDashboard() {
       moderationPanel.hidden = true;
       if (!motamiiUser) return;
@@ -790,6 +837,7 @@
       moderationPanel.hidden = false;
       moderationStatus.textContent = 'Accès modérateur actif · rôle : ' + data.role;
       await refreshModerationReports();
+      await refreshModerationAppeals();
     }
 
     document.getElementById('moderationRefresh').addEventListener('click', refreshModerationReports);
@@ -804,6 +852,7 @@
       }).eq('id', moderationSelectedReportId);
       moderationStatus.textContent = error ? 'Décision non enregistrée : ' + error.message : 'Décision enregistrée.';
       if (!error) await refreshModerationReports();
+      if (!error) await refreshModerationAppeals();
     });
 
     const sanctionArea = document.getElementById('sanctionArea');
