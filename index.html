@@ -4191,16 +4191,60 @@
           cone.rotation.z=Math.PI;cone.castShadow=true;g.add(cone);
         }
       } else if (species === 'palm') {
-        // Couronne de palmes en segments allongés autour du sommet.
-        const palmLeaf = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x398b55,'foliage'), roughness:1 });
-        for(let i=0;i<7;i++) {
-          const angle=i*Math.PI*2/7;
-          const frond=new THREE.Mesh(new THREE.BoxGeometry(.78*scale,.09*scale,.2*scale),palmLeaf);
-          frond.position.set(Math.cos(angle)*.34*scale,trunkHeight*scale,Math.sin(angle)*.34*scale);
-          frond.rotation.y=-angle; frond.rotation.z=-.24; g.add(frond);
+        // Palmes tropicales rayonnantes : nervure courbe, folioles indépendantes et retombantes.
+        const palmLeaf = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x398b55,'foliage'), roughness:1, side:THREE.DoubleSide });
+        const palmLight = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x55a968,'foliage'), roughness:1, side:THREE.DoubleSide });
+        const rachisMat = new THREE.MeshStandardMaterial({color:0x9a7847,roughness:1});
+        const frondCount=9;
+        for(let frondIndex=0;frondIndex<frondCount;frondIndex++) {
+          const angle=frondIndex*Math.PI*2/frondCount+.16;
+          const length=(1.02+(frondIndex%3)*.10)*scale;
+          const side=new THREE.Vector3(-Math.sin(angle),0,Math.cos(angle));
+          const pointAt=t=>new THREE.Vector3(Math.cos(angle)*length*t,
+            (trunkHeight-.08- .52*t*t)*scale,
+            Math.sin(angle)*length*t);
+          // Nervure centrale segmentée pour suivre la courbure naturelle de la palme.
+          for(let segment=0;segment<10;segment++) {
+            const a=pointAt(segment/10),b=pointAt((segment+1)/10);
+            const delta=b.clone().sub(a),mid=a.clone().add(b).multiplyScalar(.5);
+            const rib=new THREE.Mesh(new THREE.CylinderGeometry(.012*scale,.018*scale,delta.length(),5),rachisMat);
+            rib.position.copy(mid);rib.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+            rib.castShadow=true;g.add(rib);
+          }
+          // Folioles en lames effilées, alternées de chaque côté de la nervure.
+          for(let pair=1;pair<=10;pair++) {
+            const t=pair/11,base=pointAt(t),tipT=Math.min(.99,t+.13);
+            const bladeLength=(.27*(1-t*.42)+(pair%3)*.012)*scale;
+            for(const sign of [-1,1]) {
+              const root=base.clone().addScaledVector(side,sign*.012*scale);
+              const tip=pointAt(tipT).addScaledVector(side,sign*bladeLength);
+              tip.y-=.10*scale;
+              const middle=root.clone().lerp(tip,.53).addScaledVector(side,sign*.035*scale);
+              const width=.047*scale*(1-t*.35);
+              const vertices=[
+                root.x,root.y,root.z,
+                middle.x+side.x*width,middle.y,middle.z+side.z*width,
+                middle.x-side.x*width,middle.y,middle.z-side.z*width,
+                tip.x,tip.y,tip.z
+              ];
+              const geometry=new THREE.BufferGeometry();
+              geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+              geometry.setIndex([0,1,3,0,3,2]);geometry.computeVertexNormals();
+              const leaflet=new THREE.Mesh(geometry,(pair+frondIndex)%4===0?palmLight:palmLeaf);
+              leaflet.castShadow=true;leaflet.receiveShadow=true;g.add(leaflet);
+            }
+          }
         }
-        const crown=new THREE.Mesh(new THREE.SphereGeometry(.22*scale,6,5),leaf2);
-        crown.position.y=trunkHeight*scale; g.add(crown);
+        // Cœur de la couronne et noix de coco groupées sous les palmes.
+        const crown=new THREE.Mesh(new THREE.SphereGeometry(.19*scale,9,7),leaf2);
+        crown.position.y=trunkHeight*scale; crown.castShadow=true;g.add(crown);
+        const coconutMat=new THREE.MeshStandardMaterial({color:0x765034,roughness:1});
+        for(let nut=0;nut<3;nut++) {
+          const angle=nut*Math.PI*2/3+.5;
+          const coconut=new THREE.Mesh(new THREE.SphereGeometry(.085*scale,8,6),coconutMat);
+          coconut.scale.set(1,.82,1);coconut.position.set(Math.cos(angle)*.15*scale,(trunkHeight-.18)*scale,Math.sin(angle)*.15*scale);
+          coconut.castShadow=true;g.add(coconut);
+        }
       } else {
         // Houppier de chêne organique : masses foliaires irrégulières plutôt qu'un cube unique.
         const crownClusters=[
