@@ -4705,12 +4705,12 @@
       } else buildStatus.textContent='Aucune touche cette fois. La météo et la saison influencent les poissons présents.';
     });
     // Écosystème de départ : animaux voxel et végétaux persistants.
-    const animalSpeciesNames = { chicken:'Poule', rabbit:'Lapin' };
+    const animalSpeciesNames = { chicken:'Poule', rabbit:'Lapin', sheep:'Mouton', duck:'Canard', deer:'Cerf' };
     const plantSpeciesNames = { tomato:'Tomate', flower:'Fleur' };
     // Durées indicatives inspirées des cycles biologiques réels, en temps écoulé réel.
     // 1 jour de croissance = 24 heures réelles ; la progression continue hors connexion.
     const REAL_DAY_SECONDS = 24 * 60 * 60;
-    const animalGrowthDays = { chicken:150, rabbit:180 };
+    const animalGrowthDays = { chicken:150, rabbit:180, sheep:180, duck:70, deer:730 };
     const plantGrowthDays = { tomato:80, flower:60 };
     const cropGrowthDays = { wheat:120, tomato:90, pumpkin:120, sugarcane:365, carrot:80 };
     function speciesGrowthSeconds(kind,species){
@@ -4730,20 +4730,36 @@
     function createIslandAnimal(species,x,z,stage='adult',growth=1){
       const animal=new THREE.Group(); animal.position.set(x,.2,z);
       const baby=stage==='baby', scale=baby?.48:1;
-      const bodyColor=species==='chicken'?0xf1e4c5:0xb98a62;
-      addEcosystemVoxel(animal,0,.48,0,.62,.48,.78,bodyColor);
-      addEcosystemVoxel(animal,0,.78,.28,.42,.42,.42,bodyColor);
-      addEcosystemVoxel(animal,-.13,.83,.49,.055,.07,.035,0x20252a);
-      addEcosystemVoxel(animal,.13,.83,.49,.055,.07,.035,0x20252a);
-      if(species==='chicken'){
-        addEcosystemVoxel(animal,0,1.04,.28,.13,.16,.13,0xd94a3d);
+      const bodyColor=species==='chicken'?0xf1e4c5:species==='rabbit'?0xb98a62:species==='sheep'?0xe8e2d5:species==='duck'?0xe6c34e:0x9a7048;
+      const bodyLength=species==='deer'?.95:.78;
+      addEcosystemVoxel(animal,0,.48,0,.62,.48,bodyLength,bodyColor);
+      addEcosystemVoxel(animal,0,.78,bodyLength*.36,.42,.42,.42,bodyColor);
+      addEcosystemVoxel(animal,-.13,.83,bodyLength*.57,.055,.07,.035,0x20252a);
+      addEcosystemVoxel(animal,.13,.83,bodyLength*.57,.055,.07,.035,0x20252a);
+      if(species==='chicken'||species==='duck'){
+        addEcosystemVoxel(animal,0,1.04,.28,.13,.16,.13,species==='duck'?0xe7a12d:0xd94a3d);
         addEcosystemVoxel(animal,0,.72,.54,.16,.08,.2,0xe5a52f);
         for(const lx of [-.2,.2]) addEcosystemVoxel(animal,lx,.18,0,.09,.32,.1,0xd99a32);
-      }else{
-        addEcosystemVoxel(animal,-.12,1.13,.23,.12,.48,.13,0xb98a62);
-        addEcosystemVoxel(animal,.12,1.13,.23,.12,.48,.13,0xb98a62);
+        if(species==='duck') addEcosystemVoxel(animal,0,.72,.68,.22,.07,.2,0xe99a28);
+      }else if(species==='rabbit'){
+        addEcosystemVoxel(animal,-.12,1.13,.23,.12,.48,.13,bodyColor);
+        addEcosystemVoxel(animal,.12,1.13,.23,.12,.48,.13,bodyColor);
+        addEcosystemVoxel(animal,0,.42,-.45,.22,.22,.22,0xf4eee5);
         for(const lx of [-.2,.2]) addEcosystemVoxel(animal,lx,.18,0,.12,.3,.13,0x806044);
+      }else if(species==='sheep'){
+        for(const [sx,sz] of [[-.25,-.2],[.25,-.2],[-.25,.2],[.25,.2],[0,0]]) addEcosystemVoxel(animal,sx,.78,sz,.34,.34,.34,0xf7f3e9);
+        addEcosystemVoxel(animal,0,.18,0,.13,.3,.13,0x51483e);
+        for(const lx of [-.2,.2]) addEcosystemVoxel(animal,lx,.18,.2,.1,.3,.1,0x51483e);
+      }else{
+        addEcosystemVoxel(animal,-.12,1.13,.23,.1,.48,.1,bodyColor);
+        addEcosystemVoxel(animal,.12,1.13,.23,.1,.48,.1,bodyColor);
+        addEcosystemVoxel(animal,-.12,1.4,.23,.07,.28,.07,0x806044);
+        addEcosystemVoxel(animal,.12,1.4,.23,.07,.28,.07,0x806044);
+        for(const lx of [-.2,.2]) addEcosystemVoxel(animal,lx,.18,0,.12,.38,.13,0x51483e);
       }
+      animal.userData.walkPhase=Math.random()*Math.PI*2;
+      animal.userData.wanderTarget={x:x+(Math.random()-.5)*3,z:z+(Math.random()-.5)*3};
+      animal.userData.wanderWait=1+Math.random()*3;
       animal.scale.setScalar(scale);
       animal.userData.islandAnimal=true; animal.userData.animalSpecies=species;
       animal.userData.animalStage=stage; animal.userData.growth=baby?growth:1;
@@ -4774,6 +4790,8 @@
         if(!animals.some(o=>o.userData.animalSpecies==='chicken')) createIslandAnimal('chicken',-2.8,-2.2);
         if(placedBlocks.filter(o=>o.userData?.islandAnimal&&o.userData.animalSpecies==='chicken').length<2) createIslandAnimal('chicken',-1.3,-2.2);
       }
+      const starterWildlife=[['rabbit',-5.2,2.4],['sheep',4.8,-2.5],['duck',-4.6,-4.2],['deer',5.4,4.2]];
+      for(const [species,x,z] of starterWildlife) if(!placedBlocks.some(o=>o.userData?.islandAnimal&&o.userData.animalSpecies===species)) createIslandAnimal(species,x,z);
       for(const animal of animals){const a=animal.userData;if(a.animalStage==='baby'){const duration=speciesGrowthSeconds('animal',a.animalSpecies);if(a.growthSeconds!==duration){a.growthStartedAt=Date.now()-Math.max(0,Math.min(1,a.growth||0))*duration*1000;a.growthSeconds=duration;}else if(!Number.isFinite(a.growthStartedAt))a.growthStartedAt=Date.now()-Math.max(0,Math.min(1,a.growth||0))*duration*1000;}}
       const plants=placedBlocks.filter(o=>o.userData?.islandPlant);
       for(const plant of plants){const p=plant.userData;const duration=speciesGrowthSeconds('plant',p.plantSpecies);if(p.growthSeconds!==duration){p.growthStartedAt=Date.now()-Math.max(0,Math.min(1,p.growth||0))*duration*1000;p.growthSeconds=duration;}else if(!Number.isFinite(p.growthStartedAt))p.growthStartedAt=Date.now()-Math.max(0,Math.min(1,p.growth||0))*duration*1000;}
@@ -6636,6 +6654,24 @@
       }
       for(const treeGroup of windAffectedObjects){
         if(treeGroup.group?.userData.growingTree){const treeData=treeGroup.group.userData;if(!Number.isFinite(treeData.growthStartedAt))treeData.growthStartedAt=Date.now()-Math.max(0,Math.min(1,treeData.growth||0))*5*365*REAL_DAY_SECONDS*1000;const growth=Math.min(1,Math.max(0,(Date.now()-treeData.growthStartedAt)/(5*365*REAL_DAY_SECONDS*1000)));treeData.growth=growth;treeGroup.group.scale.setScalar(.35+growth*.65);}
+      }
+      // Déplacements autonomes : chaque animal choisit une destination, se promène et évite les bords.
+      for(const animal of placedBlocks){
+        const a=animal.userData;if(!a?.islandAnimal)continue;
+        if(!a.wanderTarget)a.wanderTarget={x:animal.position.x,z:animal.position.z};
+        a.wanderWait=Math.max(0,(a.wanderWait||0)-dt);
+        const dx=a.wanderTarget.x-animal.position.x,dz=a.wanderTarget.z-animal.position.z,dist=Math.hypot(dx,dz);
+        if(dist<.22||a.wanderWait<=0&&dist<.6){
+          a.wanderTarget={x:(Math.random()-.5)*10,z:(Math.random()-.5)*10};
+          a.wanderWait=2+Math.random()*5;
+        }else if(dist>.12){
+          const speed=a.animalSpecies==='deer'?1.05:a.animalSpecies==='rabbit'?.82:.48;
+          const step=Math.min(dist,speed*dt);
+          animal.position.x+=dx/dist*step;animal.position.z+=dz/dist*step;
+          const heading=Math.atan2(dx,dz);let turn=heading-animal.rotation.y;turn=Math.atan2(Math.sin(turn),Math.cos(turn));animal.rotation.y+=turn*Math.min(1,dt*5);
+          a.walkPhase=(a.walkPhase||0)+dt*speed*9;
+          animal.position.y=.2+Math.abs(Math.sin(a.walkPhase))*.025;
+        }else animal.position.y=.2;
       }
       if (roomChannelSubscribed) {
         networkPresenceTimer += dt;
