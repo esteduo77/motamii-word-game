@@ -6179,8 +6179,54 @@
             block(crop, sx, .55, sz, .17, .08, .17, cropLight);
           }
         } else if (selectedMaterial === 'carrot') {
-          block(crop, 0, .38, 0, .38, .32, .38, cropGreen);
-          block(crop, 0, .2, 0, .14, .3, .14, carrotOrange);
+          // Racine pivotante orange, avec collet, fines radicelles et feuillage découpé.
+          const rootMat=new THREE.MeshStandardMaterial({color:0xe9872d,roughness:.86});
+          const rootLight=new THREE.MeshStandardMaterial({color:0xf5a34b,roughness:.82});
+          const leafMat=new THREE.MeshStandardMaterial({color:0x568b3d,roughness:.92,side:THREE.DoubleSide});
+          const leafLight=new THREE.MeshStandardMaterial({color:0x78a94e,roughness:.9,side:THREE.DoubleSide});
+          const root=new THREE.Mesh(new THREE.ConeGeometry(.115,.40,18,5),rootMat);
+          root.position.set(0,-.035,0);root.rotation.z=Math.PI;root.castShadow=true;root.receiveShadow=true;crop.add(root);
+          const crown=new THREE.Mesh(new THREE.SphereGeometry(.105,16,10),rootLight);
+          crown.scale.set(1,.38,1);crown.position.y=.155;crown.castShadow=true;crop.add(crown);
+          // Quelques sillons longitudinaux très discrets sur la racine.
+          for(let ridge=0;ridge<7;ridge++){
+            const a=ridge*Math.PI*2/7;
+            const curve=new THREE.CatmullRomCurve3([
+              new THREE.Vector3(Math.cos(a)*.098,.12,Math.sin(a)*.098),
+              new THREE.Vector3(Math.cos(a)*.065,-.015,Math.sin(a)*.065),
+              new THREE.Vector3(Math.cos(a)*.025,-.16,Math.sin(a)*.025)
+            ]);
+            crop.add(new THREE.Mesh(new THREE.TubeGeometry(curve,10,.0025,4,false),rootLight));
+          }
+          for(let leafIndex=0;leafIndex<8;leafIndex++){
+            const angle=leafIndex*Math.PI*2/8+.18;
+            const length=.42+(leafIndex%3)*.075;
+            const dx=Math.cos(angle),dz=Math.sin(angle);
+            const stemCurve=new THREE.CatmullRomCurve3([
+              new THREE.Vector3(dx*.025,.17,dz*.025),
+              new THREE.Vector3(dx*.11,.30,dz*.11),
+              new THREE.Vector3(dx*length,.17+(leafIndex%2)*.035,dz*length)
+            ]);
+            const petiole=new THREE.Mesh(new THREE.TubeGeometry(stemCurve,12,.009,5,false),leafMat);
+            petiole.castShadow=true;crop.add(petiole);
+            // Petites folioles alternées donnent au feuillage son aspect finement découpé.
+            for(let segment=1;segment<=5;segment++){
+              const t=segment/6;
+              const px=dx*(.11+length*.72*t),pz=dz*(.11+length*.72*t);
+              const side=segment%2?1:-1;
+              const blade=new THREE.Mesh(new THREE.SphereGeometry(1,10,7),segment%2?leafMat:leafLight);
+              blade.scale.set(.105*(1-t*.35),.012,.027);
+              blade.position.set(px-dz*side*.045,.245-t*.055,pz+dx*side*.045);
+              blade.rotation.y=angle+side*.65;blade.rotation.z=side*.16;blade.castShadow=true;crop.add(blade);
+              const opposite=new THREE.Mesh(new THREE.SphereGeometry(1,10,7),leafMat);
+              opposite.scale.set(.09*(1-t*.3),.01,.023);
+              opposite.position.set(px+dz*side*.04,.245-t*.055,pz-dx*side*.04);
+              opposite.rotation.y=angle-side*.65;opposite.rotation.z=-side*.14;crop.add(opposite);
+            }
+            const tip=new THREE.Mesh(new THREE.SphereGeometry(1,10,7),leafLight);
+            tip.scale.set(.12,.009,.022);tip.position.set(dx*length,.17+(leafIndex%2)*.035,dz*length);
+            tip.rotation.y=angle;crop.add(tip);
+          }
         }
         crop.userData.playerPlaced = true;
         crop.userData.crop = true;
