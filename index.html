@@ -160,7 +160,7 @@
         <option value="east" selected>Est — tempéré</option>
         <option value="west">Ouest — sec</option>
       </select>
-      <span id="weatherLocationInfo" style="display:block;font-size:10px;color:#456477;padding-top:3px">Météo réelle · recherche de la capitale…</span>
+      <span id="weatherLocationInfo" style="display:block;font-size:10px;color:#456477;padding-top:3px">Météo réelle · position du bateau…</span>
       <span id="weatherInfo">Météo : chargement…</span>
        <button id="thunderSoundToggle" type="button" aria-pressed="false" style="display:block;margin-top:5px;padding:4px 8px;border:1px solid #8aa8b8;border-radius:8px;background:#ffffffb8;color:#28485a;font-size:10px;cursor:pointer">🔇 Tonnerre désactivé</button>
       <span id="dayNightInfo">☀️ Jour · 12:00</span>
@@ -2408,57 +2408,12 @@
       island.add(c); clouds.push(c);
     }
 
-    // Météo réelle de la capitale du pays détecté depuis la langue/région du navigateur.
-    // Aucune géolocalisation précise ni permission de position n'est demandée.
+    // Météo réelle à la position du bateau du joueur (l'île qui navigue).
+    // Aucune géolocalisation ni pays du joueur n'est utilisé : seule la position dans le jeu compte.
     const regionSelect = document.getElementById('regionSelect');
     const weatherInfo = document.getElementById('weatherInfo');
     const weatherLocationInfo = document.getElementById('weatherLocationInfo');
     let liveWeather = null;
-    let capitalUtcOffsetSeconds = null;
-    let playerCapitalApplied = false;
-    let capitalDisplayName = '';
-    const countryCapitals = {
-      FR:['France','Paris',48.8566,2.3522], BE:['Belgique','Bruxelles',50.8503,4.3517],
-      CH:['Suisse','Berne',46.9480,7.4474], LU:['Luxembourg','Luxembourg',49.6116,6.1319],
-      MC:['Monaco','Monaco',43.7384,7.4246], DE:['Allemagne','Berlin',52.5200,13.4050],
-      ES:['Espagne','Madrid',40.4168,-3.7038], PT:['Portugal','Lisbonne',38.7223,-9.1393],
-      IT:['Italie','Rome',41.9028,12.4964], GB:['Royaume-Uni','Londres',51.5072,-0.1276],
-      IE:['Irlande','Dublin',53.3498,-6.2603], NL:['Pays-Bas','Amsterdam',52.3676,4.9041],
-      AT:['Autriche','Vienne',48.2082,16.3738], PL:['Pologne','Varsovie',52.2297,21.0122],
-      CZ:['Tchéquie','Prague',50.0755,14.4378], SK:['Slovaquie','Bratislava',48.1486,17.1077],
-      HU:['Hongrie','Budapest',47.4979,19.0402], RO:['Roumanie','Bucarest',44.4268,26.1025],
-      BG:['Bulgarie','Sofia',42.6977,23.3219], GR:['Grèce','Athènes',37.9838,23.7275],
-      SE:['Suède','Stockholm',59.3293,18.0686], NO:['Norvège','Oslo',59.9139,10.7522],
-      DK:['Danemark','Copenhague',55.6761,12.5683], FI:['Finlande','Helsinki',60.1699,24.9384],
-      IS:['Islande','Reykjavik',64.1466,-21.9426], UA:['Ukraine','Kyiv',50.4501,30.5234],
-      US:['États-Unis','Washington',38.9072,-77.0369], CA:['Canada','Ottawa',45.4215,-75.6972],
-      MX:['Mexique','Mexico',19.4326,-99.1332], BR:['Brésil','Brasília',-15.7939,-47.8828],
-      AR:['Argentine','Buenos Aires',-34.6037,-58.3816], CL:['Chili','Santiago',-33.4489,-70.6693],
-      CO:['Colombie','Bogotá',4.7110,-74.0721], PE:['Pérou','Lima',-12.0464,-77.0428],
-      MA:['Maroc','Rabat',34.0209,-6.8416], DZ:['Algérie','Alger',36.7538,3.0588],
-      TN:['Tunisie','Tunis',36.8065,10.1815], SN:['Sénégal','Dakar',14.7167,-17.4677],
-      CI:['Côte d’Ivoire','Yamoussoukro',6.8276,-5.2893], CM:['Cameroun','Yaoundé',3.8480,11.5021],
-      NG:['Nigeria','Abuja',9.0765,7.3986], KE:['Kenya','Nairobi',-1.2921,36.8219],
-      ZA:['Afrique du Sud','Pretoria',-25.7479,28.2293], EG:['Égypte','Le Caire',30.0444,31.2357],
-      TR:['Turquie','Ankara',39.9334,32.8597], RU:['Russie','Moscou',55.7558,37.6173],
-      IN:['Inde','New Delhi',28.6139,77.2090], PK:['Pakistan','Islamabad',33.6844,73.0479],
-      BD:['Bangladesh','Dacca',23.8103,90.4125], CN:['Chine','Pékin',39.9042,116.4074],
-      JP:['Japon','Tokyo',35.6762,139.6503], KR:['Corée du Sud','Séoul',37.5665,126.9780],
-      TH:['Thaïlande','Bangkok',13.7563,100.5018], VN:['Viêt Nam','Hanoï',21.0278,105.8342],
-      SG:['Singapour','Singapour',1.3521,103.8198], MY:['Malaisie','Kuala Lumpur',3.1390,101.6869],
-      ID:['Indonésie','Jakarta',-6.2088,106.8456], PH:['Philippines','Manille',14.5995,120.9842],
-      AU:['Australie','Canberra',-35.2809,149.1300], NZ:['Nouvelle-Zélande','Wellington',-41.2866,174.7756],
-      SA:['Arabie saoudite','Riyad',24.7136,46.6753], AE:['Émirats arabes unis','Abou Dabi',24.4539,54.3773],
-      QA:['Qatar','Doha',25.2854,51.5310], IL:['Israël','Jérusalem',31.7683,35.2137]
-    };
-    function getBrowserCountryCode() {
-      const locales = [...(navigator.languages || []), navigator.language || ''];
-      for (const locale of locales) {
-        const match = String(locale).match(/[-_]([A-Z]{2})(?:$|[-_])/i);
-        if (match && countryCapitals[match[1].toUpperCase()]) return match[1].toUpperCase();
-      }
-      return null;
-    }
     function weatherDescription(code) {
       if (code === 0) return ['☀️','ciel dégagé','clair'];
       if (code === 1) return ['🌤️','peu nuageux','clair'];
@@ -2597,9 +2552,9 @@
     }
     refreshGlobalWeather();
     setInterval(refreshGlobalWeather,30*60*1000);
-    // Vent réel mesuré aux coordonnées actuelles de l'île, distinct de la météo de la capitale.
+    // Vent réel mesuré aux coordonnées actuelles de l'île, à la position du bateau.
     let liveIslandWind = null;
-    let islandWindRequestPending = false;
+    let boatWeatherRequestPending = false;
     const islandWindStatus = document.getElementById('islandWindStatus');
     const islandWindArrow = document.getElementById('islandWindArrow');
     const islandWindPushLabel = document.getElementById('islandWindPushLabel');
@@ -2612,38 +2567,98 @@
       islandWindMeterFill.style.width = Math.min(100, liveIslandWind.speedKmh / 80 * 100) + '%';
       islandWindArrow.setAttribute('aria-label', 'Poussée du vent vers ' + windDirectionName(pushBearing));
     }
-    async function refreshIslandWind() {
-      if (islandWindRequestPending) return;
-      islandWindRequestPending = true;
+    // Météo et vent réels à la position du bateau, rafraîchis quand il navigue.
+    const BOAT_WEATHER_REFRESH_MS = 10 * 60 * 1000;
+    const BOAT_WEATHER_MIN_INTERVAL_MS = 60 * 1000;
+    const BOAT_WEATHER_MOVE_THRESHOLD_DEG = 1.5;
+    let lastBoatWeatherPoint = null;
+    let lastBoatWeatherAttempt = 0;
+    function boatPositionDegrees() {
       const latitude = playerIslandLatitude * 180 / Math.PI;
-      const longitude = playerIslandLongitude * 180 / Math.PI;
+      const longitude = ((playerIslandLongitude * 180 / Math.PI + 540) % 360) - 180;
+      return { latitude, longitude };
+    }
+    function formatBoatCoordinates(point) {
+      return Math.abs(point.latitude).toFixed(1) + '° ' + (point.latitude >= 0 ? 'N' : 'S') + ', ' +
+        Math.abs(point.longitude).toFixed(1) + '° ' + (point.longitude >= 0 ? 'E' : 'O');
+    }
+    function boatDistanceDegrees(a, b) {
+      const dLat = a.latitude - b.latitude;
+      const dLon = ((a.longitude - b.longitude + 540) % 360) - 180;
+      return Math.hypot(dLat, dLon * Math.cos(a.latitude * Math.PI / 180));
+    }
+    // Secours : cellule la plus proche de la grille météo mondiale déjà chargée.
+    function sampleGlobalGridAt(point) {
+      const payload = globalWeatherGridPayload;
+      if (!payload || !Array.isArray(payload.grid) || !Array.isArray(payload.latitudes) ||
+          !Array.isArray(payload.longitudes) || payload.grid.length !== payload.latitudes.length * payload.longitudes.length) return null;
+      const rows = payload.latitudes.length, cols = payload.longitudes.length;
+      const step = payload.resolutionDegrees || 5;
+      const row = Math.min(rows - 1, Math.max(0, Math.round((point.latitude - payload.latitudes[0]) / step)));
+      const col = ((Math.round((point.longitude - payload.longitudes[0]) / step) % cols) + cols) % cols;
+      return payload.grid[row * cols + col] || null;
+    }
+    function applyBoatWeather(current, point, sourceLabel) {
+      const speed = Number(current.wind_speed_10m), direction = Number(current.wind_direction_10m);
+      const temperature = Number(current.temperature_2m), code = Number(current.weather_code);
+      if (!Number.isFinite(speed) || !Number.isFinite(direction) ||
+          !Number.isFinite(temperature) || !Number.isFinite(code)) throw new Error('Données météo du bateau incomplètes');
+      liveIslandWind = {
+        speedKmh: Math.max(0, speed),
+        directionDegrees: ((direction % 360) + 360) % 360,
+        updatedAt: Date.now()
+      };
+      const [icon, description, type] = weatherDescription(code);
+      const wind = Math.round(liveIslandWind.speedKmh);
+      const precipitation = Math.max(0, Number(current.precipitation) || 0);
+      liveWeather = {
+        type: wind >= 45 && type === 'clair' ? 'vent' : type,
+        precipitation,
+        cloudCover: THREE.MathUtils.clamp((Number(current.cloud_cover) || 0) / 100, 0, 1),
+        windSpeed: wind,
+        windDirection: liveIslandWind.directionDegrees,
+        text: icon + ' ' + description + ' · ' + Math.round(temperature) + ' °C · vent ' + wind + ' km/h ' +
+          windDirectionName(liveIslandWind.directionDegrees) + ' · pluie ' + precipitation.toFixed(1) + ' mm'
+      };
+      weatherLocationInfo.textContent = 'Météo réelle · position du bateau (' + formatBoatCoordinates(point) + ')' + (sourceLabel ? ' · ' + sourceLabel : '');
+      islandWindStatus.textContent = '🌬️ Vent réel au bateau : ' + wind + ' km/h · ' +
+        windDirectionName(liveIslandWind.directionDegrees) + ' · actualisé';
+      lastBoatWeatherPoint = point;
+      updateIslandWindVisual();
+      updateWeatherDisplay();
+    }
+    async function refreshBoatWeather() {
+      if (boatWeatherRequestPending) return;
+      boatWeatherRequestPending = true;
+      lastBoatWeatherAttempt = Date.now();
+      const point = boatPositionDegrees();
       try {
-        const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + latitude.toFixed(3) +
-          '&longitude=' + longitude.toFixed(3) +
-          '&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=kmh&timezone=auto';
+        const url = '/api/boat-weather?latitude=' + point.latitude.toFixed(3) + '&longitude=' + point.longitude.toFixed(3);
         const response = await fetch(url, { cache:'no-store' });
-        if (!response.ok) throw new Error('Wind service ' + response.status);
+        if (!response.ok) throw new Error('Météo du bateau HTTP ' + response.status);
         const data = await response.json();
-        const current = data.current;
-        if (!current || !Number.isFinite(Number(current.wind_speed_10m)) ||
-            !Number.isFinite(Number(current.wind_direction_10m))) throw new Error('Wind data missing');
-        liveIslandWind = {
-          speedKmh: Math.max(0, Number(current.wind_speed_10m)),
-          directionDegrees: ((Number(current.wind_direction_10m) % 360) + 360) % 360,
-          updatedAt: Date.now()
-        };
-        islandWindStatus.textContent = '🌬️ Vent réel près de l’île : ' +
-          Math.round(liveIslandWind.speedKmh) + ' km/h · ' +
-          windDirectionName(liveIslandWind.directionDegrees) + ' · actualisé';
-        updateIslandWindVisual();
+        if (!data || !data.current) throw new Error('Météo courante absente');
+        applyBoatWeather(data.current, point, '');
       } catch (error) {
-        console.warn('Motamii island wind:', error);
-        islandWindStatus.textContent = liveIslandWind
-          ? '🌬️ Dernier vent connu : ' + Math.round(liveIslandWind.speedKmh) + ' km/h · actualisation indisponible'
-          : '🌬️ Vent réel indisponible · vitesse réduite';
+        console.warn('Motamii boat weather:', error);
+        const cell = sampleGlobalGridAt(point);
+        try {
+          if (!cell) throw new Error('Grille mondiale indisponible');
+          applyBoatWeather(cell, point, 'grille mondiale');
+        } catch (fallbackError) {
+          weatherLocationInfo.textContent = 'Météo réelle · position du bateau (' + formatBoatCoordinates(point) + ') · connexion météo indisponible';
+          islandWindStatus.textContent = liveIslandWind
+            ? '🌬️ Dernier vent connu : ' + Math.round(liveIslandWind.speedKmh) + ' km/h · actualisation indisponible'
+            : '🌬️ Vent réel indisponible · vitesse réduite';
+        }
       } finally {
-        islandWindRequestPending = false;
+        boatWeatherRequestPending = false;
       }
+    }
+    // Quand le bateau s'éloigne nettement du dernier point mesuré, la météo est rechargée.
+    function refreshBoatWeatherIfMoved() {
+      if (boatWeatherRequestPending || Date.now() - lastBoatWeatherAttempt < BOAT_WEATHER_MIN_INTERVAL_MS) return;
+      if (!lastBoatWeatherPoint || boatDistanceDegrees(boatPositionDegrees(), lastBoatWeatherPoint) >= BOAT_WEATHER_MOVE_THRESHOLD_DEG) refreshBoatWeather();
     }
     function getWindSpeedFactor(headingDegrees) {
       if (!liveIslandWind) return 0.25;
@@ -2654,52 +2669,6 @@
       return 0.2 + 0.8 * ((1 + Math.cos(difference)) / 2);
     }
 
-    async function refreshLiveWeather() {
-      const countryCode = getBrowserCountryCode();
-      const capital = countryCode ? countryCapitals[countryCode] : null;
-      if (!capital) {
-        weatherLocationInfo.textContent = 'Météo réelle indisponible · région du navigateur non reconnue';
-        return;
-      }
-      const [country, city, latitude, longitude] = capital;
-      weatherLocationInfo.textContent = 'Météo réelle · ' + city + ' (' + country + ')';
-      try {
-        const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + latitude + '&longitude=' + longitude + '&current=temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_direction_10m,cloud_cover,is_day&timezone=auto';
-        const response = await fetch(url, { cache:'no-store' });
-        if (!response.ok) throw new Error('Weather service ' + response.status);
-        const data = await response.json();
-        if (!data.current) throw new Error('Current weather missing');
-        const current = data.current;
-        if (Number.isFinite(data.utc_offset_seconds)) capitalUtcOffsetSeconds = data.utc_offset_seconds;
-        capitalDisplayName = city + ' · ' + country;
-        if (!playerCapitalApplied) {
-          // Place l'île au niveau de la capitale détectée (coordonnées publiques de la capitale uniquement).
-          playerIslandLatitude = latitude * Math.PI / 180;
-          playerIslandLongitude = longitude * Math.PI / 180;
-          playerCapitalApplied = true;
-          updatePlayerIslandSurface();
-          const capitalRegion = climateRegionAt(playerIslandLatitude, playerIslandLongitude);
-          regionSelect.value = capitalRegion;
-          setClimateRegion(capitalRegion);
-        }
-        refreshIslandWind();
-        const [icon, description, type] = weatherDescription(current.weather_code);
-        const wind = Math.round(current.wind_speed_10m || 0);
-        liveWeather = {
-          type: wind >= 45 && type === 'clair' ? 'vent' : type,
-          precipitation: Math.max(0, Number(current.precipitation) || 0),
-          cloudCover: THREE.MathUtils.clamp((Number(current.cloud_cover) || 0) / 100, 0, 1),
-          windSpeed: wind,
-          windDirection: Number(current.wind_direction_10m) || 0,
-          text: icon + ' ' + description + ' · ' + Math.round(current.temperature_2m) + ' °C · vent ' + wind + ' km/h ' + windDirectionName(current.wind_direction_10m || 0) + ' · pluie ' + Number(current.precipitation || 0).toFixed(1) + ' mm'
-        };
-        weatherInfo.textContent = liveWeather.text;
-        updateWeatherDisplay();
-      } catch (error) {
-        weatherLocationInfo.textContent = 'Météo réelle · ' + city + ' · connexion météo indisponible';
-        console.warn('Motamii live weather:', error);
-      }
-    }
     const electricProductionInfo = document.getElementById('electricProduction');
     const electricConsumptionInfo = document.getElementById('electricConsumption');
     const electricStorageInfo = document.getElementById('electricStorage');
@@ -2833,9 +2802,9 @@
     regionSelect.disabled = true;
     regionSelect.setAttribute('aria-label','Région climatique déterminée automatiquement par la navigation');
     setClimateRegion(climateRegionAt(playerIslandLatitude, playerIslandLongitude));
-    refreshLiveWeather();
-    setInterval(refreshLiveWeather, 15 * 60 * 1000);
-    setInterval(refreshIslandWind, 5 * 60 * 1000);
+    refreshBoatWeather();
+    setInterval(refreshBoatWeather, BOAT_WEATHER_REFRESH_MS);
+    setInterval(refreshBoatWeatherIfMoved, 30 * 1000);
 
     let yaw = 0, pitch = .22, moveX = 0, moveY = 0, vertical = 0;
     const clock = new THREE.Clock();
@@ -5168,10 +5137,12 @@
         scene.background.copy(skyColor);
         scene.fog.color.copy(skyColor);
       }
-      const capitalClock = new Date(Date.now() + (capitalUtcOffsetSeconds ?? -new Date().getTimezoneOffset() * 60) * 1000);
-      const hh = String(capitalClock.getUTCHours()).padStart(2, '0');
-      const mm = String(capitalClock.getUTCMinutes()).padStart(2, '0');
-      dayNightInfo.textContent = (isDay ? '☀️ Jour · ' : '🌙 Nuit · ') + hh + ':' + mm + (capitalDisplayName ? ' · ' + capitalDisplayName : '');
+      // Heure solaire à la longitude du bateau (UTC + 1 h par 15° de longitude).
+      const boatLongitudeDegrees = ((playerIslandLongitude * 180 / Math.PI + 540) % 360) - 180;
+      const boatClock = new Date(Date.now() + boatLongitudeDegrees / 15 * 3600 * 1000);
+      const hh = String(boatClock.getUTCHours()).padStart(2, '0');
+      const mm = String(boatClock.getUTCMinutes()).padStart(2, '0');
+      dayNightInfo.textContent = (isDay ? '☀️ Jour · ' : '🌙 Nuit · ') + hh + ':' + mm + ' · heure du bateau';
       // Une seule session par salon simule les machines, réseaux et cultures.
       // Les autres clients affichent les instantanés diffusés par le responsable.
       if (isRoomSimulationLeader()) {
