@@ -1753,10 +1753,10 @@
     worldIslandMarkers.visible = false;
     currentGroup.add(worldIslandMarkers);
     const worldIslandMarkerMeshes = new Map();
-    const worldIslandSand = new THREE.MeshStandardMaterial({ color: 0xd9bd83, roughness: 1 });
-    const worldIslandGrass = new THREE.MeshStandardMaterial({ color: 0x55a94e, roughness: 1 });
-    const worldIslandRock = new THREE.MeshStandardMaterial({ color: 0x777f8b, roughness: 1 });
-    const worldIslandTree = new THREE.MeshStandardMaterial({ color: 0x286b3b, roughness: 1 });
+    const worldIslandSand = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0xd9bd83,'sand'), roughness:1 });
+    const worldIslandGrass = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x55a94e,'grass'), roughness:1 });
+    const worldIslandRock = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x777f8b,'stone'), roughness:1 });
+    const worldIslandTree = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x286b3b,'foliage'), roughness:1 });
     function updateWorldIslandMarker(row) {
       if (!row?.id || !Number.isFinite(Number(row.latitude)) || !Number.isFinite(Number(row.longitude))) return;
       let marker = worldIslandMarkerMeshes.get(row.id);
@@ -1837,13 +1837,13 @@
     }
     nearbyIslandCoordinates.forEach(([latitude, longitude], index) => {
       const islandGroup = new THREE.Group();
-      const base = new THREE.Mesh(new THREE.BoxGeometry(2.5, .62, 1.9), new THREE.MeshStandardMaterial({ color:0x79543b, roughness:1 }));
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2.5, .62, 1.9), new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x79543b,'soil'), roughness:1 }));
       base.position.y = -.16; islandGroup.add(base);
-      const top = new THREE.Mesh(new THREE.BoxGeometry(2.65, .16, 2.05), new THREE.MeshStandardMaterial({ color:0x65b95b, roughness:1 }));
+      const top = new THREE.Mesh(new THREE.BoxGeometry(2.65, .16, 2.05), new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x65b95b,'grass'), roughness:1 }));
       top.position.y = .19; islandGroup.add(top);
-      const trunk = new THREE.Mesh(new THREE.BoxGeometry(.13,.55,.13), new THREE.MeshStandardMaterial({color:0x80502e}));
+      const trunk = new THREE.Mesh(new THREE.BoxGeometry(.13,.55,.13), new THREE.MeshStandardMaterial({color:0xffffff,map:makeBlockTexture(0x80502e,'bark'),roughness:1}));
       trunk.position.set(.15,.53,0); islandGroup.add(trunk);
-      const foliage = new THREE.Mesh(new THREE.BoxGeometry(.65,.5,.65), new THREE.MeshStandardMaterial({color:0x268b52}));
+      const foliage = new THREE.Mesh(new THREE.BoxGeometry(.65,.5,.65), new THREE.MeshStandardMaterial({color:0xffffff,map:makeBlockTexture(0x268b52,'foliage'),roughness:1}));
       foliage.position.set(.15,.99,0); islandGroup.add(foliage);
       const normal = new THREE.Vector3(Math.cos(latitude)*Math.cos(longitude),Math.sin(latitude),Math.cos(latitude)*Math.sin(longitude)).normalize();
       islandGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
@@ -2186,6 +2186,28 @@
           const x=rand()*128,y=rand()*128;
           ctx.fillStyle='rgba(40,25,15,.14)'; ctx.fillRect(x,y,1+rand()*2,1+rand()*2);
         }
+      } else if (style === 'soil') {
+        for(let i=0;i<190;i++) {
+          const x=rand()*128,y=rand()*128,size=.6+rand()*2.2;
+          ctx.fillStyle=rand()>.5?'rgba(226,184,126,.19)':'rgba(42,27,19,.22)';
+          ctx.fillRect(x,y,size,size);
+        }
+        for(let i=0;i<18;i++) {
+          const x=rand()*128,y=rand()*128;
+          ctx.strokeStyle='rgba(45,28,18,.24)';ctx.lineWidth=.7+rand()*1.1;
+          ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+rand()*8-4,y+5,x+rand()*12-6,y+9);ctx.stroke();
+        }
+      } else if (style === 'bark') {
+        for(let x=5;x<128;x+=7+rand()*7) {
+          ctx.strokeStyle=rand()>.5?'rgba(48,27,16,.30)':'rgba(238,190,126,.16)';
+          ctx.lineWidth=.7+rand()*1.8;
+          ctx.beginPath();ctx.moveTo(x,0);ctx.bezierCurveTo(x-3,38,x+4,82,x-1,128);ctx.stroke();
+        }
+        for(let i=0;i<7;i++) {
+          const x=rand()*128,y=rand()*128;
+          ctx.strokeStyle='rgba(45,25,15,.25)';ctx.lineWidth=1;
+          ctx.beginPath();ctx.ellipse(x,y,2+rand()*3,5+rand()*5,rand()*.25,0,Math.PI*2);ctx.stroke();
+        }
       } else if (style === 'concrete') {
         for(let i=0;i<240;i++) {
           const x=rand()*128,y=rand()*128,rad=.35+rand()*1.25;
@@ -2251,6 +2273,25 @@
           }
         }
       } else if (style === 'grass' || style === 'foliage' || style === 'crop') {
+        if (style === 'foliage') {
+          for(let i=0;i<58;i++) {
+            const x=rand()*128,y=rand()*128,rad=2+rand()*5;
+            ctx.fillStyle=rand()>.5?'rgba(190,235,135,.20)':'rgba(12,65,30,.19)';
+            ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fill();
+          }
+          for(let i=0;i<24;i++) {
+            const x=rand()*128,y=rand()*128;
+            ctx.strokeStyle='rgba(225,255,190,.22)';ctx.lineWidth=.7;
+            ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+rand()*5-2.5,y+rand()*5-2.5);ctx.stroke();
+          }
+        }
+        if (style === 'grass') {
+          for(let i=0;i<34;i++) {
+            const x=rand()*128,y=rand()*128;
+            ctx.fillStyle=rand()>.5?'rgba(220,245,160,.13)':'rgba(25,95,35,.15)';
+            ctx.beginPath();ctx.ellipse(x,y,3+rand()*5,1.5+rand()*3,rand()*Math.PI,0,Math.PI*2);ctx.fill();
+          }
+        }
         for(let i=0;i<(style === 'crop' ? 150 : 115);i++) {
           const x=rand()*128,y=rand()*128;
           ctx.strokeStyle=rand()>.5?'rgba(235,255,190,.28)':'rgba(20,75,28,.24)';
@@ -2335,7 +2376,7 @@
       const skinMaterial = new THREE.MeshStandardMaterial({ color: 0xf0bd91 });
       const pantsMaterial = new THREE.MeshStandardMaterial({ color: 0x34445e });
       const darkMaterial = new THREE.MeshStandardMaterial({ color: 0x263344 });
-      const platformMaterial = new THREE.MeshStandardMaterial({ color: 0x438e4b });
+      const platformMaterial = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x438e4b,'grass'), roughness:.92 });
       block(avatar, 0, -.12, 0, 1.05, .12, .9, platformMaterial, false);
       block(avatar, 0, .48, 0, .62, .72, .38, shirtMaterial);
       block(avatar, 0, 1.04, 0, .48, .48, .45, skinMaterial);
