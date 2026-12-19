@@ -531,6 +531,9 @@
     let roomWorldRevision = 0;
     let applyingRemoteWorld = false;
     const remotePlayers = new Map();
+    let player = null;
+    let resolvePlayerReady;
+    const playerReady = new Promise(resolve => { resolvePlayerReady = resolve; });
 
     function accountMessageText(message) { accountMessage.textContent = message; }
     function openAccount() { accountModal.classList.add('visible'); }
@@ -934,6 +937,7 @@
           const { error } = await publishPlayerPresence();
           if (error) accountMessageText('Salon connecté, mais synchronisation indisponible : ' + error.message);
           else accountMessageText('Salon connecté : les personnages se synchronisent entre les joueurs.');
+          await playerReady;
           await loadPersistentPlayerIsland();
           await loadRoomWorld();
           await updateWorldIslandLastSeen();
@@ -2150,6 +2154,7 @@
       player.parent?.remove(player);
       visitIslandBuildGroup.add(player);
       player.position.set(0, .2, 2);
+    resolvePlayerReady(player);
       player.rotation.set(0, 0, 0);
       player.scale.setScalar(1);
       player.visible = true;
@@ -2829,7 +2834,7 @@
 
     // Un petit personnage voxel.
     // Le style a été initialisé au début du script pour éviter toute référence avant initialisation.
-    const player = new THREE.Group(); island.add(player);
+    player = new THREE.Group(); island.add(player);
     const skin = mat(avatarStyle.skin), shirt = mat(avatarStyle.shirt), pants = mat(avatarStyle.pants), dark = mat(0x263344);
     const avatarParts = {
       skin:[block(player, 0, 1.48, 0, .48, .48, .45, skin),block(player, -.39, .95, 0, .2, .62, .22, skin),block(player, .39, .95, 0, .2, .62, .22, skin)],
