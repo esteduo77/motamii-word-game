@@ -798,7 +798,7 @@
       const detail = document.getElementById('moderationAppealCase');
       list.replaceChildren();
       const {data,error}=await supabase.from('motamii_sanction_appeals')
-        .select('id,user_id,sanction_id,message,status,created_at')
+        .select('id,user_id,sanction_id,message,status,moderator_note,created_at')
         .order('created_at',{ascending:false}).limit(50);
       if(error){moderationStatus.textContent='Chargement des contestations impossible : '+error.message;return;}
       if(!data.length){list.textContent='Aucune contestation.';return;}
@@ -809,7 +809,7 @@
         b.addEventListener('click',()=>{
           moderationSelectedAppealId=item.id;detail.hidden=false;
           document.getElementById('moderationAppealTitle').textContent='Contestation · compte '+item.user_id.slice(0,8);
-          document.getElementById('moderationAppealMessage').textContent=item.message;
+          document.getElementById('moderationAppealMessage').textContent=item.message + (item.moderator_note ? '\\n\\nRéponse précédente : ' + item.moderator_note : '');
           document.getElementById('moderationAppealStatus').value=item.status;
           document.getElementById('moderationAppealNote').value='';
         });
@@ -878,9 +878,9 @@
         active.sanction_type === 'chat_restriction' ? 'Restriction du chat' : 'Avertissement';
       sanctionDetails.textContent = label + ' · Motif : ' + (active.reason || 'Non précisé') + ' · Fin prévue : ' + expiry + '.';
       const { data: appeals } = await supabase.from('motamii_sanction_appeals')
-        .select('status,created_at').eq('sanction_id', active.id).order('created_at',{ascending:false}).limit(1);
+        .select('status,moderator_note,created_at').eq('sanction_id', active.id).order('created_at',{ascending:false}).limit(1);
       if (appeals?.length) {
-        sanctionAppealStatus.textContent = 'Contestation déjà envoyée · statut : ' + appeals[0].status + '.';
+        sanctionAppealStatus.textContent = 'Contestation déjà envoyée · statut : ' + appeals[0].status + (appeals[0].moderator_note ? ' · Réponse : ' + appeals[0].moderator_note : '') + '.';
         sanctionAppealForm.querySelector('button').disabled = true;
       } else {
         sanctionAppealStatus.textContent = '';
