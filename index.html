@@ -3029,11 +3029,8 @@
         clearVisitedIslandBuild();
         const buildGroup = new THREE.Group();
         buildGroup.name = 'MotamiiVisitedPlayerBuild';
-        // Terrain de base : le sol de l’île n’est pas stocké dans les blocs construits.
-        block(buildGroup, 0, -1.34, 0, 8.8, .68, 7.6, soil.clone());
-        block(buildGroup, 0, -.88, 0, 11.8, .62, 10.2, soil.clone());
-        block(buildGroup, 0, -.38, 0, 14.5, .52, 12.2, soil.clone());
-        block(buildGroup, 0, .08, 0, 15.4, .22, 13.4, grass.clone());
+        // Même relief naturel sur les îles visitées : seul le contenu construit est chargé depuis la sauvegarde.
+        createIslandLandform(buildGroup,7.7,6.7);
         for (const savedObject of data.island_build.placedObjects.slice(0, 120)) {
           try { restorePlacedObject(savedObject, buildGroup); } catch (restoreError) { console.warn('Objet de visite ignoré:', restoreError); }
         }
@@ -3727,6 +3724,55 @@
       mesh.position.set(x, y, z); mesh.castShadow = cast; mesh.receiveShadow = true;
       parent.add(mesh); return mesh;
     }
+
+    // Relief naturel de l'île : contour organique, strates minérales et plateau herbeux.
+    // Les constructions restent, elles, sur leur grille Minecraft.
+    function createIslandLandform(parent, halfWidth = 7.7, halfDepth = 6.7) {
+      const segments = 64;
+      const profiles = [
+        { y: .16, rx: .94, rz: .94 }, { y: .02, rx: 1, rz: 1 },
+        { y: -.34, rx: .91, rz: .91 }, { y: -.78, rx: .76, rz: .77 },
+        { y: -1.22, rx: .55, rz: .58 }, { y: -1.48, rx: .34, rz: .38 }
+      ];
+      const contour = (angle, profile) => {
+        const irregular = 1 + .035*Math.sin(angle*3+.7) + .022*Math.sin(angle*7-1.1) + .012*Math.cos(angle*11);
+        return { x:Math.cos(angle)*halfWidth*profile.rx*irregular,
+          y:profile.y+.035*Math.sin(angle*4+.4)*profile.rx,
+          z:Math.sin(angle)*halfDepth*profile.rz*irregular };
+      };
+      const makeBand = (upper, lower, material, name) => {
+        const positions=[],indices=[];
+        for(const profile of [upper,lower]) for(let i=0;i<segments;i++) {
+          const p=contour(i/segments*Math.PI*2,profile); positions.push(p.x,p.y,p.z);
+        }
+        for(let i=0;i<segments;i++) {
+          const n=(i+1)%segments,a=i,b=n,d=segments+n,e=segments+i;
+          indices.push(a,e,b,b,e,d);
+        }
+        const geometry=new THREE.BufferGeometry();
+        geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+        geometry.setIndex(indices); geometry.computeVertexNormals();
+        const mesh=new THREE.Mesh(geometry,material);
+        mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);
+      };
+      for(let i=0;i<profiles.length-1;i++)
+        makeBand(profiles[i],profiles[i+1],i===2?stone:soil,'IslandStratum_'+i);
+      const topPositions=[0,.17,0],topIndices=[];
+      for(let i=0;i<segments;i++){const p=contour(i/segments*Math.PI*2,profiles[0]);topPositions.push(p.x,p.y,p.z);}
+      for(let i=0;i<segments;i++)topIndices.push(0,1+i,1+(i+1)%segments);
+      const topGeometry=new THREE.BufferGeometry();
+      topGeometry.setAttribute('position',new THREE.Float32BufferAttribute(topPositions,3));
+      topGeometry.setIndex(topIndices);topGeometry.computeVertexNormals();
+      const topMesh=new THREE.Mesh(topGeometry,grass);
+      topMesh.name='IslandNaturalGrassCap';topMesh.receiveShadow=true;topMesh.castShadow=true;parent.add(topMesh);
+      // Affleurements rocheux encastrés dans la falaise.
+      for(let i=0;i<10;i++){
+        const angle=i/10*Math.PI*2+.18,p=contour(angle,profiles[2]);
+        const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.34+(i%3)*.07,0),stone);
+        rock.position.set(p.x*.99,p.y-.08,p.z*.99);rock.scale.set(1.25,.72,.92);
+        rock.rotation.set(.2+i*.13,angle,.15);rock.castShadow=true;rock.receiveShadow=true;parent.add(rock);
+      }
+    }
     function applyAvatarAppearance(avatar, style = avatarStyleDefaults) {
       const parts = avatar?.userData?.avatarParts;
       if (!parts) return;
@@ -4048,11 +4094,8 @@
     // L'horizon marin suit désormais le point de vue de l'île sur la sphère.
     island.add(horizonSea);
     horizonSea.position.set(0,-1.48,0);
-    // Sous-face en terrasses : le dessous s'amincit vers la pointe immergée.
-    block(island, 0, -1.34, 0, 8.8, .68, 7.6, soil);
-    block(island, 0, -.88, 0, 11.8, .62, 10.2, soil);
-    block(island, 0, -.38, 0, 14.5, .52, 12.2, soil);
-    block(island, 0, 0.08, 0, 15.4, 0.22, 13.4, grass);
+    // Sous-face naturelle en strates, avec un plateau organique stable pour construire.
+    createIslandLandform(island,7.7,6.7);
     function addIslandExpansionRing(level) {
       const ring = new THREE.Group();
       ring.name = 'MotamiiIslandExpansion_' + level;
