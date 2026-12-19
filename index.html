@@ -2894,7 +2894,7 @@
       return ['Nord','Nord-Est','Est','Sud-Est','Sud','Sud-Ouest','Ouest','Nord-Ouest'][Math.round(degrees / 45) % 8];
     }
     const globalWeatherList = document.getElementById("globalWeatherList");
-    const globalWeatherUpdated = document.getElementById("globalWeatherUpdated");
+    globalWeatherUpdated = document.getElementById("globalWeatherUpdated");
     let globalWeatherRequestPending = false;
     let globalWeatherRetries = 0;
     let globalWeatherDisplayed = false;
