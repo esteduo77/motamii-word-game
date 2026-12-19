@@ -525,6 +525,17 @@
             <label for="roomCode">Ou rejoindre avec un code</label>
             <input id="roomCode" maxlength="20" autocapitalize="characters" placeholder="Code du salon" />
             <button id="joinRoom" type="button" class="secondary" style="margin-top:7px;width:100%">Rejoindre le salon</button>
+            <section id="roomInvitationPanel" style="margin-top:12px;padding:10px;border:1px solid #b9cbd2;border-radius:10px;background:#eaf5f8">
+              <strong>✉️ Invitations de construction</strong>
+              <label for="roomInvitationFriend">Inviter un ami dans ton salon actuel</label>
+              <select id="roomInvitationFriend" style="width:100%;min-height:36px;border:1px solid #9ab5c2;border-radius:8px;padding:6px"><option value="">Choisir un ami</option></select>
+              <button id="sendRoomInvitation" type="button" style="width:100%;margin-top:6px">Envoyer l’invitation</button>
+              <strong style="display:block;margin-top:12px">Invitations reçues</strong>
+              <div id="incomingRoomInvitations" style="display:grid;gap:6px;margin-top:6px"><span>Aucune invitation en attente.</span></div>
+              <strong style="display:block;margin-top:12px">Invitations envoyées</strong>
+              <div id="outgoingRoomInvitations" style="display:grid;gap:6px;margin-top:6px"><span>Aucune invitation envoyée.</span></div>
+              <span id="roomInvitationStatus" role="status" style="display:block;margin-top:7px;font-size:11px;color:#315d70">Les invitations restent disponibles même si ton ami est hors ligne.</span>
+            </section>
             <div id="roomPresence" hidden>
               <span id="roomCodeLabel"></span>
               <strong id="roomPlayers">Joueurs connectés : 1</strong>
@@ -1059,9 +1070,128 @@
       refreshFriendRequestNotice();
     }
 
+    let roomInvitationChannel = null;
+    let roomInvitationChannelUserId = null;
+    const roomInvitationFriend = document.getElementById('roomInvitationFriend');
+    const roomInvitationStatus = document.getElementById('roomInvitationStatus');
+
+    async function loadRoomInvitations() {
+      if (!motamiiUser) return;
+      const incomingBox = document.getElementById('incomingRoomInvitations');
+      const outgoingBox = document.getElementById('outgoingRoomInvitations');
+      incomingBox.replaceChildren(); outgoingBox.replaceChildren();
+      const { data, error } = await supabase.from('motamii_room_invitations')
+        .select('id,room_id,sender_id,recipient_id,status,created_at,responded_at,room_code,room_name,sender_name')
+        .or('recipient_id.eq.' + motamiiUser.id + ',sender_id.eq.' + motamiiUser.id)
+        .order('created_at',{ascending:false}).limit(30);
+      if (error) {
+        incomingBox.textContent = 'Impossible de charger les invitations.';
+        roomInvitationStatus.textContent = 'Erreur de chargement : ' + error.message;
+        return;
+      }
+      const rows = data || [];
+      const incoming = rows.filter(row => row.recipient_id === motamiiUser.id && row.status === 'pending');
+      const outgoing = rows.filter(row => row.sender_id === motamiiUser.id);
+      if (!incoming.length) incomingBox.textContent = 'Aucune invitation en attente.';
+      incoming.forEach(row => {
+        const line = document.createElement('div');
+        line.style.cssText = 'display:grid;gap:5px;padding:8px;background:#fff;border:1px solid #c5d6dd;border-radius:8px';
+        const info = document.createElement('span');
+        info.textContent = (row.sender_name || 'Un ami') + ' t’invite dans « ' + row.room_name + ' ».';
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap';
+        const accept = document.createElement('button'); accept.type='button'; accept.textContent='Accepter et rejoindre';
+        accept.addEventListener('click', async () => {
+          if (activeRoom) { roomInvitationStatus.textContent = 'Quitte d’abord ton salon actuel pour rejoindre cette invitation.'; return; }
+          accept.disabled = true;
+          try {
+            const { error: answerError } = await supabase.from('motamii_room_invitations')
+              .update({status:'accepted',responded_at:new Date().toISOString()})
+              .eq('id',row.id).eq('recipient_id',motamiiUser.id).eq('status','pending');
+            if (answerError) throw answerError;
+            const { data: joined, error: joinError } = await supabase.rpc('motamii_join_game_room',{p_room_code:row.room_code});
+            if (joinError) throw joinError;
+            await enterRoom(joined);
+            roomInvitationStatus.textContent = 'Invitation acceptée : tu as rejoint « ' + row.room_name + ' ».';
+            await loadRoomInvitations();
+          } catch (error) {
+            roomInvitationStatus.textContent = 'Invitation acceptée, mais impossible de rejoindre le salon : ' + error.message + '. Tu peux utiliser le code ' + row.room_code + ' dans « Rejoindre avec un code ».';
+            document.getElementById('roomCode').value = row.room_code;
+            await loadRoomInvitations();
+          } finally { accept.disabled = false; }
+        });
+        const reject = document.createElement('button'); reject.type='button'; reject.className='secondary'; reject.textContent='Refuser';
+        reject.addEventListener('click', async () => {
+          reject.disabled = true;
+          const { error: rejectError } = await supabase.from('motamii_room_invitations')
+            .update({status:'rejected',responded_at:new Date().toISOString()})
+            .eq('id',row.id).eq('recipient_id',motamiiUser.id).eq('status','pending');
+          roomInvitationStatus.textContent = rejectError ? 'Impossible de refuser cette invitation : ' + rejectError.message : 'Invitation refusée.';
+          await loadRoomInvitations();
+        });
+        actions.append(accept,reject); line.append(info,actions); incomingBox.append(line);
+      });
+      if (!outgoing.length) outgoingBox.textContent = 'Aucune invitation envoyée.';
+      outgoing.forEach(row => {
+        const line = document.createElement('div');
+        line.style.cssText = 'padding:7px;background:#fff;border-radius:8px;font-size:11px';
+        line.textContent = 'Salon « ' + row.room_name + ' » · ' +
+          (row.status === 'pending' ? 'En attente' : row.status === 'accepted' ? 'Acceptée' : 'Refusée');
+        outgoingBox.append(line);
+      });
+    }
+
+    async function loadRoomInvitationFriends() {
+      if (!motamiiUser) return;
+      roomInvitationFriend.replaceChildren(new Option('Choisir un ami',''));
+      const { data, error } = await supabase.from('motamii_friendships')
+        .select('requester_id,addressee_id').eq('status','accepted')
+        .or('requester_id.eq.' + motamiiUser.id + ',addressee_id.eq.' + motamiiUser.id);
+      if (error) { roomInvitationStatus.textContent = 'Liste des amis indisponible : ' + error.message; return; }
+      const ids = [...new Set((data || []).map(row => row.requester_id === motamiiUser.id ? row.addressee_id : row.requester_id))];
+      if (!ids.length) { roomInvitationStatus.textContent = 'Ajoute d’abord un ami pour lui envoyer une invitation.'; return; }
+      const { data: profiles } = await supabase.from('motamii_profiles').select('user_id,display_name').in('user_id',ids);
+      const names = new Map((profiles || []).map(profile => [profile.user_id,profile.display_name]));
+      ids.forEach(id => roomInvitationFriend.add(new Option(names.get(id) || 'Ami Motamii · ' + id.slice(0,6),id)));
+      document.getElementById('sendRoomInvitation').disabled = !activeRoom;
+      if (!activeRoom) roomInvitationStatus.textContent = 'Crée ou rejoins un salon pour pouvoir inviter un ami.';
+    }
+
+    document.getElementById('sendRoomInvitation').addEventListener('click', async () => {
+      if (!motamiiUser || !activeRoom) { roomInvitationStatus.textContent = 'Crée ou rejoins d’abord un salon.'; return; }
+      const recipientId = roomInvitationFriend.value;
+      if (!recipientId) { roomInvitationStatus.textContent = 'Choisis un ami à inviter.'; return; }
+      const button = document.getElementById('sendRoomInvitation'); button.disabled = true;
+      try {
+        const { error } = await supabase.from('motamii_room_invitations').insert({
+          room_id:activeRoom.room_id, sender_id:motamiiUser.id, recipient_id:recipientId,
+          status:'pending', room_code:activeRoom.room_code, room_name:activeRoom.room_name || document.getElementById('roomName').value.trim() || 'Mon monde Motamii',
+          sender_name:motamiiUser.user_metadata?.display_name || motamiiUser.user_metadata?.nickname || 'Joueur Motamii'
+        });
+        if (error) throw error;
+        roomInvitationStatus.textContent = 'Invitation envoyée. Ton ami pourra la retrouver même s’il est déconnecté.';
+        await loadRoomInvitations();
+      } catch (error) { roomInvitationStatus.textContent = 'Envoi impossible : ' + error.message; }
+      finally { button.disabled = !activeRoom; }
+    });
+
+    function updateRoomInvitationChannel(user) {
+      const nextId = user?.id || null;
+      if (roomInvitationChannelUserId === nextId) return;
+      if (roomInvitationChannel) supabase.removeChannel(roomInvitationChannel);
+      roomInvitationChannel = null; roomInvitationChannelUserId = nextId;
+      if (!nextId) return;
+      roomInvitationChannel = supabase.channel('motamii-room-invitations:' + nextId)
+        .on('postgres_changes',{event:'*',schema:'public',table:'motamii_room_invitations',filter:'recipient_id=eq.' + nextId},() => loadRoomInvitations())
+        .on('postgres_changes',{event:'*',schema:'public',table:'motamii_room_invitations',filter:'sender_id=eq.' + nextId},() => loadRoomInvitations())
+        .subscribe();
+      loadRoomInvitations();
+    }
+
     function updateAccountUI(user) {
       motamiiUser = user || null;
       updateFriendNotificationChannel(motamiiUser);
+      updateRoomInvitationChannel(motamiiUser);
       const connected = !!motamiiUser && !isPasswordRecovery;
       authForm.hidden = connected || isPasswordRecovery;
       recoveryForm.hidden = !isPasswordRecovery;
@@ -1087,6 +1217,8 @@
         });
         loadMySanctions().catch(error => { sanctionArea.hidden = true; console.error('Sanctions indisponibles',error); });
         loadPlayerSocialHistory().catch(error => { playerHistoryStatus.textContent = 'Historique indisponible : ' + error.message; });
+        loadRoomInvitations().catch(error => { roomInvitationStatus.textContent = 'Invitations indisponibles : ' + error.message; });
+        loadRoomInvitationFriends().catch(error => { roomInvitationStatus.textContent = 'Liste des amis indisponible : ' + error.message; });
         loadModerationDashboard().catch(error => {
           moderationPanel.hidden = true;
           console.error('Modération indisponible', error);
@@ -1098,6 +1230,7 @@
         });
       } else {
         roomArea.hidden = true;
+        document.getElementById('sendRoomInvitation').disabled = true;
         safetyStatusText.textContent = 'Connecte-toi pour vérifier le statut de sécurité.';
         activeRoom = null;
         roomPresence.hidden = true;
@@ -1593,6 +1726,8 @@
       activeRoom = room;
       roomPresence.hidden = false;
       roomCodeLabel.textContent = 'Code d’invitation : ' + room.room_code;
+      document.getElementById('sendRoomInvitation').disabled = false;
+      loadRoomInvitationFriends();
       roomPlayers.textContent = 'Connexion au salon…';
       roomChannel = supabase.channel('motamii-room:' + room.room_id, {
         config: { private: true, presence: { key: motamiiUser.id } }
