@@ -1318,10 +1318,7 @@
       vertexColors:true,transparent:true,depthWrite:false,depthTest:true
     }));
     globalWindLayer.frustumCulled=false;
-    // Voile sombre sous le vent (comme la mer sombre de Virtual Regatta) pour que les couleurs ressortent.
-    const globalWindShade=new THREE.Mesh(new THREE.SphereGeometry(WIND_RADIUS-.02,64,48),new THREE.MeshBasicMaterial({color:0x05182a,transparent:true,opacity:.5,depthWrite:false}));
-    globalWindShade.renderOrder=7;
-    currentGroup.add(globalWindShade);
+    // Pas de voile sombre global : le vent reste lisible sans assombrir la planète.
     globalWindLayer.renderOrder=8;
     currentGroup.add(globalWindLayer);
     function updateWindParticles(dt){
@@ -1366,7 +1363,6 @@
     globalCloudShell.visible=weatherLayerState.clouds;
     globalWeatherOverlay.visible=weatherLayerState.precipitation;
     globalWindLayer.visible=weatherLayerState.wind;
-    globalWindShade.visible=weatherLayerState.wind;
     globalHumidityLayer.visible=weatherLayerState.humidity;
     function updateWeatherLayerButtons(){
       const definitions=[["toggleCloudLayer","clouds","☁️ Nuages"],["togglePrecipLayer","precipitation","🌧️ Pluie / neige"],["toggleWindLayer","wind","💨 Vents"],["toggleHumidityLayer","humidity","💧 Humidité"]];
@@ -1384,7 +1380,6 @@
       globalCloudShell.visible=weatherLayerState.clouds;
       globalWeatherOverlay.visible=weatherLayerState.precipitation;
       globalWindLayer.visible=weatherLayerState.wind;
-      globalWindShade.visible=weatherLayerState.wind;
       globalHumidityLayer.visible=weatherLayerState.humidity;
       for(const marker of globalWeatherMarkers){
         if(marker.cloudLayer) marker.cloudLayer.visible=weatherLayerState.clouds && (marker.weather?.cloudCover||0)>=12;
