@@ -4167,15 +4167,40 @@
         const crown=new THREE.Mesh(new THREE.SphereGeometry(.22*scale,6,5),leaf2);
         crown.position.y=trunkHeight*scale; g.add(crown);
       } else {
-        // Houppier de chêne en volume, avec plusieurs masses de feuilles.
-        block(g, 0, 1.48 * scale, 0, 1.05 * scale, .88 * scale, 1.05 * scale, leaf);
-        block(g, -.38 * scale, 1.63 * scale, .04 * scale, .62 * scale, .62 * scale, .68 * scale, leaf2);
-        block(g, .37 * scale, 1.72 * scale, -.08 * scale, .66 * scale, .58 * scale, .66 * scale, leaf);
-        block(g, 0, 2.08 * scale, 0, .72 * scale, .55 * scale, .72 * scale, leaf2);
-        // Quelques branches apparentes sous le feuillage.
-        for(const side of [-1,1]) {
-          const branch=new THREE.Mesh(new THREE.CylinderGeometry(.045*scale,.085*scale,.62*scale,7,2),wood);
-          branch.position.set(side*.28*scale,1.18*scale,0); branch.rotation.z=side*-.42; branch.castShadow=true; g.add(branch);
+        // Houppier de chêne organique : masses foliaires irrégulières plutôt qu'un cube unique.
+        const crownClusters=[
+          [0,1.48,0,.62,.48,.58,leaf],[ -.43,1.57,.02,.43,.39,.45,leaf2 ],[.42,1.62,-.08,.46,.42,.48,leaf],
+          [-.12,1.91,.25,.43,.40,.42,leaf2],[.18,1.91,-.28,.48,.42,.44,leaf],[-.12,2.13,-.04,.39,.36,.40,leaf2],
+          [.48,1.42,.22,.34,.31,.36,leaf],[-.48,1.39,-.22,.35,.32,.38,leaf2],[.04,1.55,-.48,.37,.33,.36,leaf]
+        ];
+        crownClusters.forEach(([cx,cy,cz,sx,sy,sz,material],index)=>{
+          const geometry=new THREE.IcosahedronGeometry(1,1),position=geometry.attributes.position;
+          for(let vertex=0;vertex<position.count;vertex++){
+            const vx=position.getX(vertex),vy=position.getY(vertex),vz=position.getZ(vertex);
+            const irregular=1+.09*Math.sin(vertex*7.13+index*2.7)*Math.cos(vertex*3.1+index);
+            position.setXYZ(vertex,vx*irregular,vy*(.94+.08*Math.sin(vertex+index)),vz*irregular);
+          }
+          geometry.computeVertexNormals();
+          const crown=new THREE.Mesh(geometry,material);
+          crown.position.set(cx*scale,cy*scale,cz*scale);crown.scale.set(sx*scale,sy*scale,sz*scale);
+          crown.rotation.y=index*1.71;crown.castShadow=true;crown.receiveShadow=true;g.add(crown);
+        });
+        // Petits rameaux et branches visibles entre les masses de feuilles.
+        for(let branchIndex=0;branchIndex<5;branchIndex++){
+          const angle=branchIndex*Math.PI*2/5+.3;
+          const length=(.48+(branchIndex%2)*.12)*scale;
+          const branch=new THREE.Mesh(new THREE.CylinderGeometry(.025*scale,.075*scale,length,7,2),wood);
+          branch.position.set(Math.cos(angle)*.23*scale,1.22*scale,Math.sin(angle)*.23*scale);
+          branch.rotation.z=Math.cos(angle)*-.72;branch.rotation.x=Math.sin(angle)*.72;branch.rotation.y=-angle;
+          branch.castShadow=true;branch.receiveShadow=true;g.add(branch);
+        }
+        // Feuilles en petits bouquets sur la périphérie du houppier.
+        const leafMaterials=[leaf,leaf2];
+        for(let leafIndex=0;leafIndex<18;leafIndex++){
+          const angle=leafIndex*2.399963, radius=(.43+(leafIndex%4)*.045)*scale;
+          const leaflet=new THREE.Mesh(new THREE.TetrahedronGeometry(.105*scale,0),leafMaterials[leafIndex%2]);
+          leaflet.position.set(Math.cos(angle)*radius,(1.48+(leafIndex%5)*.13)*scale,Math.sin(angle)*radius);
+          leaflet.rotation.set(angle*.7,angle,angle*.35);leaflet.castShadow=true;g.add(leaflet);
         }
       }
       // Contreforts racinaires évasés qui prolongent le tronc dans le sol.
