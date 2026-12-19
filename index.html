@@ -142,6 +142,8 @@
     #spaceZoomPanel label, #spaceZoomValue { display:block; font-size:10px; }
     #spaceZoom { width:100%; margin:5px 0; accent-color:#244b70; }
     #playerIslandLabel { position:fixed; z-index:20; display:none; transform:translate(-50%,-100%); padding:5px 9px; border:1px solid #b9e8ff; border-radius:12px; background:#123b58eF; color:#fff; font:700 11px system-ui,sans-serif; white-space:nowrap; box-shadow:0 2px 10px #001b35aa; pointer-events:none; }
+    #globalWeatherGlobeStatus { position:fixed; z-index:19; display:none; transform:translate(-50%,-100%); padding:6px 10px; border:1px solid #9ed7b4; border-radius:12px; background:#123f35ed; color:#effff5; font:800 11px system-ui,sans-serif; white-space:nowrap; box-shadow:0 2px 12px #001b3588; pointer-events:none; }
+    #globalWeatherGlobeStatus.error { border-color:#efb0a7; background:#542c2ced; color:#fff2ef; }
     #playerIslandLabel::after { content:''; position:absolute; left:50%; bottom:-6px; width:10px; height:10px; background:#123b58; border-right:1px solid #b9e8ff; border-bottom:1px solid #b9e8ff; transform:translateX(-50%) rotate(45deg); }
     @media (max-width:560px) { #worldPanel { top:max(10px, env(safe-area-inset-top)); right:10px; width:155px; } #navigationPanel { top:clamp(280px,35vh,320px); left:10px; right:auto; width:155px; max-height:calc(100dvh - 350px); padding:8px; } #inventory { top:150px; left:10px; width:min(190px,52vw); } #help { top:190px; } }
     @media (pointer:fine) { #joystick, #jump { opacity: .72; } }
@@ -151,6 +153,7 @@
   <div id="hud">
     <div id="brand"><strong>MOTAMII</strong><span>Prototype • Monde-planète</span><button id="accountButton" type="button">👤 Mon compte · Connexion</button></div>
     <div id="playerIslandLabel">🏝️ Ton île</div>
+    <div id="globalWeatherGlobeStatus" role="status" aria-live="polite">✓ Météo mondiale affichée</div>
     <div id="worldPanel">
       <strong>🌍 Monde de Motamii</strong>
       <label for="regionSelect">Région climatique · automatique</label>
@@ -2555,6 +2558,8 @@
     const globalWeatherUpdated = document.getElementById("globalWeatherUpdated");
     let globalWeatherRequestPending = false;
     let globalWeatherRetries = 0;
+    let globalWeatherDisplayed = false;
+    const globalWeatherGlobeStatus = document.getElementById("globalWeatherGlobeStatus");
     async function refreshGlobalWeather() {
       if (globalWeatherRequestPending) return;
       globalWeatherRequestPending = true;
@@ -2676,9 +2681,15 @@
           item.append(title,detail,windLine); fragment.append(item);
         });
         globalWeatherList.replaceChildren(fragment);
-        globalWeatherUpdated.textContent="Globe entier · grille 5° ("+payload.grid.length.toLocaleString("fr-FR")+" points) · "+new Date().toLocaleTimeString();
+        globalWeatherDisplayed = true;
+        globalWeatherGlobeStatus.textContent = "✓ Météo mondiale affichée";
+        globalWeatherGlobeStatus.classList.remove("error");
+        globalWeatherUpdated.textContent="Globe entier · grille "+(payload.resolutionDegrees || 10)+"° ("+payload.grid.length.toLocaleString("fr-FR")+" points) · "+new Date().toLocaleTimeString();
       } catch(error) {
         console.warn("Motamii global weather:",error);
+        globalWeatherDisplayed = false;
+        globalWeatherGlobeStatus.textContent = "⚠ Météo mondiale indisponible";
+        globalWeatherGlobeStatus.classList.add("error");
         globalWeatherUpdated.textContent="Météo mondiale indisponible · "+(error?.message||"réessaie plus tard");
         // Le message du satellite peut écraser la ligne ci-dessus : l'erreur reste donc visible ici.
         const failure="Météo mondiale indisponible · "+(error?.message||"réessaie plus tard");
@@ -5710,7 +5721,21 @@
       camera.position.lerp(desired, 1 - Math.pow(.001, dt));
       camera.up.copy(visitCameraUp);
       camera.lookAt(target);
-      // Étiquette spatiale ancrée à la position réelle de l'île du joueur.
+      // Indicateur météo projeté au-dessus du globe : visible uniquement en vue spatiale.
+      const weatherStatus = document.getElementById("globalWeatherGlobeStatus");
+      if (spaceView) {
+        const statusPosition = planetCenter.clone().add(camera.up.clone().normalize().multiplyScalar(WORLD_SURFACE_RADIUS * 1.12));
+        statusPosition.project(camera);
+        const statusVisible = statusPosition.z > -1 && statusPosition.z < 1 && Math.abs(statusPosition.x) < 1.15 && Math.abs(statusPosition.y) < 1.15;
+        weatherStatus.style.display = statusVisible ? "block" : "none";
+        if (statusVisible) {
+          weatherStatus.style.left = ((statusPosition.x * .5 + .5) * innerWidth) + "px";
+          weatherStatus.style.top = ((-statusPosition.y * .5 + .5) * innerHeight) + "px";
+        }
+      } else {
+        weatherStatus.style.display = "none";
+      }
+      // Étiquette spatiale ancrée à la position réelle de l'île.
       const islandLabel = document.getElementById('playerIslandLabel');
       if (spaceView) {
         const islandLabelPosition = island.getWorldPosition(new THREE.Vector3());
