@@ -4760,6 +4760,7 @@
       }
       for(const animal of animals){const a=animal.userData;if(a.animalStage==='baby'&&!Number.isFinite(a.growthStartedAt))a.growthStartedAt=Date.now()-Math.max(0,Math.min(1,a.growth||0))*(a.growthSeconds||120)*1000;}
       const plants=placedBlocks.filter(o=>o.userData?.islandPlant);
+      for(const plant of plants){const p=plant.userData;if(!Number.isFinite(p.growthStartedAt))p.growthStartedAt=Date.now()-Math.max(0,Math.min(1,p.growth||0))*(p.growthSeconds||60)*1000;}
       if(!plants.some(o=>o.userData.plantSpecies==='tomato')) createIslandPlant('tomato',2.8,-2.1,0);
       if(!plants.some(o=>o.userData.plantSpecies==='flower')) createIslandPlant('flower',4.1,-1.8,0);
     }
