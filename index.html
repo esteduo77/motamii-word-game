@@ -5304,6 +5304,21 @@
       const skyColor = new THREE.Color(0x101a38).lerp(new THREE.Color(0x9bd9ef), daylight);
       const horizonGlow = 1 - THREE.MathUtils.smoothstep(Math.abs(sunHeight), 0.02, 0.42);
       skyColor.lerp(new THREE.Color(0xf2a36f), horizonGlow * .72);
+      // La couleur météo est appliquée dans la boucle de rendu (et non seulement
+      // lors du chargement météo), afin que le cycle jour/nuit ne repeigne pas
+      // le ciel en bleu pendant la pluie.
+      const frameWeather = liveWeather ? liveWeather.type : climateRegions[activeRegion].sequence[weatherIndex];
+      const frameCloudCover = liveWeather ? liveWeather.cloudCover :
+        (frameWeather === 'pluie' || frameWeather === 'orage' ? .92 : frameWeather === 'nuageux' ? .72 : frameWeather === 'neige' ? .68 : .18);
+      const frameRain = liveWeather ? Math.min(1, liveWeather.precipitation / 5) :
+        (frameWeather === 'pluie' || frameWeather === 'orage' ? .7 : 0);
+      const overcastAmount = THREE.MathUtils.clamp(
+        Math.max(frameWeather === 'pluie' ? .72 : 0, frameWeather === 'orage' ? .9 : 0,
+          (frameCloudCover - .18) * .92 + frameRain * .32), 0, .94
+      );
+      const overcastTint = new THREE.Color(frameWeather === 'orage' ? 0x515b68 :
+        frameWeather === 'pluie' ? 0x89949e : frameWeather === 'neige' ? 0xc3cdd5 : 0xaab5bd);
+      skyColor.lerp(overcastTint, overcastAmount);
       // Un éclair illumine brièvement le ciel même lorsque le soleil est couché.
       if (lightningSkyFlash > 0) skyColor.lerp(new THREE.Color(0xdcecff), lightningSkyFlash * .88);
       // En vue planète, conserver un véritable fond spatial : le cycle jour/nuit
