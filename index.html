@@ -2217,11 +2217,38 @@
           ctx.fillStyle=rand()>.5?'rgba(255,220,200,.14)':'rgba(70,30,25,.12)';
           ctx.beginPath();ctx.ellipse(x,y,2+rand()*5,1+rand()*2,rand()*Math.PI,0,Math.PI*2);ctx.fill();
         }
-      } else if (style === 'stone' || style === 'soil' || style === 'sand') {
-        for(let i=0;i<190;i++) {
-          const x=rand()*128,y=rand()*128,size=style==='stone'?1+rand()*3:1+rand()*2;
-          ctx.fillStyle=rand()>.5?'rgba(255,255,255,.13)':'rgba(25,20,15,.12)';
+      } else if (style === 'stone' || style === 'basalt' || style === 'obsidian') {
+        for(let i=0;i<210;i++) {
+          const x=rand()*128,y=rand()*128,size=style==='stone'?1+rand()*3:.6+rand()*1.8;
+          ctx.fillStyle=rand()>.5?'rgba(255,255,255,.13)':'rgba(18,20,25,.15)';
           ctx.fillRect(x,y,size,size);
+        }
+        if (style === 'basalt' || style === 'obsidian') {
+          for(let i=0;i<9;i++) {
+            const x=rand()*128,y=rand()*128;
+            ctx.strokeStyle=style==='basalt'?'rgba(12,15,20,.32)':'rgba(160,145,205,.18)';
+            ctx.lineWidth=style==='basalt'?1.5:.8;
+            ctx.beginPath();ctx.moveTo(x,y);
+            ctx.lineTo(x+rand()*16-8,y+rand()*18-9);
+            ctx.lineTo(x+rand()*28-14,y+rand()*30-15);ctx.stroke();
+          }
+        }
+      } else if (style === 'sand' || style === 'sandstone') {
+        for(let i=0;i<310;i++) {
+          const x=rand()*128,y=rand()*128,size=.4+rand()*1.5;
+          ctx.fillStyle=rand()>.5?'rgba(255,248,218,.22)':'rgba(105,75,38,.14)';
+          ctx.fillRect(x,y,size,size);
+        }
+        if (style === 'sand') {
+          for(let y=12;y<128;y+=24+rand()*10) {
+            ctx.strokeStyle='rgba(255,245,210,.16)';ctx.lineWidth=1;
+            ctx.beginPath();ctx.moveTo(0,y);ctx.quadraticCurveTo(64,y-5,128,y+2);ctx.stroke();
+          }
+        } else {
+          for(let y=18;y<128;y+=25) {
+            ctx.fillStyle='rgba(105,70,35,.18)';ctx.fillRect(0,y,128,2);
+            ctx.fillStyle='rgba(255,225,175,.18)';ctx.fillRect(0,y+3,128,1);
+          }
         }
       } else if (style === 'grass' || style === 'foliage' || style === 'crop') {
         for(let i=0;i<(style === 'crop' ? 150 : 115);i++) {
@@ -2267,9 +2294,9 @@
     const marble = new THREE.MeshStandardMaterial({ color: 0xffffff, map: makeBlockTexture(0xd8d5cf,'marble'), roughness: .3, metalness: .03 });
     const metalBlock = new THREE.MeshStandardMaterial({ color: 0xffffff, map: makeBlockTexture(0x87939d,'metal'), roughness: .38, metalness: .72 });
     const copperBlock = new THREE.MeshStandardMaterial({ color: 0xffffff, map: makeBlockTexture(0xb86c43,'metal'), roughness: .42, metalness: .66 });
-    const basalt = mat(0x454b55,'stone');
-    const obsidian = new THREE.MeshStandardMaterial({ color: 0xffffff, map: makeBlockTexture(0x252238,'stone'), roughness: .24, metalness: .28 });
-    const sandstone = mat(0xc69b61,'sand');
+    const basalt = mat(0x454b55,'basalt');
+    const obsidian = new THREE.MeshStandardMaterial({ color: 0xffffff, map: makeBlockTexture(0x252238,'obsidian'), roughness: .24, metalness: .28 });
+    const sandstone = mat(0xc69b61,'sandstone');
     const clayBlock = mat(0xb96e59,'clay');
     const iceBlock = new THREE.MeshPhysicalMaterial({ color: 0xb9eafa, transparent: true, opacity: .72, roughness: .12, metalness: .02, transmission: .22, thickness: .45, ior: 1.31 });
     const tintedGlass = new THREE.MeshPhysicalMaterial({ color: 0x6da9bf, transparent: true, opacity: .48, roughness: .1, metalness: .02, transmission: .32, thickness: .35, ior: 1.46 });
