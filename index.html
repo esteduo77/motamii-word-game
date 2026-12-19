@@ -884,15 +884,15 @@
       if (chatHistory.length > 50) chatHistory.shift();
     }
     function checkChatText(raw) {
-      const body = String(raw || '').trim().replace(/\\s+/g,' ');
+      const body = String(raw || '').trim().replace(/\s+/g,' ');
       if (!body || body.length > 160) return { ok:false, reason:'Message vide ou trop long.' };
-      const normalized = body.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
+      const normalized = body.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
       const strictWords = ['idiot','stupide','nul','débile','ta gueule','ferme-la','shut up','kill yourself','connard','connasse','salaud','salope'];
       const standardWords = ['kill yourself','connard','connasse','salaud','salope'];
       const blockedWords = document.getElementById('chatWordFilter').value === 'strict' ? strictWords : standardWords;
       if (blockedWords.some(word => normalized.includes(word))) return { ok:false, reason:'Le filtre a bloqué un terme irrespectueux.' };
-      if (/(\\b\\d{10}\\b|\\b\\d{2}[ .-]\\d{2}[ .-]\\d{2}[ .-]\\d{2}[ .-]\\d{2}\\b|[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}|https?:\\/\\/)/i.test(body)) return { ok:false, reason:'Ne partage pas de numéro, adresse e-mail ou lien personnel.' };
-      if (/(.)\\1{7,}/u.test(body) || body === body.toUpperCase() && body.length > 12) return { ok:false, reason:'Comportement assimilé à du spam : reformule calmement.' };
+      if (/(\b\d{10}\b|\b\d{2}[ .-]\d{2}[ .-]\d{2}[ .-]\d{2}[ .-]\d{2}\b|[\w.+-]+@[\w.-]+\.[a-z]{2,}|https?:\/\/)/i.test(body)) return { ok:false, reason:'Ne partage pas de numéro, adresse e-mail ou lien personnel.' };
+      if (/(.)\1{7,}/u.test(body) || body === body.toUpperCase() && body.length > 12) return { ok:false, reason:'Comportement assimilé à du spam : reformule calmement.' };
       return { ok:true, body };
     }
     async function loadChatHistory(roomId) {
