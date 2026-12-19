@@ -3399,6 +3399,10 @@
           remotePlayers.set(data.user_id, remote);
         }
         if (data.avatar_style) applyAvatarAppearance(remote.avatar, data.avatar_style);
+        remote.nickname = data.nickname || 'Joueur Motamii';
+        remote.avatar.userData.remotePlayer = true;
+        remote.avatar.userData.userId = data.user_id;
+        remote.avatar.userData.nickname = remote.nickname;
         const lat = Number(data.island_latitude), lon = Number(data.island_longitude);
         if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
         const dLat = lat - playerIslandLatitude;
@@ -4713,11 +4717,13 @@
       const data = target.userData || {};
       showObjectControls(data);
       const title = document.createElement('strong');
-      const objectKind = driftingParcels.includes(target) ? '📦 Colis dérivant' : data.printer ? '🖨️ Imprimante' : data.chest ? '📦 Coffre' : data.isBed ? '🛏️ Lit' : data.crop ? '🌱 Plantation' : data.conveyor ? '➡️ Tapis roulant' : data.valve ? '🚰 Vanne' : data.electricSwitch ? '🔌 Interrupteur' : data.furnace ? '🔥 Four' : data.electricWorkshop || data.productionMachine || data.farmMachine ? '⚙️ Machine' : data.securityCamera ? '📷 Caméra' : data.electricDoor ? '🚪 Porte électrique' : data.waterPump ? '💧 Pompe' : data.waterTank ? '🛢️ Réservoir' : data.electricSprinkler ? '🚿 Arroseur' : data.electricBattery ? '🔋 Batterie' : data.electricSource ? '⚡ Source électrique' : data.electricWire ? '🔌 Câble électrique' : data.electricTransformer ? '🔧 Transformateur' : data.electricMeter ? '📟 Compteur' : data.electricLamp ? '💡 Lampe' : data.electricFan ? '🌀 Ventilateur' : data.watermill ? '🌊 Moulin à eau' : data.pipe ? '🧪 Tuyau' : '🧱 Objet';
+      const remotePlayer = [...remotePlayers.values()].find(remote => remote.avatar === target && remote.local);
+      const objectKind = remotePlayer ? '👤 ' + (remotePlayer.nickname || 'Joueur Motamii') : driftingParcels.includes(target) ? '📦 Colis dérivant' : data.printer ? '🖨️ Imprimante' : data.chest ? '📦 Coffre' : data.isBed ? '🛏️ Lit' : data.crop ? '🌱 Plantation' : data.conveyor ? '➡️ Tapis roulant' : data.valve ? '🚰 Vanne' : data.electricSwitch ? '🔌 Interrupteur' : data.furnace ? '🔥 Four' : data.electricWorkshop || data.productionMachine || data.farmMachine ? '⚙️ Machine' : data.securityCamera ? '📷 Caméra' : data.electricDoor ? '🚪 Porte électrique' : data.waterPump ? '💧 Pompe' : data.waterTank ? '🛢️ Réservoir' : data.electricSprinkler ? '🚿 Arroseur' : data.electricBattery ? '🔋 Batterie' : data.electricSource ? '⚡ Source électrique' : data.electricWire ? '🔌 Câble électrique' : data.electricTransformer ? '🔧 Transformateur' : data.electricMeter ? '📟 Compteur' : data.electricLamp ? '💡 Lampe' : data.electricFan ? '🌀 Ventilateur' : data.watermill ? '🌊 Moulin à eau' : data.pipe ? '🧪 Tuyau' : '🧱 Objet';
       title.textContent = objectKind;
       contextualActions.appendChild(title);
       const detail = document.createElement('span');
-      if (driftingParcels.includes(target)) detail.textContent = 'Colis flottant récupérable à proximité.';
+      if (remotePlayer) detail.textContent = 'Joueur présent sur cette île · ' + (remotePlayer.nickname || 'Joueur Motamii');
+      else if (driftingParcels.includes(target)) detail.textContent = 'Colis flottant récupérable à proximité.';
       else if (data.crop) detail.textContent = 'Croissance : ' + Math.round((data.growth || 0) * 100) + ' % · ' + (data.watered ? 'Arrosée' : 'Pas encore arrosée');
       else if (data.chest) detail.textContent = 'Contenu : ' + Object.values(data.storage || {}).reduce((sum,value)=>sum+(Number(value)||0),0) + ' objet(s)';
       else if (data.conveyor) detail.textContent = (data.paused ? 'En pause' : 'En fonctionnement') + ' · vitesse ' + (data.speed || 1);
@@ -4735,6 +4741,7 @@
         button.addEventListener('click', () => performUniversalInteraction(target, action));
         contextualActions.appendChild(button);
       };
+      if (remotePlayer) addAction('👤 Voir la fiche du joueur', 'playerProfile');
       if (driftingParcels.includes(target)) addAction('📦 Récupérer ce colis', 'collectParcel');
       if (data.isBed) addAction('🛏️ Dormir 8 h', 'sleep');
       if (data.crop) {
@@ -4765,8 +4772,15 @@
       }
     }
     function performUniversalInteraction(target, action) {
-      if (!placedBlocks.includes(target) && !driftingParcels.includes(target)) { buildStatus.textContent = 'Cet élément n’existe plus.'; contextualActions.replaceChildren(); return; }
+      if (!placedBlocks.includes(target) && !driftingParcels.includes(target) && ![...remotePlayers.values()].some(remote => remote.local && remote.avatar === target)) { buildStatus.textContent = 'Cet élément n’existe plus.'; contextualActions.replaceChildren(); return; }
       const data = target.userData || {};
+      if (action === 'playerProfile' && data.remotePlayer) {
+        const remote = remotePlayers.get(data.userId);
+        if (!remote || !remote.local) { buildStatus.textContent = 'Ce joueur n’est plus sur ton île.'; contextualActions.replaceChildren(); return; }
+        openRoomPlayerCard({user_id:data.userId,nickname:remote.nickname || 'Joueur Motamii'});
+        buildStatus.textContent = 'Fiche du joueur ouverte. Les échanges restent soumis aux contrôles de sécurité du chat.';
+        return;
+      }
       if (action === 'collectParcel' && driftingParcels.includes(target)) {
         const distance = Math.hypot(target.position.x-player.position.x,target.position.z-player.position.z);
         if (distance > 3.2) { buildStatus.textContent = 'Approche-toi du colis pour le récupérer.'; return; }
@@ -5128,7 +5142,8 @@
       if (!buildMode) {
         pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
         raycaster.setFromCamera(pointerNdc, camera);
-        const interactionCandidates = [...placedBlocks, ...driftingParcels];
+        const nearbyPlayerAvatars = [...remotePlayers.values()].filter(remote => remote.local).map(remote => remote.avatar);
+        const interactionCandidates = [...placedBlocks, ...driftingParcels, ...nearbyPlayerAvatars];
         const interactionHits = raycaster.intersectObjects(interactionCandidates, true);
         if (!interactionHits.length) {
           interactionPanel.classList.remove('open');
@@ -5136,7 +5151,7 @@
         }
         let interactionTarget = interactionHits[0].object;
         while (interactionTarget.parent && interactionTarget.parent !== island) interactionTarget = interactionTarget.parent;
-        if (!placedBlocks.includes(interactionTarget) && !driftingParcels.includes(interactionTarget)) return;
+        if (!placedBlocks.includes(interactionTarget) && !driftingParcels.includes(interactionTarget) && !nearbyPlayerAvatars.includes(interactionTarget)) return;
         openUniversalInteraction(interactionTarget);
         return;
       }
