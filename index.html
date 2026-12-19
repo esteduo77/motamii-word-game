@@ -2227,10 +2227,14 @@
     const tilled = mat(0x68452f,'soil'), cropGreen = mat(0x4c9a43,'foliage'), cropLight = mat(0x79bd4c,'crop');
     const wheatGold = mat(0xd7b34b,'crop'), tomatoRed = mat(0xd94135,'stone'), pumpkinOrange = mat(0xe8872d,'stone');
     const carrotOrange = mat(0xf28a2e,'soil'), leaf = mat(0x398b55,'foliage'), leaf2 = mat(0x58a94d,'foliage'), flower = mat(0xffd36b,'crop');
-    const wireMaterial = new THREE.MeshStandardMaterial({ color: 0x303943, roughness: .55, metalness: .48 });\n    const solarCell = new THREE.MeshStandardMaterial({ color: 0x245a91, roughness: .22, metalness: .42 });\n    const solarGrid = new THREE.MeshStandardMaterial({ color: 0x8bc8e8, roughness: .3, metalness: .58 });
+    const wireMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, map:makeBlockTexture(0x303943,'rubber'), roughness:.5, metalness:.42 });
+    const solarCell = new THREE.MeshStandardMaterial({ color: 0xffffff, map:makeBlockTexture(0x245a91,'metal'), roughness:.2, metalness:.55 });
+    const solarGrid = new THREE.MeshStandardMaterial({ color: 0xffffff, map:makeBlockTexture(0x8bc8e8,'metal'), roughness:.28, metalness:.62 });
     const turbineWhite = mat(0xe8edf0), turbineHub = mat(0xd2dce2);
     const channelStone = mat(0x89949c,'stone'), beltRubber = mat(0x343b43,'rubber'), beltStripe = mat(0xc5d0d6,'metal'), millWood = mat(0x95623b,'wood');
-    const pipeMetal = new THREE.MeshStandardMaterial({ color: 0x899da8, roughness: .34, metalness: .72 });\n    const pumpBlue = new THREE.MeshStandardMaterial({ color: 0x397fa8, roughness: .4, metalness: .48 });\n    const tankMetal = new THREE.MeshStandardMaterial({ color: 0xb7c4cc, roughness: .42, metalness: .68 });
+    const pipeMetal = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x899da8,'metal'), roughness:.3, metalness:.76 });
+    const pumpBlue = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x397fa8,'metal'), roughness:.38, metalness:.5 });
+    const tankMetal = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0xb7c4cc,'metal'), roughness:.4, metalness:.7 });
     const clearPipeMaterial = new THREE.MeshStandardMaterial({ color: 0xb9efff, transparent: true, opacity: 0.28, roughness: 0.12, metalness: 0.08, depthWrite: false });
     const pipeWaterMaterial = new THREE.MeshStandardMaterial({ color: 0x159bd0, transparent: true, opacity: 0.88, roughness: 0.24 });
     const pipeFlowMaterial = new THREE.MeshStandardMaterial({ color: 0xb8f4ff, transparent: true, opacity: 0.9, roughness: 0.18 });
