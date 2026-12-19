@@ -2559,6 +2559,7 @@
     const globalWeatherList = document.getElementById("globalWeatherList");
     const globalWeatherUpdated = document.getElementById("globalWeatherUpdated");
     let globalWeatherRequestPending = false;
+    let globalWeatherRetries = 0;
     async function refreshGlobalWeather() {
       if (globalWeatherRequestPending) return;
       globalWeatherRequestPending = true;
@@ -2684,6 +2685,12 @@
       } catch(error) {
         console.warn("Motamii global weather:",error);
         globalWeatherUpdated.textContent="Météo mondiale indisponible · "+(error?.message||"réessaie plus tard");
+        // Le message du satellite peut écraser la ligne ci-dessus : l'erreur reste donc visible ici.
+        const failure="Météo mondiale indisponible · "+(error?.message||"réessaie plus tard");
+        const rainSummary=document.getElementById("globalRainSummary"), stormSummary=document.getElementById("globalStormSummary");
+        if(rainSummary) rainSummary.textContent="⚠️ "+failure;
+        if(stormSummary) stormSummary.textContent="Nouvelle tentative automatique dans 3 minutes.";
+        if(globalWeatherRetries++<3) setTimeout(refreshGlobalWeather,3*60*1000);
       } finally { globalWeatherRequestPending=false; }
     }
     refreshGlobalWeather();
