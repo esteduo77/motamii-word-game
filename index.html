@@ -4171,7 +4171,22 @@
     function tree(x, z, scale = 1, species = 'oak') {
       const g = new THREE.Group(); g.position.set(x, .2, z); island.add(g);
       const trunkHeight = species === 'palm' ? 1.65 : species === 'pine' ? 1.75 : 1.35;
-      block(g, 0, trunkHeight * .5 * scale, 0, (species === 'palm' ? .19 : .28) * scale, trunkHeight * scale, (species === 'palm' ? .19 : .28) * scale, wood);
+      // Tronc organique : base évasée, sommet plus fin et silhouette cylindrique facettée.
+      const trunkRadius = species === 'palm' ? .105 : species === 'pine' ? .145 : .17;
+      const trunkGeometry = new THREE.CylinderGeometry(trunkRadius * .78 * scale, trunkRadius * 1.28 * scale, trunkHeight * scale, 12, 6);
+      const trunkMesh = new THREE.Mesh(trunkGeometry, wood);
+      trunkMesh.position.set(0, trunkHeight * .5 * scale, 0);
+      trunkMesh.castShadow = true; trunkMesh.receiveShadow = true; g.add(trunkMesh);
+      // Nervures d'écorce verticales, fines et irrégulières.
+      const barkRidge = new THREE.MeshStandardMaterial({ color:0x68452d, roughness:1 });
+      for (let ridge = 0; ridge < 7; ridge++) {
+        const angle = ridge * Math.PI * 2 / 7 + .13;
+        const radius = trunkRadius * (species === 'palm' ? .91 : 1.02) * scale;
+        const groove = new THREE.Mesh(new THREE.CylinderGeometry(.008 * scale, .014 * scale, trunkHeight * (.72 + (ridge % 3) * .07) * scale, 4, 1), barkRidge);
+        groove.position.set(Math.cos(angle) * radius, trunkHeight * (.47 + (ridge % 2) * .025) * scale, Math.sin(angle) * radius);
+        groove.rotation.z = Math.sin(angle) * .035; groove.rotation.x = Math.cos(angle) * .035;
+        groove.castShadow = true; g.add(groove);
+      }
       if (species === 'pine') {
         // Trois étages de branches coniques pour une silhouette de conifère.
         const pineMat = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x246b3c,'foliage'), roughness:1 });
@@ -4199,16 +4214,17 @@
         block(g, 0, 2.08 * scale, 0, .72 * scale, .55 * scale, .72 * scale, leaf2);
         // Quelques branches apparentes sous le feuillage.
         for(const side of [-1,1]) {
-          const branch=new THREE.Mesh(new THREE.BoxGeometry(.48*scale,.09*scale,.10*scale),wood);
-          branch.position.set(side*.28*scale,1.18*scale,0); branch.rotation.z=side*-.42; g.add(branch);
+          const branch=new THREE.Mesh(new THREE.CylinderGeometry(.045*scale,.085*scale,.62*scale,7,2),wood);
+          branch.position.set(side*.28*scale,1.18*scale,0); branch.rotation.z=side*-.42; branch.castShadow=true; g.add(branch);
         }
       }
-      // Racines cubiques visibles au pied, adaptées au style du jeu.
-      for(let i=0;i<4;i++) {
-        const angle=i*Math.PI/2;
-        const root=new THREE.Mesh(new THREE.BoxGeometry(.42*scale,.10*scale,.13*scale),wood);
-        root.position.set(Math.cos(angle)*.18*scale,.08*scale,Math.sin(angle)*.18*scale);
-        root.rotation.y=-angle; root.rotation.z=Math.cos(angle)*.12; g.add(root);
+      // Contreforts racinaires évasés qui prolongent le tronc dans le sol.
+      for(let i=0;i<5;i++) {
+        const angle=i*Math.PI*2/5+.2;
+        const root=new THREE.Mesh(new THREE.CylinderGeometry(.018*scale,.075*scale,.48*scale,7,2),wood);
+        root.position.set(Math.cos(angle)*.19*scale,.105*scale,Math.sin(angle)*.19*scale);
+        root.rotation.z=Math.cos(angle)*.72; root.rotation.x=-Math.sin(angle)*.72;
+        root.rotation.y=-angle; root.castShadow=true; root.receiveShadow=true; g.add(root);
       }
       g.userData.treeSpecies=species;
       g.userData.growingTree = true; g.userData.growth = .35; const treeGrowthKey='motamii-tree-growth-'+x+'-'+z; let savedTreeStart=0; try{savedTreeStart=Number(localStorage.getItem(treeGrowthKey))||0;}catch{} g.userData.growthStartedAt=savedTreeStart>0?savedTreeStart:Date.now()-.35*5*365*REAL_DAY_SECONDS*1000; if(!savedTreeStart){try{localStorage.setItem(treeGrowthKey,String(g.userData.growthStartedAt));}catch{}}
