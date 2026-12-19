@@ -6217,9 +6217,57 @@
             new THREE.MeshStandardMaterial({color:0x628d3f,roughness:.9,side:THREE.DoubleSide}));
           leaf.scale.set(.19,.012,.095);leaf.position.set(-.15,.59,.04);leaf.rotation.y=.6;leaf.rotation.z=-.2;crop.add(leaf);
         } else if (selectedMaterial === 'sugarcane') {
-          for (const [sx,sz] of [[-.13,0],[.12,.08],[0,-.12]]) {
-            block(crop, sx, .65, sz, .1, 1.05, .1, cropGreen);
-            block(crop, sx, .55, sz, .17, .08, .17, cropLight);
+          // Trois chaumes cylindriques segmentés, avec nœuds, gaines et longues feuilles.
+          const caneGreen=new THREE.MeshStandardMaterial({color:0x668d3b,roughness:.88});
+          const caneLight=new THREE.MeshStandardMaterial({color:0x91ad55,roughness:.84});
+          const nodeMat=new THREE.MeshStandardMaterial({color:0xb4bd70,roughness:.9});
+          const sheathMat=new THREE.MeshStandardMaterial({color:0x8c9f4b,roughness:.92,side:THREE.DoubleSide});
+          const stalks=[[-.16,-.06,.96], [.10,.10,1.12], [.015,-.17,.88]];
+          for(let stalkIndex=0;stalkIndex<stalks.length;stalkIndex++){
+            const [sx,sz,height]=stalks[stalkIndex];
+            const lean=(stalkIndex-1)*.055;
+            const curve=new THREE.CatmullRomCurve3([
+              new THREE.Vector3(sx,0,sz),
+              new THREE.Vector3(sx+lean*.25,height*.35,sz),
+              new THREE.Vector3(sx+lean,height,sz)
+            ]);
+            const shaft=new THREE.Mesh(new THREE.TubeGeometry(curve,24,.038,10,false),caneGreen);
+            shaft.castShadow=true;shaft.receiveShadow=true;crop.add(shaft);
+            // Anneaux de nœuds et légers renflements à intervalles réguliers.
+            for(let node=1;node<=5;node++){
+              const t=node/6,y=height*t;
+              const nx=sx+lean*t;
+              const ring=new THREE.Mesh(new THREE.TorusGeometry(.039,.006,6,16),nodeMat);
+              ring.position.set(nx,y,sz);ring.rotation.x=Math.PI/2;ring.castShadow=true;crop.add(ring);
+              const bud=new THREE.Mesh(new THREE.SphereGeometry(.012,8,6),caneLight);
+              bud.position.set(nx+.035,y+.018,sz);crop.add(bud);
+            }
+            // Gaine foliaire à la base de quelques nœuds.
+            for(let node=1;node<=4;node++){
+              const t=node/6,y=height*t,nx=sx+lean*t;
+              const sheath=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),sheathMat);
+              sheath.scale.set(.052,.09,.045);sheath.position.set(nx,y+.035,sz);
+              sheath.rotation.z=-.35;crop.add(sheath);
+              const direction=(node%2?1:-1);
+              const angle=stalkIndex*1.7+node*.9;
+              const leafLength=.48+(node%2)*.12;
+              const dx=Math.cos(angle),dz=Math.sin(angle);
+              const leafCurve=new THREE.CatmullRomCurve3([
+                new THREE.Vector3(nx,y+.06,sz),
+                new THREE.Vector3(nx+dx*.17,y+.20,sz+dz*.17),
+                new THREE.Vector3(nx+dx*leafLength,y+.12-direction*.08,sz+dz*leafLength)
+              ]);
+              const midrib=new THREE.Mesh(new THREE.TubeGeometry(leafCurve,18,.008,5,false),caneLight);
+              midrib.castShadow=true;crop.add(midrib);
+              const blade=new THREE.Mesh(new THREE.SphereGeometry(1,16,10),
+                new THREE.MeshStandardMaterial({color:node%2?0x6f9841:0x82a84b,roughness:.9,side:THREE.DoubleSide}));
+              blade.scale.set(leafLength*.52,.012,.055);
+              blade.position.set(nx+dx*leafLength*.48,y+.17-direction*.04,sz+dz*leafLength*.48);
+              blade.rotation.y=angle;blade.rotation.z=direction*.12;blade.castShadow=true;crop.add(blade);
+            }
+            // Pointe terminale jeune, encore enroulée.
+            const top=new THREE.Mesh(new THREE.ConeGeometry(.035,.18,8),caneLight);
+            top.position.set(sx+lean,height+.07,sz);top.rotation.z=-lean*.5;crop.add(top);
           }
         } else if (selectedMaterial === 'carrot') {
           // Racine pivotante orange, avec collet, fines radicelles et feuillage découpé.
