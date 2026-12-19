@@ -3108,22 +3108,43 @@
       ctx.putImageData(image,0,0);
       if (style === 'wood' || style === 'plank') {
         if (style === 'plank') {
+          // Planches distinctes : joints, chanfreins légers et fibres longues.
           for (let y=0;y<128;y+=32) {
-            ctx.fillStyle='rgba(45,25,12,.24)'; ctx.fillRect(0,y,128,2);
-            ctx.fillStyle='rgba(255,230,190,.20)'; ctx.fillRect(0,y+3,128,1);
+            ctx.fillStyle='rgba(38,22,13,.30)'; ctx.fillRect(0,y,128,2.4);
+            ctx.fillStyle='rgba(255,230,190,.24)'; ctx.fillRect(0,y+3,128,1);
+            ctx.fillStyle='rgba(65,38,22,.12)'; ctx.fillRect(0,y+29,128,1.2);
           }
         }
-        for(let y=5;y<128;y+=style === 'plank' ? 5+Math.floor(rand()*7) : 9+Math.floor(rand()*8)) {
-          const x=rand()*24-12;
-          ctx.strokeStyle = `rgba(65,35,18,${.08+rand()*.12})`;
-          ctx.lineWidth = 1+rand()*2; ctx.beginPath(); ctx.moveTo(0,y);
-          ctx.bezierCurveTo(35,y-3+x,85,y+3-x,128,y-1); ctx.stroke();
+        // Fibres longitudinales irrégulières et alternance de veinage.
+        for(let y=4;y<128;y+=style === 'plank' ? 3+Math.floor(rand()*6) : 6+Math.floor(rand()*9)) {
+          const drift=rand()*24-12, strength=.07+rand()*.17;
+          ctx.strokeStyle = `rgba(65,35,18,${strength})`;
+          ctx.lineWidth = .45+rand()*1.8; ctx.beginPath(); ctx.moveTo(0,y);
+          ctx.bezierCurveTo(30,y-3+drift,82,y+3-drift,128,y+rand()*2-1); ctx.stroke();
+          if(rand()>.48) {
+            ctx.strokeStyle='rgba(255,225,180,.14)';ctx.lineWidth=.5;
+            ctx.beginPath();ctx.moveTo(0,y+1.5);ctx.bezierCurveTo(38,y+drift,88,y-drift,128,y+1);ctx.stroke();
+          }
+        }
+        // Nœuds de croissance en forme d'anneaux allongés.
+        for(let i=0;i<(style==='plank'?7:10);i++) {
+          const x=rand()*128,y=rand()*128,rx=3+rand()*8,ry=1+rand()*3;
+          ctx.strokeStyle='rgba(55,30,16,.22)';ctx.lineWidth=.65+rand()*.7;
+          ctx.beginPath();ctx.ellipse(x,y,rx,ry,rand()*.12,0,Math.PI*2);ctx.stroke();
+          ctx.strokeStyle='rgba(245,210,165,.13)';ctx.lineWidth=.7;
+          ctx.beginPath();ctx.ellipse(x,y,rx*.62,ry*.55,0,0,Math.PI*2);ctx.stroke();
         }
         if (style === 'plank') {
-          for (let i=0;i<5;i++) {
-            const x=12+rand()*104, y=8+Math.floor(rand()*4)*32;
-            ctx.strokeStyle='rgba(65,35,18,.24)'; ctx.lineWidth=1;
-            ctx.beginPath(); ctx.ellipse(x,y,3+rand()*3,1.5,rand()*.3,0,Math.PI*2); ctx.stroke();
+          // Petits défauts de sciage, fissures et fixations discrètes.
+          for (let i=0;i<9;i++) {
+            const x=rand()*128,y=5+rand()*118;
+            ctx.strokeStyle='rgba(50,29,18,.24)';ctx.lineWidth=.6;
+            ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+rand()*3-1.5,y+4+rand()*9);ctx.stroke();
+          }
+          for (let row=0;row<4;row++) for(const x of [10,118]) {
+            const y=row*32+16;
+            ctx.fillStyle='rgba(35,30,25,.25)';ctx.beginPath();ctx.arc(x,y,1.7,0,Math.PI*2);ctx.fill();
+            ctx.fillStyle='rgba(245,225,195,.22)';ctx.beginPath();ctx.arc(x-.45,y-.45,.65,0,Math.PI*2);ctx.fill();
           }
         }
       } else if (style === 'tilled') {
