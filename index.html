@@ -1154,6 +1154,12 @@
           addChatLine(p.sender_name || 'Ami Motamii',checked.body,p.sender_id,true);
         }
       });
+      roomChannel.on('postgres_changes', { event:'*', schema:'public', table:'motamii_friendships' }, change => {
+        const row = change.new || change.old;
+        if (row && (row.requester_id === motamiiUser?.id || row.addressee_id === motamiiUser?.id)) {
+          if (!document.getElementById('gameChatPanel').hidden) refreshChatFriends();
+        }
+      });
       roomChannel.on('broadcast', { event: 'friend_request' }, async message => {
         const p = message.payload;
         if (!p || p.to_id !== motamiiUser?.id || !p.request_id) return;
