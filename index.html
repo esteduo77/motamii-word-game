@@ -582,6 +582,8 @@
     </div>
   </div>
   <script>
+    // Constante partagée définie avant la création des arbres et de l'écosystème.
+    const REAL_DAY_SECONDS = 24 * 60 * 60;
     // Style avatar disponible dès le démarrage, y compris pendant le chargement du compte.
     const avatarStyleDefaults = { skin:0xf0bd91, shirt:0x5c75d6, pants:0x34445e, hat:'none' };
     let avatarStyle = { ...avatarStyleDefaults };
@@ -4709,7 +4711,6 @@
     const plantSpeciesNames = { tomato:'Tomate', flower:'Fleur' };
     // Durées indicatives inspirées des cycles biologiques réels, en temps écoulé réel.
     // 1 jour de croissance = 24 heures réelles ; la progression continue hors connexion.
-    const REAL_DAY_SECONDS = 24 * 60 * 60;
     const animalGrowthDays = { chicken:150, rabbit:180, sheep:180, duck:70, deer:730 };
     const plantGrowthDays = { tomato:80, flower:60 };
     const cropGrowthDays = { wheat:120, tomato:90, pumpkin:120, sugarcane:365, carrot:80 };
