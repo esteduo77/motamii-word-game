@@ -80,6 +80,8 @@
     #sleepTrack { height:7px; margin-top:6px; overflow:hidden; border-radius:8px; background:#d7e1e5; }
     #sleepFill { height:100%; width:0%; border-radius:inherit; background:#648fc4; transition:width .2s; }
     #sleepLabel { display:block; margin-top:3px; font-size:10px; }
+    #expandIslandButton { display:block; width:100%; margin-top:8px; padding:9px 10px; border:1px solid #8eaa94; border-radius:9px; background:#e4f2df; color:#28583b; font:800 11px system-ui,sans-serif; touch-action:manipulation; }
+    #expandIslandInfo { display:block; margin-top:4px; color:#426451; font-size:10px; line-height:1.35; }
     #saveProgress { margin-top:6px; width:100%; border:0; border-radius:8px; padding:6px 9px; background:#dcebe1; color:#244b36; font:700 10px system-ui,sans-serif; }
     #inventoryModal { display:none; position:fixed; z-index:90; inset:0; align-items:center; justify-content:center; padding:16px; background:#071b25bb; pointer-events:auto; }
     #inventoryModal.open { display:flex; }
@@ -355,7 +357,7 @@
       <strong>Actions disponibles</strong>
       <div id="interactionActions"><button id="sleepButton" type="button">🛏 Dormir 8 h</button></div>
     </section>
-    <div id="inventory"><button id="openInventory" type="button">🎒 Inventaire · Tout voir</button><div id="energyTrack"><div id="energyFill"></div></div><span id="energyLabel">Énergie : 50 / 100</span><div id="sleepTrack"><div id="sleepFill"></div></div><span id="sleepLabel">Sommeil : 0 / 8 h aujourd’hui</span><button id="saveProgress" type="button">Sauvegarder</button></div>
+    <div id="inventory"><button id="openInventory" type="button">🎒 Inventaire · Tout voir</button><div id="energyTrack"><div id="energyFill"></div></div><span id="energyLabel">Énergie : 50 / 100</span><div id="sleepTrack"><div id="sleepFill"></div></div><span id="sleepLabel">Sommeil : 0 / 8 h aujourd’hui</span><button id="saveProgress" type="button">Sauvegarder</button><button id="expandIslandButton" type="button">🏝️ Agrandir mon île</button><span id="expandIslandInfo">Surface : niveau 1 / 4</span></div>
     <div id="inventoryModal" aria-hidden="true"><section id="inventoryWindow" role="dialog" aria-modal="true" aria-labelledby="inventoryTitle">
       <header><div><strong id="inventoryTitle">🎒 Inventaire</strong><span>Objets, ressources et fabrications</span></div><button id="closeInventory" type="button" aria-label="Fermer">✕</button></header>
       <nav id="inventoryTabs" aria-label="Catégories de l’inventaire"><button type="button" class="active" data-inventory-tab="all">Tout</button><button type="button" data-inventory-tab="resources">Ressources</button><button type="button" data-inventory-tab="crafted">Fabriqués</button><button type="button" data-inventory-tab="blocks">Blocs</button></nav>
@@ -2673,7 +2675,8 @@
           return serializePlacedObject(object);
         }).filter(Boolean).slice(0, 500),
         machineLinks: placedBlocks.filter(object => object.userData.inputBelt?.userData.saveId && object.userData.saveId).map(object => ({ machineId: object.userData.saveId, conveyorId: object.userData.inputBelt.userData.saveId })),
-        chestRoutes: Object.entries(chestRoutes).filter(([, chest]) => chest?.userData.saveId).map(([type, chest]) => ({ type, chestId: chest.userData.saveId }))
+        chestRoutes: Object.entries(chestRoutes).filter(([, chest]) => chest?.userData.saveId).map(([type, chest]) => ({ type, chestId: chest.userData.saveId })),
+        islandExpansionLevel
       };
     }
     async function publishRoomWorld() {
@@ -2735,6 +2738,7 @@
       if (!snapshot || snapshot.version !== 1 || !Array.isArray(snapshot.placedObjects)) return;
       applyingRemoteWorld = true;
       try {
+        setIslandExpansionLevel(snapshot.islandExpansionLevel || 0);
         for (const object of placedBlocks) {
           island.remove(object);
           object.traverse?.(part => { part.geometry?.dispose?.(); if (Array.isArray(part.material)) part.material.forEach(m => m.dispose?.()); else part.material?.dispose?.(); });
@@ -2773,6 +2777,8 @@
 
     // Île flottante en couches de blocs.
     const island = new THREE.Group();
+    let islandExpansionLevel = 0;
+    const maxIslandExpansionLevel = 3;
     let playerIslandLatitude = .12, playerIslandLongitude = 1.15;
     const playerIslandNormal = new THREE.Vector3();
     function updatePlayerIslandSurface(bob = 0) {
@@ -2796,6 +2802,34 @@
     block(island, 0, -.88, 0, 11.8, .62, 10.2, soil);
     block(island, 0, -.38, 0, 14.5, .52, 12.2, soil);
     block(island, 0, 0.08, 0, 15.4, 0.22, 13.4, grass);
+    function addIslandExpansionRing(level) {
+      const step = 2.4;
+      const halfW = 7.7 + step * (level - 1);
+      const halfD = 6.7 + step * (level - 1);
+      const strips = [
+        { x:-(halfW + step/2), z:0, sx:step, sz:2*(halfD+step) },
+        { x: halfW + step/2, z:0, sx:step, sz:2*(halfD+step) },
+        { x:0, z:-(halfD + step/2), sx:2*halfW, sz:step },
+        { x:0, z: halfD + step/2, sx:2*halfW, sz:step }
+      ];
+      for (const strip of strips) {
+        block(island, strip.x, -1.34, strip.z, strip.sx, .68, strip.sz, soil);
+        block(island, strip.x, -.88, strip.z, strip.sx, .62, strip.sz, soil);
+        block(island, strip.x, -.38, strip.z, strip.sx, .52, strip.sz, soil);
+        block(island, strip.x, .08, strip.z, strip.sx, .22, strip.sz, grass);
+      }
+    }
+    function setIslandExpansionLevel(level) {
+      const target = THREE.MathUtils.clamp(Math.floor(Number(level) || 0), 0, maxIslandExpansionLevel);
+      while (islandExpansionLevel < target) addIslandExpansionRing(++islandExpansionLevel);
+      const info = document.getElementById('expandIslandInfo');
+      if (info) info.textContent = 'Surface : niveau ' + (islandExpansionLevel + 1) + ' / ' + (maxIslandExpansionLevel + 1);
+      const button = document.getElementById('expandIslandButton');
+      if (button) {
+        button.disabled = islandExpansionLevel >= maxIslandExpansionLevel;
+        button.textContent = button.disabled ? '🏝️ Île au maximum' : '🏝️ Agrandir mon île';
+      }
+    }
     for (let i = 0; i < 13; i++) {
       const x = (Math.random() - .5) * 13.8, z = (Math.random() - .5) * 11.8;
       if (Math.abs(x) > 6.1 || Math.abs(z) > 5.3) continue;
@@ -3488,7 +3522,22 @@
     document.getElementById('inventoryTabs').addEventListener('click',event=>{const button=event.target.closest('[data-inventory-tab]');if(!button)return;inventoryTab=button.dataset.inventoryTab;document.querySelectorAll('[data-inventory-tab]').forEach(tab=>tab.classList.toggle('active',tab===button));renderInventory();});
     function updateInventory(){ renderInventory(); saveProgress(); }
     const saveProgressButton = document.getElementById('saveProgress');
+    const expandIslandButton = document.getElementById('expandIslandButton');
     const progressStorageKey = 'motamii-progress-v1';
+    expandIslandButton.addEventListener('click', () => {
+      if (isVisitingWorldIsland) return;
+      if (islandExpansionLevel >= maxIslandExpansionLevel) {
+        buildStatus.textContent = 'Ton île a déjà atteint sa taille maximale.';
+        return;
+      }
+      setIslandExpansionLevel(islandExpansionLevel + 1);
+      saveProgress();
+      if (activeRoom && motamiiUser) {
+        publishRoomWorld().catch(() => {});
+        savePersistentPlayerIsland().catch(() => {});
+      }
+      buildStatus.textContent = 'Ton île a grandi ! Tu disposes de plus de terrain pour construire.';
+    });
     function saveProgress() {
       try {
         const snapshot = {
@@ -3499,6 +3548,7 @@
           sleepHours, sleepDayKey,
           player: { x: player.position.x, y: player.position.y, z: player.position.z },
           region: regionSelect.value,
+          islandExpansionLevel,
           islandNavigation: { latitude: playerIslandLatitude, longitude: playerIslandLongitude },
           placedObjects: placedBlocks.map((object, index) => { if (!object.userData.saveId) object.userData.saveId = 'placed-' + index; return serializePlacedObject(object); }).filter(Boolean),
           machineLinks: placedBlocks.filter(object => object.userData.inputBelt && object.userData.saveId && object.userData.inputBelt.userData.saveId).map(object => ({ machineId: object.userData.saveId, conveyorId: object.userData.inputBelt.userData.saveId })),
@@ -3523,6 +3573,7 @@
         sleepDayKey = validSleepDayKey ? snapshot.sleepDayKey : todaySleepKey;
         sleepHours = validSleepDayKey && sleepDayKey === todaySleepKey ? THREE.MathUtils.clamp(Number(snapshot.sleepHours) || 0, 0, 8) : 0;
         updateEnergy();
+        setIslandExpansionLevel(snapshot.islandExpansionLevel || 0);
         if (snapshot.player && [snapshot.player.x, snapshot.player.y, snapshot.player.z].every(Number.isFinite)) {
           player.position.set(THREE.MathUtils.clamp(snapshot.player.x, -5.5, 5.5), THREE.MathUtils.clamp(snapshot.player.y, .2, 4), THREE.MathUtils.clamp(snapshot.player.z, -4.5, 4.5));
         }
@@ -4262,7 +4313,9 @@
       const z = Math.round(placementPoint.z / .65) * .65;
       const isBasicBlock = Object.prototype.hasOwnProperty.call(buildMaterials, selectedMaterial);
       const targetLevel = isBasicBlock ? surfaceY + .31 : surfaceY;
-      if (Math.abs(x) > 7.0 || Math.abs(z) > 6.0 || targetLevel > 8) {
+      const islandBuildHalfWidth = 7.0 + islandExpansionLevel * 2.4;
+      const islandBuildHalfDepth = 6.0 + islandExpansionLevel * 2.4;
+      if (Math.abs(x) > islandBuildHalfWidth || Math.abs(z) > islandBuildHalfDepth || targetLevel > 8) {
         buildStatus.textContent = 'Choisis un emplacement valide sur l’île';
         return;
       }
@@ -5491,8 +5544,10 @@
       const dx = (Math.sin(yaw) * forward + Math.cos(yaw) * side) * speed * dt;
       const dz = (Math.cos(yaw) * forward - Math.sin(yaw) * side) * speed * dt;
       // Résolution axe par axe : le personnage bute contre les blocs tout en pouvant glisser le long d'un mur.
-      const nextX = THREE.MathUtils.clamp(player.position.x + dx, -6.7, 6.7);
-      const nextZ = THREE.MathUtils.clamp(player.position.z + dz, -5.7, 5.7);
+      const playerHalfWidth = 6.7 + islandExpansionLevel * 2.4;
+      const playerHalfDepth = 5.7 + islandExpansionLevel * 2.4;
+      const nextX = THREE.MathUtils.clamp(player.position.x + dx, -playerHalfWidth, playerHalfWidth);
+      const nextZ = THREE.MathUtils.clamp(player.position.z + dz, -playerHalfDepth, playerHalfDepth);
       if (canPlayerOccupyPosition(nextX, player.position.z)) player.position.x = nextX;
       if (canPlayerOccupyPosition(player.position.x, nextZ)) player.position.z = nextZ;
       if (Math.abs(forward) + Math.abs(side) > .08) {
