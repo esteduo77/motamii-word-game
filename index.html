@@ -452,6 +452,16 @@
             <strong>🛡️ Sécurité du compte</strong>
             <span id="safetyStatusText" style="display:block;margin-top:5px;line-height:1.4">Vérification du statut…</span>
           </section>
+          <section id="playerSocialHistory" style="margin:10px 0;padding:11px;border:1px solid #b9cbd2;border-radius:10px;background:#f7fbfd;color:#17364a">
+            <button id="playerSocialHistoryToggle" type="button" aria-expanded="false" style="width:100%;text-align:left;background:#dcecf2;color:#23475a">📋 Mon historique social</button>
+            <div id="playerSocialHistoryContent" hidden style="display:grid;gap:8px;margin-top:9px">
+              <p id="playerSocialHistoryStatus" role="status" style="margin:0">Chargement de ton historique…</p>
+              <div><strong>Mes signalements envoyés</strong><div id="mySubmittedReports" style="display:grid;gap:5px;margin-top:5px"></div></div>
+              <div><strong>Mes sanctions</strong><div id="mySanctionHistory" style="display:grid;gap:5px;margin-top:5px"></div></div>
+              <div><strong>Mes contestations</strong><div id="myAppealHistory" style="display:grid;gap:5px;margin-top:5px"></div></div>
+              <button id="playerSocialHistoryRefresh" class="secondary" type="button">Actualiser mon historique</button>
+            </div>
+          </section>
           <section id="sanctionArea" hidden aria-label="État des sanctions" style="margin:10px 0;padding:12px;border:2px solid #b98a42;border-radius:12px;background:#fff6e6;color:#493719">
             <strong>⚠️ Restriction sur ton compte</strong>
             <p id="sanctionDetails" role="status">Vérification…</p>
@@ -899,6 +909,70 @@
       if (!error) sanctionAppealForm.querySelector('button').disabled = true;
     });
 
+    const playerHistoryToggle = document.getElementById('playerSocialHistoryToggle');
+    const playerHistoryContent = document.getElementById('playerSocialHistoryContent');
+    const playerHistoryStatus = document.getElementById('playerSocialHistoryStatus');
+    playerHistoryToggle.addEventListener('click', () => {
+      const open = playerHistoryToggle.getAttribute('aria-expanded') !== 'true';
+      playerHistoryToggle.setAttribute('aria-expanded', String(open));
+      playerHistoryContent.hidden = !open;
+      if (open) loadPlayerSocialHistory();
+    });
+    document.getElementById('playerSocialHistoryRefresh').addEventListener('click', loadPlayerSocialHistory);
+
+    function addHistoryLine(container, title, detail) {
+      const item = document.createElement('div');
+      item.style.cssText = 'padding:7px;border:1px solid #d0dfe5;border-radius:8px;background:#fff;font-size:11px;line-height:1.45;overflow-wrap:anywhere';
+      const heading = document.createElement('strong');
+      heading.textContent = title;
+      const body = document.createElement('div');
+      body.textContent = detail;
+      item.append(heading, body);
+      container.appendChild(item);
+    }
+
+    async function loadPlayerSocialHistory() {
+      if (!motamiiUser) return;
+      playerHistoryStatus.textContent = 'Chargement de ton historique…';
+      const reportsBox = document.getElementById('mySubmittedReports');
+      const sanctionsBox = document.getElementById('mySanctionHistory');
+      const appealsBox = document.getElementById('myAppealHistory');
+      reportsBox.replaceChildren(); sanctionsBox.replaceChildren(); appealsBox.replaceChildren();
+      const [reportsResult, sanctionsResult, appealsResult] = await Promise.all([
+        supabase.from('motamii_chat_reports').select('reason,status,resolution,moderator_note,created_at,reviewed_at')
+          .eq('reporter_id', motamiiUser.id).order('created_at',{ascending:false}).limit(20),
+        supabase.from('motamii_user_sanctions').select('sanction_type,reason,active,starts_at,expires_at,created_at')
+          .eq('user_id', motamiiUser.id).order('created_at',{ascending:false}).limit(20),
+        supabase.from('motamii_sanction_appeals').select('message,status,moderator_note,created_at,reviewed_at')
+          .eq('user_id', motamiiUser.id).order('created_at',{ascending:false}).limit(20)
+      ]);
+      const failed = [reportsResult,sanctionsResult,appealsResult].some(result => result.error);
+      if (reportsResult.error) console.error('Historique signalements', reportsResult.error);
+      if (sanctionsResult.error) console.error('Historique sanctions', sanctionsResult.error);
+      if (appealsResult.error) console.error('Historique contestations', appealsResult.error);
+      const statusLabel = value => ({pending:'En attente',under_review:'En cours d’examen',accepted:'Acceptée',rejected:'Refusée',resolved:'Traité',dismissed:'Classé'}[value] || value || 'Non renseigné');
+      (reportsResult.data || []).forEach(item => addHistoryLine(reportsBox,
+        'Signalement · '+(item.reason || 'Motif non précisé'),
+        new Date(item.created_at).toLocaleString('fr-FR')+' · '+statusLabel(item.status)+
+        (item.resolution ? ' · Décision : '+item.resolution : '')+
+        (item.moderator_note ? ' · Réponse : '+item.moderator_note : '')));
+      (sanctionsResult.data || []).forEach(item => addHistoryLine(sanctionsBox,
+        ({warning:'Avertissement',chat_restriction:'Restriction du chat',account_suspension:'Suspension du compte'}[item.sanction_type] || item.sanction_type),
+        new Date(item.created_at).toLocaleString('fr-FR')+' · '+(item.active ? 'Enregistrée comme active' : 'Levée ou inactive')+
+        ' · Motif : '+(item.reason || 'Non précisé')+
+        (item.expires_at ? ' · Fin prévue : '+new Date(item.expires_at).toLocaleString('fr-FR') : '')));
+      (appealsResult.data || []).forEach(item => addHistoryLine(appealsBox,
+        'Contestation · '+statusLabel(item.status),
+        new Date(item.created_at).toLocaleString('fr-FR')+' · Ton message : '+item.message+
+        (item.moderator_note ? ' · Réponse : '+item.moderator_note : ' · Pas encore de réponse')));
+      if (!reportsBox.childElementCount) addHistoryLine(reportsBox,'Aucun signalement envoyé','');
+      if (!sanctionsBox.childElementCount) addHistoryLine(sanctionsBox,'Aucune sanction enregistrée','');
+      if (!appealsBox.childElementCount) addHistoryLine(appealsBox,'Aucune contestation envoyée','');
+      playerHistoryStatus.textContent = failed
+        ? 'Une partie de ton historique n’a pas pu être chargée. Réessaie plus tard.'
+        : 'Historique personnel chargé · 20 éléments maximum par rubrique.';
+    }
+
     function updateAccountUI(user) {
       motamiiUser = user || null;
       const connected = !!motamiiUser && !isPasswordRecovery;
@@ -925,6 +999,7 @@
           roomArea.hidden = true;
         });
         loadMySanctions().catch(error => { sanctionArea.hidden = true; console.error('Sanctions indisponibles',error); });
+        loadPlayerSocialHistory().catch(error => { playerHistoryStatus.textContent = 'Historique indisponible : ' + error.message; });
         loadModerationDashboard().catch(error => {
           moderationPanel.hidden = true;
           console.error('Modération indisponible', error);
