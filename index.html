@@ -2161,6 +2161,31 @@
           ctx.lineWidth = 1+rand()*2; ctx.beginPath(); ctx.moveTo(0,y);
           ctx.bezierCurveTo(35,y-3,85,y+3,128,y-1); ctx.stroke();
         }
+      } else if (style === 'brick') {
+        ctx.fillStyle='rgba(55,25,20,.24)';
+        for(let row=0;row<6;row++) {
+          const y=row*22;
+          ctx.fillRect(0,y,128,2);
+          const offset=row%2?32:0;
+          for(let x=-32+offset;x<160;x+=64) {
+            ctx.fillRect(x,y,2,22);
+            ctx.fillStyle='rgba(255,230,210,.16)';ctx.fillRect(x+3,y+3,56,1);
+            ctx.fillStyle='rgba(55,25,20,.24)';
+          }
+        }
+      } else if (style === 'marble') {
+        for(let i=0;i<13;i++) {
+          const y=rand()*128, x=rand()*128;
+          ctx.strokeStyle=rand()>.5?'rgba(255,255,255,.32)':'rgba(75,70,65,.16)';
+          ctx.lineWidth=.6+rand()*1.4;ctx.beginPath();ctx.moveTo(x-45,y-18);
+          ctx.bezierCurveTo(x-12,y-8,x+8,y+12,x+48,y+22);ctx.stroke();
+        }
+      } else if (style === 'clay') {
+        for(let i=0;i<75;i++) {
+          const x=rand()*128,y=rand()*128;
+          ctx.fillStyle=rand()>.5?'rgba(255,220,200,.14)':'rgba(70,30,25,.12)';
+          ctx.beginPath();ctx.ellipse(x,y,2+rand()*5,1+rand()*2,rand()*Math.PI,0,Math.PI*2);ctx.fill();
+        }
       } else if (style === 'stone' || style === 'soil' || style === 'sand') {
         for(let i=0;i<190;i++) {
           const x=rand()*128,y=rand()*128,size=style==='stone'?1+rand()*3:1+rand()*2;
@@ -2207,14 +2232,14 @@
     const sand = mat(0xd8c18a,'sand');
     const glass = new THREE.MeshPhysicalMaterial({ color:0xb8edf5, transparent:true, opacity:.34, roughness:.08, metalness:0, transmission:.48, thickness:.22, ior:1.5, side:THREE.DoubleSide });
     // Nouveaux matériaux de construction : couleurs et propriétés restent sauvegardées avec chaque bloc.
-    const brickBlock = mat(0xa94e3d,'stone');
-    const marble = new THREE.MeshStandardMaterial({ color: 0xffffff, map: makeBlockTexture(0xd8d5cf,'stone'), roughness: .3, metalness: .03 });
-    const metalBlock = new THREE.MeshStandardMaterial({ color: 0xffffff, map: makeBlockTexture(0x87939d,'concrete'), roughness: .38, metalness: .72 });
-    const copperBlock = new THREE.MeshStandardMaterial({ color: 0xffffff, map: makeBlockTexture(0xb86c43,'concrete'), roughness: .42, metalness: .66 });
+    const brickBlock = mat(0xa94e3d,'brick');
+    const marble = new THREE.MeshStandardMaterial({ color: 0xffffff, map: makeBlockTexture(0xd8d5cf,'marble'), roughness: .3, metalness: .03 });
+    const metalBlock = new THREE.MeshStandardMaterial({ color: 0xffffff, map: makeBlockTexture(0x87939d,'metal'), roughness: .38, metalness: .72 });
+    const copperBlock = new THREE.MeshStandardMaterial({ color: 0xffffff, map: makeBlockTexture(0xb86c43,'metal'), roughness: .42, metalness: .66 });
     const basalt = mat(0x454b55,'stone');
     const obsidian = new THREE.MeshStandardMaterial({ color: 0xffffff, map: makeBlockTexture(0x252238,'stone'), roughness: .24, metalness: .28 });
     const sandstone = mat(0xc69b61,'sand');
-    const clayBlock = mat(0xb96e59,'soil');
+    const clayBlock = mat(0xb96e59,'clay');
     const iceBlock = new THREE.MeshPhysicalMaterial({ color: 0xb9eafa, transparent: true, opacity: .72, roughness: .12, metalness: .02, transmission: .22, thickness: .45, ior: 1.31 });
     const tintedGlass = new THREE.MeshPhysicalMaterial({ color: 0x6da9bf, transparent: true, opacity: .48, roughness: .1, metalness: .02, transmission: .32, thickness: .35, ior: 1.46 });
     const darkWood = mat(0x503329,'wood');
