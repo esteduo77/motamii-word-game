@@ -415,6 +415,17 @@
         <form id="authForm">
           <label for="authNickname">Pseudonyme</label>
           <input id="authNickname" maxlength="20" autocomplete="nickname" placeholder="Ton pseudo" />
+          <div id="signupSafetyFields" hidden>
+            <label for="authAgeBand">Ta tranche d’âge</label>
+            <select id="authAgeBand" required style="width:100%;min-height:38px;padding:8px;border:1px solid #9ab5c2;border-radius:8px;background:white;color:#17364a">
+              <option value="">Choisir…</option><option value="under_13">Moins de 13 ans</option><option value="13_15">13 à 15 ans</option><option value="16_17">16 à 17 ans</option><option value="18_plus">18 ans ou plus</option>
+            </select>
+            <div id="parentEmailField" hidden>
+              <label for="authParentEmail">Adresse e-mail d’un parent ou responsable légal</label>
+              <input id="authParentEmail" type="email" autocomplete="email" placeholder="parent@exemple.com" />
+              <small style="display:block;margin-top:5px;line-height:1.4;color:#315d70">Cette adresse sert uniquement à demander l’accord parental. Elle ne sera jamais affichée aux autres joueurs.</small>
+            </div>
+          </div>
           <label for="authEmail">Adresse e-mail</label>
           <input id="authEmail" type="email" autocomplete="email" required placeholder="nom@exemple.com" />
           <label for="authPassword">Mot de passe</label>
@@ -437,6 +448,10 @@
         </form>
         <div id="signedInArea" hidden>
           <strong id="accountIdentity">Connecté à Motamii</strong>
+          <section id="safetyStatus" style="margin:10px 0;padding:10px;border:1px solid #b9cbd2;border-radius:10px;background:#eaf5f8">
+            <strong>🛡️ Sécurité du compte</strong>
+            <span id="safetyStatusText" style="display:block;margin-top:5px;line-height:1.4">Vérification du statut…</span>
+          </section>
           <section id="sharedProfile" aria-labelledby="sharedProfileTitle">
             <strong id="sharedProfileTitle">Profil commun Motamii</strong>
             <label for="profileNickname">Pseudonyme</label>
@@ -534,6 +549,11 @@
     const authPassword = document.getElementById('authPassword');
     const authSubmit = document.getElementById('authSubmit');
     const authModeToggle = document.getElementById('authModeToggle');
+    const signupSafetyFields = document.getElementById('signupSafetyFields');
+    const authAgeBand = document.getElementById('authAgeBand');
+    const authParentEmail = document.getElementById('authParentEmail');
+    const parentEmailField = document.getElementById('parentEmailField');
+    const safetyStatusText = document.getElementById('safetyStatusText');
     const signedInArea = document.getElementById('signedInArea');
     const accountIdentity = document.getElementById('accountIdentity');
     const accountMessage = document.getElementById('accountMessage');
@@ -657,6 +677,41 @@
       }
     }
 
+    async function loadSafetyProfile(user) {
+      const { data, error } = await supabase.from('motamii_safety_profiles')
+        .select('user_id,age_band,consent_status')
+        .eq('user_id', user.id).maybeSingle();
+      if (error) throw error;
+      let profile = data;
+      if (!profile) {
+        const ageBand = user.user_metadata?.motamii_age_band;
+        const parentEmail = user.user_metadata?.motamii_parent_email;
+        if (!['under_13','13_15','16_17','18_plus'].includes(ageBand)) {
+          safetyStatusText.textContent = 'Informations d’âge manquantes. Les fonctions sociales restent verrouillées.';
+          roomArea.hidden = true;
+          return;
+        }
+        const { data: created, error: insertError } = await supabase.from('motamii_safety_profiles').insert({
+          user_id:user.id, age_band:ageBand, parent_email:ageBand === '18_plus' ? null : parentEmail,
+          consent_status:ageBand === '18_plus' ? 'not_required' : 'pending'
+        }).select('user_id,age_band,consent_status').single();
+        if (insertError) throw insertError;
+        profile = created;
+      }
+      const minor = profile.age_band !== '18_plus';
+      if (minor && profile.consent_status !== 'approved') {
+        safetyStatusText.textContent = profile.consent_status === 'rejected'
+          ? 'Accord parental refusé. Les salons, amis et discussions restent indisponibles.'
+          : 'Accord parental en attente. Les salons, amis et discussions restent verrouillés. La demande d’accord parental n’est pas encore envoyée automatiquement.';
+        roomArea.hidden = true;
+        return;
+      }
+      safetyStatusText.textContent = minor
+        ? 'Accord parental enregistré. Les fonctions sociales sont accessibles avec les protections Motamii.'
+        : 'Compte adulte déclaré. Les protections du chat restent actives.';
+      roomArea.hidden = false;
+    }
+
     function updateAccountUI(user) {
       motamiiUser = user || null;
       const connected = !!motamiiUser && !isPasswordRecovery;
@@ -665,6 +720,10 @@
       signedInArea.hidden = !connected;
       authNickname.required = authMode === 'signup';
       authNickname.style.display = authMode === 'signup' && !connected ? 'block' : 'none';
+      signupSafetyFields.hidden = authMode !== 'signup' || connected;
+      authAgeBand.required = authMode === 'signup' && !connected;
+      parentEmailField.hidden = !['under_13','13_15','16_17'].includes(authAgeBand.value);
+      authParentEmail.required = !parentEmailField.hidden;
       const nicknameLabel = authNickname.previousElementSibling;
       if (nicknameLabel) nicknameLabel.style.display = authNickname.style.display;
       document.getElementById('accountButton').textContent = connected
@@ -672,18 +731,31 @@
         : '👤 Mon compte · Connexion';
       resetPasswordButton.hidden = authMode !== 'signin' || connected;
       if (connected) {
+        roomArea.hidden = true;
+        safetyStatusText.textContent = 'Vérification du statut de sécurité…';
+        loadSafetyProfile(motamiiUser).catch(error => {
+          safetyStatusText.textContent = 'Statut indisponible : les fonctions sociales restent verrouillées. ' + error.message;
+          roomArea.hidden = true;
+        });
         accountIdentity.textContent = 'Connecté : ' + (motamiiUser.user_metadata?.display_name || motamiiUser.user_metadata?.nickname || 'Joueur Motamii');
         authPassword.value = '';
         loadSharedProfile(motamiiUser).catch(error => {
           sharedProfileStatus.textContent = 'Chargement du profil impossible : ' + error.message;
         });
       } else {
+        roomArea.hidden = true;
+        safetyStatusText.textContent = 'Connecte-toi pour vérifier le statut de sécurité.';
         activeRoom = null;
         roomPresence.hidden = true;
         profileNickname.value = '';
         sharedProfileStatus.textContent = 'Connecte-toi pour charger ton profil Motamii.';
       }
     }
+    authAgeBand.addEventListener('change', () => {
+      parentEmailField.hidden = !['under_13','13_15','16_17'].includes(authAgeBand.value);
+      authParentEmail.required = !parentEmailField.hidden;
+      if (parentEmailField.hidden) authParentEmail.value = '';
+    });
     function setAuthMode(mode) {
       authMode = mode;
       const signingUp = mode === 'signup';
@@ -765,10 +837,14 @@
         if (authMode === 'signup') {
           const nickname = authNickname.value.trim();
           if (nickname.length < 3) throw new Error('Choisis un pseudonyme de 3 caractères minimum.');
+          const ageBand = authAgeBand.value;
+          if (!['under_13','13_15','16_17','18_plus'].includes(ageBand)) throw new Error('Choisis ta tranche d’âge pour continuer.');
+          const parentEmail = authParentEmail.value.trim().toLowerCase();
+          if (ageBand !== '18_plus' && (!parentEmail || !authParentEmail.checkValidity())) throw new Error('Pour un compte mineur, indique l’adresse e-mail d’un parent ou responsable légal.');
           const { data, error } = await supabase.auth.signUp({
             email: authEmail.value.trim().toLowerCase(),
             password: authPassword.value,
-            options: { data: { nickname, display_name: nickname } }
+            options: { data: { nickname, display_name: nickname, motamii_age_band: ageBand, motamii_parent_email: ageBand === '18_plus' ? null : parentEmail } }
           });
           if (error) throw error;
           if (data.session) {
