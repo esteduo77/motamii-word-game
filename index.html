@@ -1379,18 +1379,21 @@
         button.textContent=(enabled?"✓ ":"○ ")+label;
       }
     }
+    // Les couches météo sphériques sont réservées à la vue planète.
+    // En vue île, elles doivent rester cachées même après un rechargement météo.
+    let weatherGlobeVisible=false;
     function applyWeatherLayerVisibility(){
-      globalCloudShell.visible=weatherLayerState.clouds;
-      globalWeatherOverlay.visible=weatherLayerState.precipitation;
-      globalWindLayer.visible=weatherLayerState.wind;
-      globalHumidityLayer.visible=weatherLayerState.humidity;
+      globalCloudShell.visible=weatherGlobeVisible && weatherLayerState.clouds;
+      globalWeatherOverlay.visible=weatherGlobeVisible && weatherLayerState.precipitation;
+      globalWindLayer.visible=weatherGlobeVisible && weatherLayerState.wind;
+      globalHumidityLayer.visible=weatherGlobeVisible && weatherLayerState.humidity;
       for(const marker of globalWeatherMarkers){
-        if(marker.cloudLayer) marker.cloudLayer.visible=weatherLayerState.clouds && (marker.weather?.cloudCover||0)>=12;
+        if(marker.cloudLayer) marker.cloudLayer.visible=weatherGlobeVisible && weatherLayerState.clouds && (marker.weather?.cloudCover||0)>=12;
         if(marker.front) marker.front.visible=false; // les anciens disques colorés faisaient des taches
         if(marker.zone) marker.zone.visible=false;
         if(marker.heatZone) marker.heatZone.visible=false;
       }
-      for(const sprite of rainZoneMarkers) sprite.visible=weatherLayerState.precipitation;
+      for(const sprite of rainZoneMarkers) sprite.visible=weatherGlobeVisible && weatherLayerState.precipitation;
       updateWeatherLayerButtons();
     }
     function bindWeatherLayerToggle(buttonId,key){
@@ -1731,7 +1734,7 @@
         satelliteCloudLoaded=true;
         // Garder visible la couche météo mondiale issue de la grille Open-Meteo :
         // le masque nuageux extrait du composite satellite peut être très peu contrasté.
-        globalCloudShell.visible=true;
+        globalCloudShell.visible=weatherGlobeVisible && weatherLayerState.clouds;
         satelliteCloudMaterial.uniforms.uOpacity.value=.32;
         if(globalWeatherUpdated) globalWeatherUpdated.textContent="Satellite NASA MODIS · observation du "+date+" · modèle météo actualisé séparément";
       },undefined,()=>{
@@ -2109,6 +2112,7 @@
       scene.fog = spaceView ? new THREE.Fog(0x030611, 1000, 1600) : new THREE.Fog(0x9bd9ef, 85, 230);
       scene.background.setHex(spaceView ? 0x030611 : 0x9bd9ef);
       horizonSea.visible = !spaceView;
+      weatherGlobeVisible = spaceView;
       // Vue île : masquer le globe et sa sphère courbe ; l'horizon marin plat
       // donne une mer visuellement infinie. Vue espace : révéler la planète.
       ocean.visible = spaceView;
