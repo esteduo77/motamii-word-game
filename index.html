@@ -2523,19 +2523,38 @@
     block(player, .39, .95, 0, .2, .62, .22, skin);
     player.position.set(0, .2, 2);
 
-    // Quelques nuages cubiques décoratifs.
+    // Nuages locaux volumétriques : amas de coussinets arrondis, sans géométrie cubique.
     const clouds = [];
-    for (let i = 0; i < 5; i++) {
+    const cloudPuffGeometry = new THREE.SphereGeometry(1, 18, 12);
+    const cloudLayouts = [
+      [[0,0,0,1.55,.48,.72],[-.92,-.05,.02,1.02,.42,.66],[.92,-.02,.06,1.12,.46,.70],[-.38,.22,-.04,.82,.58,.64],[.48,.20,.02,.92,.62,.68],[1.48,-.10,.08,.62,.34,.52]],
+      [[0,0,0,1.42,.43,.70],[-.78,.02,0,.94,.46,.65],[.82,.05,.04,1.04,.47,.68],[-.24,.24,0,.84,.56,.64],[.55,.18,.02,.74,.50,.62]],
+      [[0,0,0,1.62,.45,.76],[-1.02,-.04,0,.92,.38,.62],[.98,-.02,.03,1.10,.42,.68],[-.44,.22,0,.88,.58,.68],[.42,.25,.02,.98,.62,.72],[1.55,-.12,.04,.58,.34,.48]],
+      [[0,0,0,1.40,.42,.70],[-.86,0,0,.92,.40,.66],[.78,.02,.02,1.00,.44,.68],[-.28,.22,0,.80,.54,.64],[.48,.18,.03,.84,.52,.65]],
+      [[0,0,0,1.56,.46,.74],[-.96,-.02,0,.98,.40,.65],[.94,0,.03,1.06,.43,.70],[-.40,.22,0,.86,.58,.66],[.50,.22,.02,.92,.60,.68]]
+    ];
+    for (let i = 0; i < cloudLayouts.length; i++) {
       const c = new THREE.Group();
-      const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent:true, opacity:.86, depthWrite:false });
-      block(c, 0, 0, 0, 2.4, .55, .8, cloudMat, false);
-      block(c, -.65, .25, 0, 1.1, .5, .8, cloudMat, false);
-      block(c, .72, .18, -.12, 1.25, .48, .9, cloudMat, false);
-      block(c, .12, -.22, .08, 1.8, .32, .85, cloudMat, false);
+      const cloudMat = new THREE.MeshStandardMaterial({
+        color:0xf7fbff, roughness:1, metalness:0,
+        transparent:true, opacity:.88, depthWrite:false
+      });
+      const puffs = cloudLayouts[i].map(([x,y,z,sx,sy,sz]) => {
+        const puff = new THREE.Mesh(cloudPuffGeometry, cloudMat);
+        puff.position.set(x,y,z);
+        puff.scale.set(sx,sy,sz);
+        puff.castShadow = false;
+        puff.receiveShadow = false;
+        c.add(puff);
+        return puff;
+      });
       c.userData.baseScale = 1;
       c.userData.baseY = 7 + (i % 2);
+      c.userData.material = cloudMat;
+      c.userData.puffs = puffs;
       c.position.set(-13 + i * 7, c.userData.baseY, -9 - (i % 3) * 4);
-      island.add(c); clouds.push(c);
+      island.add(c);
+      clouds.push(c);
     }
 
     // Météo réelle à la position du bateau du joueur (l'île qui navigue).
@@ -2930,26 +2949,32 @@
       weatherMaterial.opacity = weather === 'vent' ? .42 : .8;
       sun.userData.weatherDimmer = weather === 'nuageux' || weather === 'pluie' || weather === 'orage' || weather === 'neige' ? .62 : 1;
       if (!spaceView) {
-        const sky = weather === 'pluie' || weather === 'orage' ? 0x536579 : weather === 'neige' ? 0xb9cbd8 : weather === 'nuageux' ? 0x9eafb8 : weather === 'vent' ? 0xc3b99e : 0x9bd9ef;
-        scene.fog.color.setHex(sky); scene.background.setHex(sky);
         const cloudCover = liveWeather ? liveWeather.cloudCover : (weather === 'nuageux' ? .72 : weather === 'pluie' || weather === 'orage' ? .92 : weather === 'neige' ? .68 : .18);
         const rainIntensity = liveWeather ? Math.min(1, liveWeather.precipitation / 5) : (weather === 'pluie' || weather === 'orage' ? .7 : 0);
+        // Le ciel suit la condition observée : pluie = gris couvert même si le cumul instantané vaut 0 mm.
+        const greySky = weather === 'orage' ? 0x46515f :
+          weather === 'pluie' ? 0x788692 :
+          weather === 'nuageux' ? 0x9aa8b2 :
+          weather === 'neige' ? 0xb9c8d2 :
+          weather === 'vent' ? 0xb9c5cb : 0x9bd9ef;
+        const skyBlend = THREE.MathUtils.clamp((cloudCover - .12) * .78 + rainIntensity * .32, 0, .88);
+        const skyColor = new THREE.Color(0x9bd9ef).lerp(new THREE.Color(greySky), Math.max(skyBlend, weather === 'pluie' ? .68 : weather === 'orage' ? .88 : 0));
+        scene.fog.color.copy(skyColor);
+        scene.background.copy(skyColor);
         scene.fog.near = 85 - cloudCover * 22 - rainIntensity * 18;
         scene.fog.far = 230 - cloudCover * 65 - rainIntensity * 55;
         weatherMaterial.opacity = weather === 'vent' ? .42 : weather === 'pluie' ? .55 + rainIntensity * .4 : .8;
       }
       const stormClouds = weather === 'orage';
-      const cloudColor = stormClouds ? 0x303b4b : weather === 'pluie' ? 0x71808d : weather === 'nuageux' ? 0xb8c3ca : weather === 'neige' ? 0xe6edf2 : 0xffffff;
-      const cloudScale = stormClouds ? 1.42 : weather === 'pluie' ? 1.18 : weather === 'nuageux' ? 1.12 : 1;
-      clouds.forEach(cloud => {
+      const cloudColor = stormClouds ? 0x46515f : weather === 'pluie' ? 0x9aa6b0 : weather === 'nuageux' ? 0xc1cbd2 : weather === 'neige' ? 0xe9f0f5 : 0xf7fbff;
+      const cloudScale = stormClouds ? 1.34 : weather === 'pluie' ? 1.16 : weather === 'nuageux' ? 1.10 : 1;
+      const cloudOpacity = stormClouds ? .98 : weather === 'pluie' ? .94 : weather === 'nuageux' ? .86 : weather === 'neige' ? .90 : .78;
+      clouds.forEach((cloud, index) => {
         cloud.scale.setScalar(cloudScale);
-        cloud.position.y = (cloud.userData.baseY || 7) - (stormClouds ? 1.0 : weather === 'pluie' ? .35 : 0);
-        cloud.traverse(part => {
-          if (part.material && part.material.color) {
-            part.material.color.setHex(cloudColor);
-            part.material.opacity = stormClouds ? .96 : weather === 'pluie' ? .9 : .82;
-          }
-        });
+        cloud.position.y = (cloud.userData.baseY || 7) - (stormClouds ? 1.05 : weather === 'pluie' ? .48 : weather === 'nuageux' ? .15 : 0);
+        cloud.position.x += Math.sin(index * 1.7 + clock.elapsedTime * .08) * .0008;
+        cloud.userData.material.color.setHex(cloudColor);
+        cloud.userData.material.opacity = cloudOpacity;
       });
     }
     regionSelect.disabled = true;
