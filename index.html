@@ -2307,6 +2307,27 @@
           const x=rand()*128,y=rand()*128;
           ctx.fillStyle='rgba(255,255,255,.32)';ctx.beginPath();ctx.arc(x,y,1.2,0,Math.PI*2);ctx.fill();
         }
+      } else if (style === 'fabric') {
+        for(let y=3;y<128;y+=5) {
+          ctx.strokeStyle=rand()>.5?'rgba(255,255,255,.10)':'rgba(15,25,40,.10)';
+          ctx.lineWidth=.6+rand()*.5;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(128,y+rand()*1.5);ctx.stroke();
+        }
+        for(let i=0;i<95;i++) {
+          const x=rand()*128,y=rand()*128;
+          ctx.fillStyle=rand()>.5?'rgba(255,255,255,.10)':'rgba(10,18,28,.10)';
+          ctx.fillRect(x,y,.7,.7);
+        }
+      } else if (style === 'skin') {
+        for(let i=0;i<100;i++) {
+          const x=rand()*128,y=rand()*128;
+          ctx.fillStyle=rand()>.5?'rgba(255,235,210,.12)':'rgba(125,75,48,.07)';
+          ctx.beginPath();ctx.arc(x,y,.4+rand()*.9,0,Math.PI*2);ctx.fill();
+        }
+        for(let i=0;i<9;i++) {
+          const x=rand()*128,y=rand()*128;
+          ctx.strokeStyle='rgba(255,245,225,.10)';ctx.lineWidth=.6;
+          ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+4,y+2,x+8,y+1);ctx.stroke();
+        }
       } else if (style === 'rubber') {
         for(let y=-128;y<256;y+=12) {
           ctx.strokeStyle='rgba(255,255,255,.07)';ctx.lineWidth=3;
@@ -2372,10 +2393,11 @@
     function createRemoteAvatar(userId) {
       const avatar = new THREE.Group();
       const hue = [...userId].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 360;
-      const shirtMaterial = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(hue / 360, .58, .48) });
-      const skinMaterial = new THREE.MeshStandardMaterial({ color: 0xf0bd91 });
-      const pantsMaterial = new THREE.MeshStandardMaterial({ color: 0x34445e });
-      const darkMaterial = new THREE.MeshStandardMaterial({ color: 0x263344 });
+      const shirtColor = new THREE.Color().setHSL(hue / 360, .58, .48);
+      const shirtMaterial = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(shirtColor.getHex(),'fabric'), roughness:.88 });
+      const skinMaterial = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0xf0bd91,'skin'), roughness:.9 });
+      const pantsMaterial = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x34445e,'fabric'), roughness:.9 });
+      const darkMaterial = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x263344,'fabric'), roughness:.92 });
       const platformMaterial = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x438e4b,'grass'), roughness:.92 });
       block(avatar, 0, -.12, 0, 1.05, .12, .9, platformMaterial, false);
       block(avatar, 0, .48, 0, .62, .72, .38, shirtMaterial);
