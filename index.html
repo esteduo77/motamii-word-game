@@ -82,6 +82,15 @@
     #sleepLabel { display:block; margin-top:3px; font-size:10px; }
     #expandIslandButton { display:block; width:100%; margin-top:8px; padding:9px 10px; border:1px solid #8eaa94; border-radius:9px; background:#e4f2df; color:#28583b; font:800 11px system-ui,sans-serif; touch-action:manipulation; }
     #expandIslandInfo { display:block; margin-top:4px; color:#426451; font-size:10px; line-height:1.35; }
+    #openGameChat { display:block; width:100%; margin-top:8px; padding:9px; border:0; border-radius:9px; background:#315f80; color:#fff; font-weight:800; }
+    #gameChatPanel { display:grid; gap:7px; margin-top:9px; padding:9px; border:1px solid #8daabd; border-radius:10px; background:#f4fbff; color:#23465b; }
+    #gameChatPanel[hidden] { display:none; }
+    #gameChatLog { display:flex; flex-direction:column; gap:5px; max-height:190px; overflow:auto; padding:7px; border-radius:8px; background:#e6f0f5; font-size:11px; }
+    .gameChatLine { overflow-wrap:anywhere; padding:5px 7px; border-radius:7px; background:#fff; }
+    #gameChatPanel select,#gameChatPanel input,#gameChatPanel textarea { width:100%; min-width:0; border:1px solid #a1b9c7; border-radius:7px; padding:7px; background:white; color:#1e3e52; font:inherit; }
+    #gameChatPanel button { border:0; border-radius:7px; padding:8px; background:#315f80; color:white; font-weight:800; }
+    #gameChatPanel .chatSecondary { background:#dce9ef; color:#23465b; }
+    #gameChatStatus { min-height:15px; font-size:10px; color:#426451; }
     #saveProgress { margin-top:6px; width:100%; border:0; border-radius:8px; padding:6px 9px; background:#dcebe1; color:#244b36; font:700 10px system-ui,sans-serif; }
     #inventoryModal { display:none; position:fixed; z-index:90; inset:0; align-items:center; justify-content:center; padding:16px; background:#071b25bb; pointer-events:auto; }
     #inventoryModal.open { display:flex; }
@@ -446,6 +455,28 @@
             <div id="roomPresence" hidden>
               <span id="roomCodeLabel"></span>
               <strong id="roomPlayers">Joueurs connectés : 1</strong>
+              <button id="openGameChat" type="button">💬 Ouvrir le chat sécurisé</button>
+              <section id="gameChatPanel" hidden aria-label="Chat sécurisé Motamii">
+                <strong>💬 Chat du salon</strong>
+                <div id="gameChatLog" aria-live="polite"><span>Bienvenue ! Les joueurs inconnus utilisent les messages prédéfinis.</span></div>
+                <label for="chatQuickTarget">Messages rapides · destinataire</label>
+                <select id="chatQuickTarget"><option value="all">Tous les joueurs du salon</option></select>
+                <label for="chatQuickPhrase">Message prédéfini</label>
+                <select id="chatQuickPhrase">
+                  <option value="hello">👋 Salut !</option><option value="thanks">🙏 Merci !</option><option value="come">➡️ Viens par ici !</option><option value="help">🧱 Tu peux m’aider ?</option><option value="build">🏗️ On construit ensemble ?</option><option value="nice">⭐ Bien joué !</option><option value="trade">🔄 On échange ?</option><option value="bye">👋 À bientôt !</option>
+                </select>
+                <button id="sendQuickChat" type="button">Envoyer le message rapide</button>
+                <label for="chatFriendTarget">Discussion libre · uniquement avec un ami</label>
+                <select id="chatFriendTarget"><option value="">Choisir un ami connecté</option></select>
+                <textarea id="chatFreeText" rows="2" maxlength="160" placeholder="Ton message (160 caractères maximum)" disabled></textarea>
+                <button id="sendFreeChat" type="button" disabled>Envoyer à mon ami</button>
+                <label for="chatWordFilter">Filtre de vocabulaire</label>
+                <select id="chatWordFilter"><option value="strict">Renforcé · recommandé</option><option value="standard">Standard</option></select>
+                <label for="chatRateLimit">Vitesse du chat</label>
+                <select id="chatRateLimit"><option value="2">Un message toutes les 2 secondes</option><option value="5" selected>Un message toutes les 5 secondes</option><option value="10">Un message toutes les 10 secondes</option></select>
+                <button id="chatReportLast" class="chatSecondary" type="button">🚩 Signaler le dernier message</button>
+                <span id="gameChatStatus" role="status">Filtre actif · évite de partager tes informations personnelles.</span>
+              </section>
               <button id="leaveRoom" type="button" class="secondary" style="margin-top:7px;width:100%">Quitter le salon</button>
             </div>
           </div>
@@ -828,6 +859,114 @@
       return true;
     }
     let selectedRoomPlayer = null;
+    const chatQuickPhrases = {
+      hello:'👋 Salut !', thanks:'🙏 Merci !', come:'➡️ Viens par ici !', help:'🧱 Tu peux m’aider ?',
+      build:'🏗️ On construit ensemble ?', nice:'⭐ Bien joué !', trade:'🔄 On échange ?', bye:'👋 À bientôt !'
+    };
+    let chatLastSentAt = 0;
+    let chatLastIncoming = null;
+    let chatLastMessageSender = null;
+    const chatBlockedUsers = new Set(JSON.parse(localStorage.getItem('motamii-chat-blocked-v1') || '[]'));
+    const chatHistory = [];
+    const chatLog = document.getElementById('gameChatLog');
+    const chatStatus = document.getElementById('gameChatStatus');
+    const chatFriendTarget = document.getElementById('chatFriendTarget');
+    const chatQuickTarget = document.getElementById('chatQuickTarget');
+    function addChatLine(name, body, userId, incoming = true) {
+      if (userId && chatBlockedUsers.has(userId)) return;
+      const line = document.createElement('div');
+      line.className = 'gameChatLine';
+      line.textContent = (incoming ? name + ' : ' : 'Moi : ') + body;
+      chatLog.appendChild(line);
+      chatLog.scrollTop = chatLog.scrollHeight;
+      chatLastIncoming = incoming ? { userId, name, body } : chatLastIncoming;
+      chatHistory.push({ name, body, userId, incoming });
+      if (chatHistory.length > 50) chatHistory.shift();
+    }
+    function checkChatText(raw) {
+      const body = String(raw || '').trim().replace(/\\s+/g,' ');
+      if (!body || body.length > 160) return { ok:false, reason:'Message vide ou trop long.' };
+      const normalized = body.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
+      const strictWords = ['insulte1','insulte2','insulte3','idiot','stupide','shut up','kill yourself'];
+      const standardWords = ['insulte1','insulte2','insulte3','kill yourself'];
+      const blockedWords = document.getElementById('chatWordFilter').value === 'strict' ? strictWords : standardWords;
+      if (blockedWords.some(word => normalized.includes(word))) return { ok:false, reason:'Le filtre a bloqué un terme irrespectueux.' };
+      if (/(\\b\\d{10}\\b|\\b\\d{2}[ .-]\\d{2}[ .-]\\d{2}[ .-]\\d{2}[ .-]\\d{2}\\b|[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}|https?:\\/\\/)/i.test(body)) return { ok:false, reason:'Ne partage pas de numéro, adresse e-mail ou lien personnel.' };
+      if (/(.)\\1{7,}/u.test(body) || body === body.toUpperCase() && body.length > 12) return { ok:false, reason:'Comportement assimilé à du spam : reformule calmement.' };
+      return { ok:true, body };
+    }
+    async function refreshChatFriends() {
+      if (!motamiiUser) return;
+      const { data, error } = await supabase.from('motamii_friendships')
+        .select('id,requester_id,addressee_id,status')
+        .or('requester_id.eq.' + motamiiUser.id + ',addressee_id.eq.' + motamiiUser.id);
+      if (error) { chatStatus.textContent = 'Liste d’amis indisponible : ' + error.message; return; }
+      const accepted = (data || []).filter(row => row.status === 'accepted');
+      const pendingForMe = (data || []).filter(row => row.status === 'pending' && row.addressee_id === motamiiUser.id);
+      chatFriendTarget.replaceChildren(new Option('Choisir un ami connecté',''));
+      const online = new Map(Object.values(roomChannel?.presenceState?.() || {}).flat().map(p => [p.user_id,p]));
+      accepted.forEach(row => {
+        const id = row.requester_id === motamiiUser.id ? row.addressee_id : row.requester_id;
+        const presence = online.get(id);
+        if (presence) chatFriendTarget.add(new Option(presence.nickname || 'Ami Motamii', id));
+      });
+      const quickPlayers = [...online.values()].filter(p => p.user_id !== motamiiUser.id);
+      chatQuickTarget.replaceChildren(new Option('Tous les joueurs du salon','all'));
+      quickPlayers.forEach(p => chatQuickTarget.add(new Option(p.nickname || 'Joueur Motamii', p.user_id)));
+      document.getElementById('chatFreeText').disabled = !chatFriendTarget.value;
+      document.getElementById('sendFreeChat').disabled = !chatFriendTarget.value;
+      chatFriendTarget.dataset.pending = JSON.stringify(pendingForMe.map(row => row.id));
+    }
+    async function sendQuickChat() {
+      if (!roomChannelSubscribed || !motamiiUser) return;
+      const waitMs = Number(document.getElementById('chatRateLimit').value) * 1000;
+      if (Date.now() - chatLastSentAt < waitMs) { chatStatus.textContent = 'Patiente encore un instant avant le prochain message.'; return; }
+      const phraseKey = document.getElementById('chatQuickPhrase').value;
+      const target = chatQuickTarget.value;
+      const payload = { from_id:motamiiUser.id, from_name:motamiiUser.user_metadata?.nickname || 'Joueur Motamii', phrase:phraseKey, to_id:target === 'all' ? null : target };
+      const result = await roomChannel.send({type:'broadcast',event:'player_quick_chat',payload});
+      if (result === 'ok' || result?.status === 'ok') {
+        chatLastSentAt = Date.now(); addChatLine('Moi',chatQuickPhrases[phraseKey],null,false);
+        chatStatus.textContent = 'Message prédéfini envoyé.';
+      } else chatStatus.textContent = 'Message non envoyé : vérifie la connexion.';
+    }
+    async function sendFreeChat() {
+      if (!roomChannelSubscribed || !motamiiUser || !chatFriendTarget.value) return;
+      const checked = checkChatText(document.getElementById('chatFreeText').value);
+      if (!checked.ok) { chatStatus.textContent = checked.reason; return; }
+      const waitMs = Number(document.getElementById('chatRateLimit').value) * 1000;
+      if (Date.now() - chatLastSentAt < waitMs) { chatStatus.textContent = 'Patiente encore un instant avant le prochain message.'; return; }
+      const target = chatFriendTarget.value;
+      const { data:friendship } = await supabase.from('motamii_friendships').select('id')
+        .eq('status','accepted').or('and(requester_id.eq.' + motamiiUser.id + ',addressee_id.eq.' + target + '),and(requester_id.eq.' + target + ',addressee_id.eq.' + motamiiUser.id + ')').maybeSingle();
+      if (!friendship) { chatStatus.textContent = 'La discussion libre est réservée aux amis acceptés.'; return; }
+      const result = await roomChannel.send({type:'broadcast',event:'player_chat_message',payload:{from_id:motamiiUser.id,to_id:target,from_name:motamiiUser.user_metadata?.nickname || 'Ami Motamii',body:checked.body}});
+      if (result === 'ok' || result?.status === 'ok') {
+        chatLastSentAt = Date.now(); addChatLine('Moi',checked.body,null,false); document.getElementById('chatFreeText').value = '';
+        chatStatus.textContent = 'Message envoyé à ton ami.';
+      } else chatStatus.textContent = 'Message non envoyé.';
+    }
+    document.getElementById('openGameChat').addEventListener('click', async () => {
+      const panel = document.getElementById('gameChatPanel');
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) await refreshChatFriends();
+    });
+    chatFriendTarget.addEventListener('change', () => {
+      const enabled = Boolean(chatFriendTarget.value);
+      document.getElementById('chatFreeText').disabled = !enabled;
+      document.getElementById('sendFreeChat').disabled = !enabled;
+    });
+    document.getElementById('sendQuickChat').addEventListener('click', sendQuickChat);
+    document.getElementById('sendFreeChat').addEventListener('click', sendFreeChat);
+    document.getElementById('chatReportLast').addEventListener('click', async () => {
+      if (!chatLastIncoming || !motamiiUser) { chatStatus.textContent = 'Aucun message à signaler.'; return; }
+      const reason = prompt('Motif : insultes, harcèlement, spam, informations personnelles ou autre ?');
+      const allowed = ['insultes','harcèlement','spam','informations personnelles','autre'];
+      if (!reason || !allowed.includes(reason.toLowerCase())) { chatStatus.textContent = 'Signalement annulé.'; return; }
+      const map = {'insultes':'insult','harcèlement':'harassment','spam':'spam','informations personnelles':'personal_info','autre':'other'};
+      const { error } = await supabase.from('motamii_chat_reports').insert({reporter_id:motamiiUser.id,reported_user_id:chatLastIncoming.userId,room_id:activeRoom?.room_id || null,reason:map[reason.toLowerCase()],excerpt:chatLastIncoming.body.slice(0,180)});
+      chatStatus.textContent = error ? 'Signalement impossible : ' + error.message : 'Merci, le signalement a été enregistré.';
+    });
     function openRoomPlayerCard(player) {
       selectedRoomPlayer = player;
       let card = document.getElementById('roomPlayerCard');
@@ -847,15 +986,25 @@
       const actions = document.createElement('div');
       actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
       const message = document.createElement('button');
-      message.type = 'button'; message.textContent = '💬 Envoyer un message';
+      message.type = 'button'; message.textContent = '💬 Ouvrir le chat';
       message.addEventListener('click', async () => {
-        if (!selectedRoomPlayer || !roomChannelSubscribed) return;
-        const body = prompt('Ton message (120 caractères maximum) :');
-        if (body === null) return;
-        const clean = body.trim().slice(0,120);
-        if (!clean) return;
-        const result = await roomChannel.send({type:'broadcast',event:'player_message',payload:{from_id:motamiiUser.id,to_id:selectedRoomPlayer.user_id,from_name:motamiiUser.user_metadata?.nickname || 'Joueur Motamii',body:clean}});
-        accountMessageText(result === 'ok' || result?.status === 'ok' ? 'Message envoyé à ' + (selectedRoomPlayer.nickname || 'ce joueur') + '.' : 'Message non envoyé : vérifie la connexion.');
+        document.getElementById('gameChatPanel').hidden = false;
+        await refreshChatFriends();
+        if (chatFriendTarget.querySelector('option[value="' + selectedRoomPlayer.user_id + '"]')) chatFriendTarget.value = selectedRoomPlayer.user_id;
+        else chatQuickTarget.value = selectedRoomPlayer.user_id;
+        chatStatus.textContent = 'Avec un joueur inconnu, utilise uniquement les messages prédéfinis.';
+      });
+      const friend = document.createElement('button');
+      friend.type = 'button'; friend.textContent = '➕ Ajouter comme ami';
+      friend.addEventListener('click', async () => {
+        if (!selectedRoomPlayer || !motamiiUser) return;
+        const { data:existing } = await supabase.from('motamii_friendships').select('id,status')
+          .or('and(requester_id.eq.' + motamiiUser.id + ',addressee_id.eq.' + selectedRoomPlayer.user_id + '),and(requester_id.eq.' + selectedRoomPlayer.user_id + ',addressee_id.eq.' + motamiiUser.id + ')').maybeSingle();
+        if (existing) { chatStatus.textContent = existing.status === 'accepted' ? 'Vous êtes déjà amis.' : 'Une demande existe déjà.'; return; }
+        const { data, error } = await supabase.from('motamii_friendships').insert({requester_id:motamiiUser.id,addressee_id:selectedRoomPlayer.user_id}).select('id').single();
+        if (error) { chatStatus.textContent = 'Demande impossible : ' + error.message; return; }
+        await roomChannel.send({type:'broadcast',event:'friend_request',payload:{request_id:data.id,to_id:selectedRoomPlayer.user_id,from_id:motamiiUser.id,from_name:motamiiUser.user_metadata?.nickname || 'Joueur Motamii'}});
+        chatStatus.textContent = 'Demande d’ami envoyée.';
       });
       const coBuild = document.createElement('button');
       coBuild.type = 'button'; coBuild.textContent = '🧱 Proposer de construire ensemble';
@@ -864,7 +1013,7 @@
         const result = await roomChannel.send({type:'broadcast',event:'co_build_invite',payload:{from_id:motamiiUser.id,to_id:selectedRoomPlayer.user_id,from_name:motamiiUser.user_metadata?.nickname || 'Joueur Motamii'}});
         accountMessageText(result === 'ok' || result?.status === 'ok' ? 'Proposition envoyée.' : 'Proposition non envoyée : vérifie la connexion.');
       });
-      actions.append(message,coBuild);
+      actions.append(message,friend,coBuild);
       card.appendChild(actions);
     }
     function renderRoomPresence() {
@@ -896,6 +1045,7 @@
       roomPlayers.textContent = 'En ligne (' + players.length + ') : ' + (playerNames.join(' · ') || 'connexion…') +
         (leader ? '\nSimulation du monde : ' + (leader.nickname || 'Joueur Motamii') : '\nÉlection du responsable de simulation…');
       syncRemotePlayers(players);
+      if (!document.getElementById('gameChatPanel').hidden) refreshChatFriends();
     }
     async function enterRoom(room) {
       if (roomChannel) { await supabase.removeChannel(roomChannel); roomChannel = null; }
@@ -917,9 +1067,35 @@
         }
       });
       roomChannel.on('broadcast', { event: 'player_state' }, message => applyRemotePlayerState(message.payload));
-      roomChannel.on('broadcast', { event: 'player_message' }, message => {
+      roomChannel.on('broadcast', { event: 'player_quick_chat' }, message => {
         const p = message.payload;
-        if (p?.to_id === motamiiUser?.id && p.from_id !== motamiiUser.id) accountMessageText('💬 Message de ' + (p.from_name || 'un joueur') + ' : ' + String(p.body || '').slice(0,120));
+        if (!p || p.from_id === motamiiUser?.id || (p.to_id && p.to_id !== motamiiUser.id) || !chatQuickPhrases[p.phrase] || chatBlockedUsers.has(p.from_id)) return;
+        addChatLine(p.from_name || 'Joueur Motamii',chatQuickPhrases[p.phrase],p.from_id,true);
+      });
+      roomChannel.on('broadcast', { event: 'player_chat_message' }, async message => {
+        const p = message.payload;
+        if (!p || p.to_id !== motamiiUser?.id || p.from_id === motamiiUser.id || chatBlockedUsers.has(p.from_id)) return;
+        const { data:friendship } = await supabase.from('motamii_friendships').select('id')
+          .eq('status','accepted').or('and(requester_id.eq.' + motamiiUser.id + ',addressee_id.eq.' + p.from_id + '),and(requester_id.eq.' + p.from_id + ',addressee_id.eq.' + motamiiUser.id + ')').maybeSingle();
+        if (!friendship) return;
+        const checked = checkChatText(p.body);
+        if (!checked.ok) { chatStatus.textContent = 'Un message a été masqué par le filtre de sécurité.'; return; }
+        addChatLine(p.from_name || 'Ami Motamii',checked.body,p.from_id,true);
+      });
+      roomChannel.on('broadcast', { event: 'friend_request' }, async message => {
+        const p = message.payload;
+        if (!p || p.to_id !== motamiiUser?.id || !p.request_id) return;
+        const accepted = confirm((p.from_name || 'Un joueur') + ' souhaite devenir ton ami. Accepter ?');
+        if (accepted) {
+          const { error } = await supabase.from('motamii_friendships').update({status:'accepted',updated_at:new Date().toISOString()}).eq('id',p.request_id);
+          await roomChannel.send({type:'broadcast',event:'friend_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,accepted:!error}});
+          chatStatus.textContent = error ? 'Impossible d’accepter la demande.' : 'Vous êtes maintenant amis !';
+          await refreshChatFriends();
+        } else chatStatus.textContent = 'Demande d’ami refusée.';
+      });
+      roomChannel.on('broadcast', { event: 'friend_reply' }, message => {
+        const p = message.payload;
+        if (p?.to_id === motamiiUser?.id) { chatStatus.textContent = p.accepted ? 'Votre demande d’ami a été acceptée.' : 'Demande d’ami refusée.'; refreshChatFriends(); }
       });
       roomChannel.on('broadcast', { event: 'co_build_invite' }, message => {
         const p = message.payload;
@@ -944,6 +1120,7 @@
           await loadRoomWorld();
           await updateWorldIslandLastSeen();
           await loadWorldIslandDirectory();
+          await refreshChatFriends();
           renderRoomPresence();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           accountMessageText('Connexion au salon impossible. Vérifie la configuration Realtime.');
