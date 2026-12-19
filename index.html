@@ -454,6 +454,10 @@
     </div>
   </div>
   <script>
+    // Style avatar disponible dès le démarrage, y compris pendant le chargement du compte.
+    const avatarStyleDefaults = { skin:0xf0bd91, shirt:0x5c75d6, pants:0x34445e, hat:'none' };
+    let avatarStyle = { ...avatarStyleDefaults };
+    try { const savedAvatarStyle = JSON.parse(localStorage.getItem('motamii-avatar-style-v1') || 'null'); if (savedAvatarStyle) avatarStyle = { ...avatarStyle, ...savedAvatarStyle }; } catch {}
     // Diagnostic de démarrage indépendant du moteur 3D (utile si l'import Three.js échoue).
     window.addEventListener('error', (event) => {
       const debug = document.getElementById('movementDebug');
@@ -553,7 +557,7 @@
         profileNickname.value = user.user_metadata?.display_name || user.user_metadata?.nickname || '';
         return;
       }
-      if (user.user_metadata?.avatar_style) { avatarStyle = { ...avatarStyleDefaults, ...user.user_metadata.avatar_style }; applyAvatarAppearance(player, avatarStyle); try { localStorage.setItem('motamii-avatar-style-v1', JSON.stringify(avatarStyle)); } catch {} }
+      if (user.user_metadata?.avatar_style) { avatarStyle = { ...avatarStyleDefaults, ...user.user_metadata.avatar_style }; try { localStorage.setItem('motamii-avatar-style-v1', JSON.stringify(avatarStyle)); } catch {} }
       const displayName = data?.display_name || user.user_metadata?.display_name || user.user_metadata?.nickname || '';
       profileNickname.value = displayName;
       accountIdentity.textContent = 'Connecté : ' + (displayName || user.email || 'Joueur Motamii');
@@ -2824,9 +2828,7 @@
     }
 
     // Un petit personnage voxel.
-    const avatarStyleDefaults = { skin:0xf0bd91, shirt:0x5c75d6, pants:0x34445e, hat:'none' };
-    let avatarStyle = { ...avatarStyleDefaults };
-    try { const savedStyle = JSON.parse(localStorage.getItem('motamii-avatar-style-v1') || 'null'); if (savedStyle) avatarStyle = { ...avatarStyle, ...savedStyle }; } catch {}
+    // Le style a été initialisé au début du script pour éviter toute référence avant initialisation.
     const player = new THREE.Group(); island.add(player);
     const skin = mat(avatarStyle.skin), shirt = mat(avatarStyle.shirt), pants = mat(avatarStyle.pants), dark = mat(0x263344);
     const avatarParts = {
