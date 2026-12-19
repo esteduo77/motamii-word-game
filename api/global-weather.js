@@ -49,25 +49,23 @@ export default async function handler(req, res) {
       return records.map(item => item.current);
     }
 
-    // Grille mondiale à 5° : 72 longitudes × 36 latitudes (2 592 points).
-    // Cette résolution réduit fortement les appels au fournisseur tout en gardant une carte globale interpolée.
-    const step = 5, latitudes = [], longitudes = [];
-    for (let lat = -87.5; lat <= 87.5; lat += step) latitudes.push(Number(lat.toFixed(1)));
-    for (let lon = -177.5; lon <= 177.5; lon += step) longitudes.push(Number(lon.toFixed(1)));
+    // Une seule requête Open-Meteo par rafraîchissement : 10° donne 648 cellules
+    // mondiales, auxquelles on ajoute les 12 villes témoins (660 lieux au total).
+    // Cela évite les 4 appels successifs qui déclenchaient la limite HTTP 429.
+    const step = 10, latitudes = [], longitudes = [];
+    for (let lat = -85; lat <= 85; lat += step) latitudes.push(Number(lat.toFixed(1)));
+    for (let lon = -175; lon <= 175; lon += step) longitudes.push(Number(lon.toFixed(1)));
     const gridLocations = [];
     for (const lat of latitudes) for (const lon of longitudes) gridLocations.push([lat, lon]);
 
-    const gridBatches = [];
-    for (let i = 0; i < gridLocations.length; i += 900) {
-      gridBatches.push(gridLocations.slice(i, i + 900));
+    const allLocations = [...stations, ...gridLocations];
+    const allWeather = await fetchLocations(allLocations);
+    const stationWeather = allWeather.slice(0, stations.length);
+    const grid = allWeather.slice(stations.length);
+    if (grid.length !== latitudes.length * longitudes.length) {
+      throw new Error("Grille météo mondiale incomplète (" + grid.length + ")");
     }
-    // Appels en série (et non en parallèle) : un seul appel à la fois évite de dépasser la limite par minute.
-    // Les observations des villes sont lues d'abord ; une erreur est ainsi toujours interceptée par le catch.
-    const stationWeather = await fetchLocations(stations);
-    const gridResults = [];
-    for (const batch of gridBatches) gridResults.push(await fetchLocations(batch));
-    const grid = gridResults.flat();
-    // Le CDN garde la grille 1 h et peut la servir périmée jusqu'à 24 h pendant qu'elle se renouvelle en arrière-plan.
+    // Le CDN conserve une réponse valide 1 h et la sert périmée pendant le renouvellement.
     res.setHeader("Cache-Control", "s-maxage=3600, stale-while-revalidate=86400");
     return res.status(200).json({
       source: "Open-Meteo · modèles météorologiques mondiaux",
