@@ -101,7 +101,7 @@
     @media(max-width:560px) { #inventoryGrid { grid-template-columns:repeat(4,minmax(0,1fr)); } #inventoryWindow { max-height:84vh; } }
     #movementDebug { position:fixed; z-index:30; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); padding:6px 9px; border-radius:9px; background:#102b3ddd; color:#fff; font:11px system-ui,sans-serif; pointer-events:none; white-space:nowrap; }
     #status { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: #ffffffad; padding: 6px 10px; border-radius: 20px; font-size: 10px; white-space: nowrap; }
-    #worldPanel { position:absolute; top:max(10px, env(safe-area-inset-top)); right:14px; width:min(220px,48vw); padding:9px 11px; border-radius:12px; background:#ffffffd9; box-shadow:0 3px 14px #31566b20; font-size:11px; line-height:1.45; pointer-events:auto; }
+    #worldPanel { position:absolute; top:max(10px, env(safe-area-inset-top)); right:14px; width:min(220px,48vw); max-height:calc(100dvh - 120px - env(safe-area-inset-top)); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:9px 11px; border-radius:12px; background:#ffffffed; box-shadow:0 3px 14px #31566b20; font-size:11px; line-height:1.45; pointer-events:auto; }
     #worldPanel strong { display:block; margin-bottom:4px; }
     #regionSelect { width:100%; margin:3px 0 5px; padding:6px; border:1px solid #9ab5c2; border-radius:8px; background:white; color:#23475a; font:700 11px system-ui,sans-serif; }
     #weatherInfo { display:block; padding-top:4px; border-top:1px solid #b9cbd2; }
