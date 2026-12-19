@@ -5404,7 +5404,7 @@
           if (node.userData.glow) node.userData.glow.intensity = on ? 1.35 : 0;
         }
         if (node.userData.electricDoor) node.userData.doorTarget = node.userData.hasPower ? 1 : 0;
-        if (node.userData.electricSprinkler) node.userData.sprinklerHead.rotation.y += node.userData.hasPower ? .035 : 0;
+        if (node.userData.electricSprinkler && node.userData.sprinklerHead?.rotation) node.userData.sprinklerHead.rotation.y += node.userData.hasPower ? .035 : 0;
         if (node.userData.switchLever) node.userData.switchLever.rotation.z = node.userData.closed ? -.55 : .55;
       }
     }
