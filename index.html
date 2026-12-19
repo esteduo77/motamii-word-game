@@ -3291,12 +3291,19 @@
       texture.anisotropy = 4;
       return texture;
     }
-    const mat = (color, surface = null) => new THREE.MeshStandardMaterial({
-      color: surface ? 0xffffff : color,
-      map: surface ? makeBlockTexture(color, surface) : null,
-      roughness: surface === 'wood' ? .82 : .96,
-      metalness: 0
-    });
+    // Matériaux de blocs : texture couleur + micro-relief pour éviter l'aspect plastique uniforme.
+    const mat = (color, surface = null) => {
+      const texture = surface ? makeBlockTexture(color, surface) : null;
+      const roughness = surface === 'marble' ? .38 : surface === 'wood' || surface === 'plank' ? .88 : surface === 'stone' || surface === 'basalt' ? .94 : .97;
+      return new THREE.MeshStandardMaterial({
+        color: surface ? 0xffffff : color,
+        map: texture,
+        bumpMap: texture,
+        bumpScale: surface ? (surface === 'wood' || surface === 'plank' ? .035 : .022) : 0,
+        roughness,
+        metalness: 0
+      });
+    };
     const grass = mat(0x69b85b,'grass'), grassLight = mat(0x86ca65,'grass'), soil = mat(0x8c633f,'soil');
     const stone = mat(0x777f8b,'stone'), water = new THREE.MeshPhysicalMaterial({ color:0x42b9d5, roughness:.16, metalness:.02, transparent:true, opacity:.84, transmission:.16, thickness:.7, ior:1.33 }), wood = mat(0x9b6840,'wood');
     const concrete = mat(0xaeb6bd,'concrete');
