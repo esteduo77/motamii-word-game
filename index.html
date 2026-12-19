@@ -4148,12 +4148,47 @@
         groove.castShadow = true; g.add(groove);
       }
       if (species === 'pine') {
-        // Trois étages de branches coniques pour une silhouette de conifère.
+        // Sapin en vrais étages de branches : charpente visible, rameaux et aiguilles en bouquets.
         const pineMat = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x246b3c,'foliage'), roughness:1 });
-        for (let tier=0;tier<3;tier++) {
-          const radius=(.78-tier*.17)*scale, height=.82*scale;
-          const crown=new THREE.Mesh(new THREE.ConeGeometry(radius,height,6),tier===1?leaf2:pineMat);
-          crown.position.set(0,(1.05+tier*.43)*scale,0); g.add(crown);
+        const pineShade = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x174d30,'foliage'), roughness:1 });
+        const needleGeometry = new THREE.IcosahedronGeometry(1,1);
+        const branchGeometry = new THREE.CylinderGeometry(.012,.038,1,7,1);
+        const tiers = [
+          { y:.70, radius:.91, count:8 }, { y:1.00, radius:.80, count:8 },
+          { y:1.29, radius:.67, count:7 }, { y:1.56, radius:.52, count:7 },
+          { y:1.80, radius:.37, count:6 }, { y:2.00, radius:.22, count:5 }
+        ];
+        tiers.forEach((tier,tierIndex) => {
+          for(let branchIndex=0;branchIndex<tier.count;branchIndex++) {
+            const angle=branchIndex*Math.PI*2/tier.count+tierIndex*.31;
+            const start=new THREE.Vector3(0,tier.y*scale,0);
+            const end=new THREE.Vector3(Math.cos(angle)*tier.radius*scale,(tier.y-.19)*scale,Math.sin(angle)*tier.radius*scale);
+            const direction=end.clone().sub(start);
+            const branch=new THREE.Mesh(branchGeometry,wood);
+            branch.position.copy(start).add(end).multiplyScalar(.5);
+            branch.scale.set(scale,direction.length()*scale,scale);
+            branch.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());
+            branch.castShadow=true;g.add(branch);
+            // Trois bouquets d'aiguilles par rameau, plus denses vers l'extérieur.
+            for(let sprayIndex=0;sprayIndex<3;sprayIndex++) {
+              const t=.28+sprayIndex*.29;
+              const center=start.clone().lerp(end,t);
+              const spray=new THREE.Mesh(needleGeometry,(sprayIndex+tierIndex)%4===0?pineShade:(tierIndex%2?leaf2:pineMat));
+              spray.position.copy(center);
+              spray.scale.set(.105*scale,.075*scale,(.17+sprayIndex*.018)*scale);
+              spray.rotation.y=angle;
+              spray.rotation.z=-.42;
+              spray.castShadow=true;spray.receiveShadow=true;g.add(spray);
+            }
+          }
+        });
+        // Quelques pommes de pin discrètes, suspendues sous les branches basses.
+        const coneMat=new THREE.MeshStandardMaterial({color:0x79502f,roughness:1});
+        for(let i=0;i<4;i++){
+          const angle=i*Math.PI*.5+.4;
+          const cone=new THREE.Mesh(new THREE.ConeGeometry(.065*scale,.19*scale,7),coneMat);
+          cone.position.set(Math.cos(angle)*.48*scale,.91*scale,Math.sin(angle)*.48*scale);
+          cone.rotation.z=Math.PI;cone.castShadow=true;g.add(cone);
         }
       } else if (species === 'palm') {
         // Couronne de palmes en segments allongés autour du sommet.
