@@ -887,13 +887,23 @@
       const body = String(raw || '').trim().replace(/\\s+/g,' ');
       if (!body || body.length > 160) return { ok:false, reason:'Message vide ou trop long.' };
       const normalized = body.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
-      const strictWords = ['insulte1','insulte2','insulte3','idiot','stupide','shut up','kill yourself'];
-      const standardWords = ['insulte1','insulte2','insulte3','kill yourself'];
+      const strictWords = ['idiot','stupide','nul','débile','ta gueule','ferme-la','shut up','kill yourself','connard','connasse','salaud','salope'];
+      const standardWords = ['kill yourself','connard','connasse','salaud','salope'];
       const blockedWords = document.getElementById('chatWordFilter').value === 'strict' ? strictWords : standardWords;
       if (blockedWords.some(word => normalized.includes(word))) return { ok:false, reason:'Le filtre a bloqué un terme irrespectueux.' };
       if (/(\\b\\d{10}\\b|\\b\\d{2}[ .-]\\d{2}[ .-]\\d{2}[ .-]\\d{2}[ .-]\\d{2}\\b|[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}|https?:\\/\\/)/i.test(body)) return { ok:false, reason:'Ne partage pas de numéro, adresse e-mail ou lien personnel.' };
       if (/(.)\\1{7,}/u.test(body) || body === body.toUpperCase() && body.length > 12) return { ok:false, reason:'Comportement assimilé à du spam : reformule calmement.' };
       return { ok:true, body };
+    }
+    async function loadChatHistory(roomId) {
+      const { data, error } = await supabase.from('motamii_chat_messages').select('*')
+        .eq('room_id',roomId).order('created_at',{ascending:true}).limit(40);
+      if (error) { chatStatus.textContent = 'Historique du chat indisponible : ' + error.message; return; }
+      chatLog.replaceChildren();
+      (data || []).forEach(row => {
+        if (row.message_type === 'quick' && chatQuickPhrases[row.phrase_key]) addChatLine(row.sender_id === motamiiUser.id ? 'Moi' : row.sender_name,chatQuickPhrases[row.phrase_key],row.sender_id,row.sender_id !== motamiiUser.id);
+        else if (row.message_type === 'free' && (row.sender_id === motamiiUser.id || row.recipient_id === motamiiUser.id)) addChatLine(row.sender_id === motamiiUser.id ? 'Moi' : row.sender_name,row.body,row.sender_id,row.sender_id !== motamiiUser.id);
+      });
     }
     async function refreshChatFriends() {
       if (!motamiiUser) return;
@@ -924,11 +934,14 @@
       const phraseKey = document.getElementById('chatQuickPhrase').value;
       const target = chatQuickTarget.value;
       const payload = { from_id:motamiiUser.id, from_name:motamiiUser.user_metadata?.nickname || 'Joueur Motamii', phrase:phraseKey, to_id:target === 'all' ? null : target };
-      const result = await roomChannel.send({type:'broadcast',event:'player_quick_chat',payload});
-      if (result === 'ok' || result?.status === 'ok') {
+      const { error } = await supabase.from('motamii_chat_messages').insert({
+        room_id:activeRoom.room_id,sender_id:motamiiUser.id,sender_name:payload.from_name,
+        message_type:'quick',phrase_key:phraseKey,recipient_id:null,body:null
+      });
+      if (!error) {
         chatLastSentAt = Date.now(); addChatLine('Moi',chatQuickPhrases[phraseKey],null,false);
         chatStatus.textContent = 'Message prédéfini envoyé.';
-      } else chatStatus.textContent = 'Message non envoyé : vérifie la connexion.';
+      } else chatStatus.textContent = error.message.includes('chat_rate_limited') ? 'Patiente avant le prochain message.' : 'Message non envoyé : ' + error.message;
     }
     async function sendFreeChat() {
       if (!roomChannelSubscribed || !motamiiUser || !chatFriendTarget.value) return;
@@ -940,11 +953,14 @@
       const { data:friendship } = await supabase.from('motamii_friendships').select('id')
         .eq('status','accepted').or('and(requester_id.eq.' + motamiiUser.id + ',addressee_id.eq.' + target + '),and(requester_id.eq.' + target + ',addressee_id.eq.' + motamiiUser.id + ')').maybeSingle();
       if (!friendship) { chatStatus.textContent = 'La discussion libre est réservée aux amis acceptés.'; return; }
-      const result = await roomChannel.send({type:'broadcast',event:'player_chat_message',payload:{from_id:motamiiUser.id,to_id:target,from_name:motamiiUser.user_metadata?.nickname || 'Ami Motamii',body:checked.body}});
-      if (result === 'ok' || result?.status === 'ok') {
+      const { error } = await supabase.from('motamii_chat_messages').insert({
+        room_id:activeRoom.room_id,sender_id:motamiiUser.id,sender_name:motamiiUser.user_metadata?.nickname || 'Ami Motamii',
+        message_type:'free',recipient_id:target,phrase_key:null,body:checked.body
+      });
+      if (!error) {
         chatLastSentAt = Date.now(); addChatLine('Moi',checked.body,null,false); document.getElementById('chatFreeText').value = '';
         chatStatus.textContent = 'Message envoyé à ton ami.';
-      } else chatStatus.textContent = 'Message non envoyé.';
+      } else chatStatus.textContent = error.message.includes('chat_rate_limited') ? 'Patiente avant le prochain message.' : 'Message non envoyé : ' + error.message;
     }
     document.getElementById('openGameChat').addEventListener('click', async () => {
       const panel = document.getElementById('gameChatPanel');
@@ -1067,20 +1083,17 @@
         }
       });
       roomChannel.on('broadcast', { event: 'player_state' }, message => applyRemotePlayerState(message.payload));
-      roomChannel.on('broadcast', { event: 'player_quick_chat' }, message => {
-        const p = message.payload;
-        if (!p || p.from_id === motamiiUser?.id || (p.to_id && p.to_id !== motamiiUser.id) || !chatQuickPhrases[p.phrase] || chatBlockedUsers.has(p.from_id)) return;
-        addChatLine(p.from_name || 'Joueur Motamii',chatQuickPhrases[p.phrase],p.from_id,true);
-      });
-      roomChannel.on('broadcast', { event: 'player_chat_message' }, async message => {
-        const p = message.payload;
-        if (!p || p.to_id !== motamiiUser?.id || p.from_id === motamiiUser.id || chatBlockedUsers.has(p.from_id)) return;
-        const { data:friendship } = await supabase.from('motamii_friendships').select('id')
-          .eq('status','accepted').or('and(requester_id.eq.' + motamiiUser.id + ',addressee_id.eq.' + p.from_id + '),and(requester_id.eq.' + p.from_id + ',addressee_id.eq.' + motamiiUser.id + ')').maybeSingle();
-        if (!friendship) return;
-        const checked = checkChatText(p.body);
-        if (!checked.ok) { chatStatus.textContent = 'Un message a été masqué par le filtre de sécurité.'; return; }
-        addChatLine(p.from_name || 'Ami Motamii',checked.body,p.from_id,true);
+      roomChannel.on('postgres_changes', { event:'INSERT', schema:'public', table:'motamii_chat_messages', filter:'room_id=eq.' + room.room_id }, change => {
+        const p = change.new;
+        if (!p || p.sender_id === motamiiUser?.id || chatBlockedUsers.has(p.sender_id)) return;
+        if (p.message_type === 'quick') {
+          if (p.recipient_id || !chatQuickPhrases[p.phrase_key]) return;
+          addChatLine(p.sender_name || 'Joueur Motamii',chatQuickPhrases[p.phrase_key],p.sender_id,true);
+        } else if (p.message_type === 'free' && p.recipient_id === motamiiUser?.id) {
+          const checked = checkChatText(p.body);
+          if (!checked.ok) { chatStatus.textContent = 'Un message a été masqué par le filtre de sécurité.'; return; }
+          addChatLine(p.sender_name || 'Ami Motamii',checked.body,p.sender_id,true);
+        }
       });
       roomChannel.on('broadcast', { event: 'friend_request' }, async message => {
         const p = message.payload;
@@ -1121,6 +1134,7 @@
           await updateWorldIslandLastSeen();
           await loadWorldIslandDirectory();
           await refreshChatFriends();
+          await loadChatHistory(room.room_id);
           renderRoomPresence();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           accountMessageText('Connexion au salon impossible. Vérifie la configuration Realtime.');
