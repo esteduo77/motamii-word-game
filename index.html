@@ -1901,20 +1901,24 @@
     });
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x9bd9ef);
-    scene.fog = new THREE.Fog(0x9bd9ef, 85, 230);
+    const skyColor = new THREE.Color(0x9bc8dc);
+    scene.background = skyColor;
+    scene.fog = new THREE.Fog(0xa9c8cf, 78, 215);
 
     const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 500);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     renderer.setSize(innerWidth, innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     document.body.appendChild(renderer.domElement);
 
-    const skyLight = new THREE.HemisphereLight(0xe5f8ff, 0x68845b, 2.0);
+    const skyLight = new THREE.HemisphereLight(0xe5f5ff, 0x536d4b, 1.85);
     scene.add(skyLight);
-    const sun = new THREE.DirectionalLight(0xfff1cf, 3.2);
+    const sun = new THREE.DirectionalLight(0xffe6bd, 3.5);
     // Le soleil éclaire toute la planète depuis une direction fixe dans l'espace.
     sun.position.set(100, -24, 0);
     sun.castShadow = true;
@@ -1988,13 +1992,41 @@
     scene.add(ocean);
     // En vue depuis l'île, une mer lointaine prolonge visuellement l'océan
     // jusqu'à l'horizon. Elle est masquée en vue spatiale pour révéler le globe.
-    const horizonSea = new THREE.Mesh(
-      new THREE.CircleGeometry(520, 96),
-      new THREE.MeshBasicMaterial({ color:0x167da8, side:THREE.DoubleSide, depthWrite:true })
-    );
+    // Océan d'horizon : texture de rides et de scintillements animée, avec reflets spéculaires.
+    const horizonWaterCanvas = document.createElement('canvas');
+    horizonWaterCanvas.width = 512; horizonWaterCanvas.height = 512;
+    const horizonWaterContext = horizonWaterCanvas.getContext('2d');
+    const horizonWaterGradient = horizonWaterContext.createLinearGradient(0,0,0,512);
+    horizonWaterGradient.addColorStop(0,'#2b9fba');
+    horizonWaterGradient.addColorStop(.42,'#087b9e');
+    horizonWaterGradient.addColorStop(1,'#064766');
+    horizonWaterContext.fillStyle = horizonWaterGradient;
+    horizonWaterContext.fillRect(0,0,512,512);
+    for (let row = 0; row < 180; row++) {
+      const y = Math.random() * 512;
+      const x = Math.random() * 512;
+      const length = 8 + Math.random() * 58;
+      horizonWaterContext.beginPath();
+      horizonWaterContext.moveTo(x,y);
+      horizonWaterContext.quadraticCurveTo(x + length * .5,y - 2 + Math.random() * 4,x + length,y);
+      horizonWaterContext.strokeStyle = Math.random() > .72 ? 'rgba(225,250,255,.48)' : 'rgba(120,218,232,.19)';
+      horizonWaterContext.lineWidth = .5 + Math.random() * 1.8;
+      horizonWaterContext.stroke();
+    }
+    const horizonWaterTexture = new THREE.CanvasTexture(horizonWaterCanvas);
+    horizonWaterTexture.colorSpace = THREE.SRGBColorSpace;
+    horizonWaterTexture.wrapS = THREE.RepeatWrapping;
+    horizonWaterTexture.wrapT = THREE.RepeatWrapping;
+    horizonWaterTexture.repeat.set(7,7);
+    const horizonSeaMaterial = new THREE.MeshPhysicalMaterial({
+      color:0xffffff, map:horizonWaterTexture, roughness:.19, metalness:.12,
+      clearcoat:.9, clearcoatRoughness:.12, side:THREE.DoubleSide
+    });
+    const horizonSea = new THREE.Mesh(new THREE.CircleGeometry(520, 128), horizonSeaMaterial);
     horizonSea.rotation.x = -Math.PI / 2;
     horizonSea.position.y = -1.48;
     horizonSea.renderOrder = 1;
+    horizonSea.receiveShadow = true;
     scene.add(horizonSea);
 
     // Trois grands courants marins suivent la courbure de l'océan.
@@ -7612,6 +7644,9 @@
         if (c.position.z < -24) c.position.z = 8;
         if (c.position.z > 12) c.position.z = -24;
       });
+      // Les rides de l'océan glissent doucement sous la lumière du ciel.
+      horizonWaterTexture.offset.x += dt * .0035;
+      horizonWaterTexture.offset.y += dt * .0012;
       weatherElapsed += dt;
       if (weatherElapsed >= nextWeatherChange) chooseNextWeather();
 
