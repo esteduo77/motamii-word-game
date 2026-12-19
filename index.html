@@ -1022,6 +1022,15 @@
         await roomChannel.send({type:'broadcast',event:'friend_request',payload:{request_id:data.id,to_id:selectedRoomPlayer.user_id,from_id:motamiiUser.id,from_name:motamiiUser.user_metadata?.nickname || 'Joueur Motamii'}});
         chatStatus.textContent = 'Demande d’ami envoyée.';
       });
+      const blockPlayer = document.createElement('button');
+      blockPlayer.type = 'button'; blockPlayer.textContent = '🚫 Bloquer ce joueur';
+      blockPlayer.addEventListener('click', () => {
+        if (!selectedRoomPlayer) return;
+        chatBlockedUsers.add(selectedRoomPlayer.user_id);
+        try { localStorage.setItem('motamii-chat-blocked-v1', JSON.stringify([...chatBlockedUsers])); } catch {}
+        chatStatus.textContent = 'Joueur bloqué sur cet appareil. Ses messages seront masqués.';
+        card.remove();
+      });
       const coBuild = document.createElement('button');
       coBuild.type = 'button'; coBuild.textContent = '🧱 Proposer de construire ensemble';
       coBuild.addEventListener('click', async () => {
@@ -1029,7 +1038,7 @@
         const result = await roomChannel.send({type:'broadcast',event:'co_build_invite',payload:{from_id:motamiiUser.id,to_id:selectedRoomPlayer.user_id,from_name:motamiiUser.user_metadata?.nickname || 'Joueur Motamii'}});
         accountMessageText(result === 'ok' || result?.status === 'ok' ? 'Proposition envoyée.' : 'Proposition non envoyée : vérifie la connexion.');
       });
-      actions.append(message,friend,coBuild);
+      actions.append(message,friend,blockPlayer,coBuild);
       card.appendChild(actions);
     }
     function renderRoomPresence() {
