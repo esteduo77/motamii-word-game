@@ -5351,9 +5351,36 @@
         addEcosystemVoxel(plant,.1,.36,.19,.2,.2,.2,0xd94c3e);
         addEcosystemVoxel(plant,-.16,.27,-.16,.19,.19,.19,0xe34f3e);
       }else{
-        addEcosystemVoxel(plant,0,.22,0,.09,.44,.09,0x397d42);
-        for(let n=0;n<5;n++){const a=n*Math.PI*2/5;addEcosystemVoxel(plant,Math.cos(a)*.18,.48,Math.sin(a)*.18,.2,.13,.2,0xe9a9c8);}
-        addEcosystemVoxel(plant,0,.5,0,.16,.14,.16,0xf2d35d);
+        // Tiges fines et légèrement courbées, feuilles lancéolées et fleurs à pétales distincts.
+        const stemMat=new THREE.MeshStandardMaterial({color:0x397d42,roughness:.92});
+        const leafMat=new THREE.MeshStandardMaterial({color:0x438e43,roughness:.88,side:THREE.DoubleSide});
+        const petalMats=[0xf1a9c7,0xf7c2d5,0xe995b8].map(color=>new THREE.MeshStandardMaterial({color,roughness:.72}));
+        const centerMat=new THREE.MeshStandardMaterial({color:0xe9bd45,roughness:.82});
+        const stemPoints=[[0,0,0],[.025,.22,0],[-.015,.43,.015]];
+        for(let n=0;n<3;n++){
+          const offset=(n-1)*.19, height=.42+n*.105;
+          const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(offset*.35,.02,0),new THREE.Vector3(offset*.7,height*.48,.015),new THREE.Vector3(offset,height,0)]);
+          const stem=new THREE.Mesh(new THREE.TubeGeometry(curve,12,.018,6,false),stemMat);stem.castShadow=true;plant.add(stem);
+          for(let side=0;side<2;side++){
+            const y=.17+side*.12, direction=side===0?-1:1;
+            const blade=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),leafMat);
+            blade.scale.set(.115,.025,.038);blade.position.set(offset+direction*.075,y,.015);
+            blade.rotation.z=direction*.42;blade.rotation.y=direction*.25;blade.castShadow=true;plant.add(blade);
+            const vein=new THREE.Mesh(new THREE.CylinderGeometry(.003,.006,.12,5),stemMat);
+            vein.position.copy(blade.position);vein.rotation.z=direction*.42;plant.add(vein);
+          }
+          const head=new THREE.Group();head.position.set(offset,height,0);plant.add(head);
+          const count=8;
+          for(let petal=0;petal<count;petal++){
+            const angle=petal*Math.PI*2/count;
+            const bloom=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),petalMats[(petal+n)%petalMats.length]);
+            bloom.scale.set(.105,.035,.047);
+            bloom.position.set(Math.cos(angle)*.095,Math.sin(angle)*.095,0);
+            bloom.rotation.z=angle; bloom.rotation.x=.16; bloom.castShadow=true;head.add(bloom);
+          }
+          const disk=new THREE.Mesh(new THREE.SphereGeometry(.055,14,10),centerMat);
+          disk.position.z=.025;disk.scale.set(1,.72,.72);disk.castShadow=true;head.add(disk);
+        }
       }
       plant.userData.islandPlant=true; plant.userData.plantSpecies=species;
       plant.userData.edible=species==='tomato'; plant.userData.growth=Math.max(0,Math.min(1,growth));
