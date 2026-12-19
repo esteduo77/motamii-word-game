@@ -910,11 +910,28 @@
     sanctionAppealForm.addEventListener('submit', async event => {
       event.preventDefault();
       if (!motamiiUser || !currentSanctionId) return;
+      const submitButton = sanctionAppealForm.querySelector('button');
       const message = document.getElementById('sanctionAppealMessage').value.trim();
+      if (message.length < 10) {
+        sanctionAppealStatus.textContent = 'Ajoute au moins 10 caractères pour expliquer ta demande.';
+        return;
+      }
+      submitButton.disabled = true;
+      sanctionAppealStatus.textContent = 'Envoi de ta contestation…';
       const { error } = await supabase.from('motamii_sanction_appeals')
         .insert({sanction_id:currentSanctionId,user_id:motamiiUser.id,message});
-      sanctionAppealStatus.textContent = error ? 'Envoi impossible : ' + error.message : 'Ta contestation a été envoyée à la modération.';
-      if (!error) sanctionAppealForm.querySelector('button').disabled = true;
+      if (error?.code === '23505') {
+        sanctionAppealStatus.textContent = 'Une contestation existe déjà pour cette sanction. Tu peux suivre son état dans « Mon historique social ».';
+        await loadMySanctions();
+      } else if (error) {
+        sanctionAppealStatus.textContent = 'Envoi impossible pour le moment. Réessaie plus tard.';
+        submitButton.disabled = false;
+        console.error('Envoi contestation', error);
+      } else {
+        document.getElementById('sanctionAppealMessage').value = '';
+        sanctionAppealStatus.textContent = 'Ta contestation a été envoyée. Tu peux suivre son état et la réponse dans « Mon historique social ».';
+        if (playerHistoryContent && !playerHistoryContent.hidden) await loadPlayerSocialHistory();
+      }
     });
 
     const playerHistoryToggle = document.getElementById('playerSocialHistoryToggle');
