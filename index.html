@@ -240,6 +240,9 @@
       <button data-material="concrete" class="material" type="button">Béton</button>
       <button data-material="plasterBlock" class="material" type="button">Plâtre</button>
       <button data-material="compositeBlock" class="material" type="button">Composite</button>
+      <button data-material="workedWood" class="material" type="button">Bois travaillé</button>
+      <button data-material="firedBrick" class="material" type="button">Brique cuite</button>
+      <button data-material="ceramicBlock" class="material" type="button">Céramique</button>
       <button data-material="tileBlock" class="material" type="button">Tuile</button>
       <button data-material="sand" class="material" type="button">Sable</button>
       <button data-material="glass" class="material" type="button">Verre</button>
@@ -3213,6 +3216,60 @@
             ctx.fillStyle='rgba(245,225,195,.22)';ctx.beginPath();ctx.arc(x-.45,y-.45,.65,0,Math.PI*2);ctx.fill();
           }
         }
+      } else if (style === 'workedWood') {
+        // Bois raboté et assemblé : fibres fines, arêtes de planches et traces d'outil.
+        for(let y=0;y<128;y+=32) {
+          ctx.fillStyle='rgba(38,25,17,.32)';ctx.fillRect(0,y,128,1.8);
+          ctx.fillStyle='rgba(255,235,205,.20)';ctx.fillRect(0,y+2,128,.8);
+        }
+        for(let i=0;i<42;i++) {
+          const y=rand()*128,x=rand()*128,len=18+rand()*90;
+          ctx.strokeStyle=rand()>.5?'rgba(64,39,23,.22)':'rgba(255,226,187,.20)';
+          ctx.lineWidth=.45+rand()*1.1;ctx.beginPath();ctx.moveTo(x,y);
+          ctx.quadraticCurveTo(x+len*.5,y+rand()*2-1,x+len,y+rand()*2-1);ctx.stroke();
+        }
+        for(let row=0;row<4;row++) for(const x of [9,119]) {
+          const y=row*32+16;
+          ctx.fillStyle='rgba(40,34,27,.28)';ctx.beginPath();ctx.arc(x,y,1.8,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='rgba(255,235,205,.25)';ctx.beginPath();ctx.arc(x-.5,y-.5,.65,0,Math.PI*2);ctx.fill();
+        }
+        for(let i=0;i<10;i++) {
+          const x=rand()*128,y=rand()*128;
+          ctx.strokeStyle='rgba(45,28,17,.18)';ctx.lineWidth=.55;
+          ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+rand()*2-1,y+3+rand()*6);ctx.stroke();
+        }
+      } else if (style === 'firedBrick') {
+        // Brique cuite : terre cuite nuancée, grains minéraux et cuisson irrégulière.
+        for(let i=0;i<260;i++) {
+          const x=rand()*128,y=rand()*128,r=.35+rand()*1.5;
+          ctx.fillStyle=rand()>.5?'rgba(255,218,180,.20)':'rgba(65,30,22,.20)';
+          ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+        }
+        for(let i=0;i<18;i++) {
+          const x=rand()*128,y=rand()*128;
+          ctx.strokeStyle=rand()>.5?'rgba(255,226,195,.18)':'rgba(70,34,25,.16)';
+          ctx.lineWidth=.6+rand()*.8;ctx.beginPath();ctx.moveTo(x,y);
+          ctx.lineTo(x+rand()*5-2,y+rand()*7+2);ctx.stroke();
+        }
+        const kiln=ctx.createLinearGradient(0,0,128,128);
+        kiln.addColorStop(0,'rgba(255,190,135,.10)');kiln.addColorStop(.5,'rgba(80,35,25,0)');
+        kiln.addColorStop(1,'rgba(45,25,20,.13)');ctx.fillStyle=kiln;ctx.fillRect(0,0,128,128);
+      } else if (style === 'ceramic') {
+        // Céramique émaillée : glaçure douce, micro-ondulations et petits reflets.
+        const glaze=ctx.createLinearGradient(0,0,128,128);
+        glaze.addColorStop(0,'rgba(255,255,255,.28)');glaze.addColorStop(.35,'rgba(255,255,255,.03)');
+        glaze.addColorStop(.72,'rgba(30,55,65,.04)');glaze.addColorStop(1,'rgba(255,255,255,.18)');
+        ctx.fillStyle=glaze;ctx.fillRect(0,0,128,128);
+        for(let i=0;i<26;i++) {
+          const x=rand()*128,y=rand()*128,len=8+rand()*28;
+          ctx.strokeStyle=rand()>.5?'rgba(255,255,255,.20)':'rgba(45,60,65,.08)';
+          ctx.lineWidth=.45+rand()*.8;ctx.beginPath();ctx.moveTo(x,y);
+          ctx.quadraticCurveTo(x+len*.5,y-2-rand()*2,x+len,y+rand()*2);ctx.stroke();
+        }
+        for(let i=0;i<12;i++) {
+          const x=rand()*128,y=rand()*128;
+          ctx.fillStyle='rgba(255,255,255,.22)';ctx.beginPath();ctx.arc(x,y,.5+rand()*1.1,0,Math.PI*2);ctx.fill();
+        }
       } else if (style === 'tilled') {
         for (let x=-32;x<160;x+=18) {
           ctx.strokeStyle='rgba(45,25,14,.30)'; ctx.lineWidth=4;
@@ -3593,6 +3650,9 @@
     const concrete = mat(0xaeb6bd,'concrete');
     const plasterBlock = mat(0xe4dfd2,'plaster');
     const compositeBlock = mat(0x687d83,'composite');
+    const workedWood = mat(0x8b5935,'workedWood');
+    const firedBrick = mat(0x9d4937,'firedBrick');
+    const ceramicBlock = new THREE.MeshPhysicalMaterial({color:0xffffff,map:makeBlockTexture(0xd8e6e5,'ceramic'),roughness:.24,metalness:.02,clearcoat:.72,clearcoatRoughness:.16});
     const tileBlock = mat(0xb65c43,'tile');
     const sand = mat(0xd8c18a,'sand');
     const glassTexture = makeBlockTexture(0xb8edf5,'glass');
@@ -4874,7 +4934,7 @@
       saveProgress();
       buildStatus.textContent = 'Sauvegarde effectuée sur cet appareil : inventaire, énergie, position, constructions, cultures, batteries, réservoirs, contenu des coffres et associations des machines.';
     });
-    const buildMaterials = { grass, soil, stone, water, wood, concrete, plasterBlock, compositeBlock, tileBlock, sand, glass, brickBlock, marble, metalBlock, copperBlock, ironBlock, goldBlock, ironOre, coalBlock, crystalBlock, basalt, obsidian, sandstone, clayBlock, iceBlock, tintedGlass, darkWood, lightPlank, glassBlue, glassGreen, glassAmber, glassPurple, glassWhite, wideWindow: glass, roundWindow: glass, shutterWindow: glass, doubleDoor: wood, glassDoor: glass, slidingDoor: glass, arch: marble, flowerBox: wood, lantern: metalBlock, spiralStairs: wood, balcony: wood, railing: metalBlock, chimney: brickBlock, roofRidge: brickBlock, roofTile: brickBlock, stairs: wood, slab: concrete, ramp: sandstone, roof: brickBlock, column: marble, plank: wood, brick: concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
+    const buildMaterials = { grass, soil, stone, water, wood, workedWood, firedBrick, ceramicBlock, concrete, plasterBlock, compositeBlock, tileBlock, sand, glass, brickBlock, marble, metalBlock, copperBlock, ironBlock, goldBlock, ironOre, coalBlock, crystalBlock, basalt, obsidian, sandstone, clayBlock, iceBlock, tintedGlass, darkWood, lightPlank, glassBlue, glassGreen, glassAmber, glassPurple, glassWhite, wideWindow: glass, roundWindow: glass, shutterWindow: glass, doubleDoor: wood, glassDoor: glass, slidingDoor: glass, arch: marble, flowerBox: wood, lantern: metalBlock, spiralStairs: wood, balcony: wood, railing: metalBlock, chimney: brickBlock, roofRidge: brickBlock, roofTile: brickBlock, stairs: wood, slab: concrete, ramp: sandstone, roof: brickBlock, column: marble, plank: wood, brick: concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     // Les portes et fenêtres sont assemblées avec des pièces en blocs.
     const placedBlocks = [];
     function createPlacedObjectSaveId() {
