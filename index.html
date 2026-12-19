@@ -3156,15 +3156,23 @@
           ctx.fillStyle='rgba(25,65,30,.13)';ctx.beginPath();ctx.arc(x,y,.6+rand()*1.1,0,Math.PI*2);ctx.fill();
         }
       } else if (style === 'bark') {
-        for(let x=5;x<128;x+=7+rand()*7) {
-          ctx.strokeStyle=rand()>.5?'rgba(48,27,16,.30)':'rgba(238,190,126,.16)';
-          ctx.lineWidth=.7+rand()*1.8;
-          ctx.beginPath();ctx.moveTo(x,0);ctx.bezierCurveTo(x-3,38,x+4,82,x-1,128);ctx.stroke();
+        // Écorce en plaques verticales, crevasses profondes et zones de lichen.
+        for(let x=3;x<128;x+=5+rand()*8) {
+          const wobble=rand()*5-2.5;
+          ctx.strokeStyle=rand()>.5?'rgba(35,20,12,.42)':'rgba(238,190,126,.22)';
+          ctx.lineWidth=.8+rand()*2.2;
+          ctx.beginPath();ctx.moveTo(x,0);
+          ctx.bezierCurveTo(x-4+wobble,34,x+4-wobble,82,x-2,128);ctx.stroke();
+          if(rand()>.48) {
+            ctx.strokeStyle='rgba(20,13,9,.20)';ctx.lineWidth=.6;
+            ctx.beginPath();ctx.moveTo(x+2,rand()*35);ctx.lineTo(x+1+wobble,75+rand()*20);ctx.stroke();
+          }
         }
-        for(let i=0;i<7;i++) {
+        for(let i=0;i<18;i++) {
           const x=rand()*128,y=rand()*128;
-          ctx.strokeStyle='rgba(45,25,15,.25)';ctx.lineWidth=1;
-          ctx.beginPath();ctx.ellipse(x,y,2+rand()*3,5+rand()*5,rand()*.25,0,Math.PI*2);ctx.stroke();
+          ctx.strokeStyle=rand()>.5?'rgba(45,25,15,.32)':'rgba(175,190,105,.16)';
+          ctx.lineWidth=.7+rand()*1.3;
+          ctx.beginPath();ctx.ellipse(x,y,2+rand()*4,4+rand()*8,rand()*.25,0,Math.PI*2);ctx.stroke();
         }
       } else if (style === 'concrete') {
         for(let i=0;i<240;i++) {
@@ -3253,22 +3261,34 @@
         }
       } else if (style === 'grass' || style === 'foliage' || style === 'crop') {
         if (style === 'foliage') {
-          for(let i=0;i<58;i++) {
-            const x=rand()*128,y=rand()*128,rad=2+rand()*5;
-            ctx.fillStyle=rand()>.5?'rgba(190,235,135,.20)':'rgba(12,65,30,.19)';
-            ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fill();
+          // Feuilles en petites masses superposées, nervures et nuances de lumière.
+          for(let i=0;i<88;i++) {
+            const x=rand()*128,y=rand()*128,rx=2+rand()*5,ry=1.5+rand()*4;
+            ctx.fillStyle=rand()>.5?'rgba(190,235,135,.25)':'rgba(12,65,30,.23)';
+            ctx.beginPath();ctx.ellipse(x,y,rx,ry,rand()*Math.PI,0,Math.PI*2);ctx.fill();
+            if(rand()>.45) {
+              ctx.strokeStyle='rgba(235,255,205,.24)';ctx.lineWidth=.55;
+              ctx.beginPath();ctx.moveTo(x-rx*.65,y);ctx.lineTo(x+rx*.65,y);ctx.stroke();
+            }
           }
-          for(let i=0;i<24;i++) {
+          for(let i=0;i<32;i++) {
             const x=rand()*128,y=rand()*128;
-            ctx.strokeStyle='rgba(225,255,190,.22)';ctx.lineWidth=.7;
-            ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+rand()*5-2.5,y+rand()*5-2.5);ctx.stroke();
+            ctx.strokeStyle='rgba(225,255,190,.24)';ctx.lineWidth=.7;
+            ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+rand()*7-3.5,y+rand()*7-3.5);ctx.stroke();
           }
         }
         if (style === 'grass') {
-          for(let i=0;i<34;i++) {
+          // Brins courts, touffes et petites zones de terre visibles.
+          for(let i=0;i<58;i++) {
             const x=rand()*128,y=rand()*128;
-            ctx.fillStyle=rand()>.5?'rgba(220,245,160,.13)':'rgba(25,95,35,.15)';
-            ctx.beginPath();ctx.ellipse(x,y,3+rand()*5,1.5+rand()*3,rand()*Math.PI,0,Math.PI*2);ctx.fill();
+            ctx.fillStyle=rand()>.5?'rgba(220,245,160,.18)':'rgba(25,95,35,.19)';
+            ctx.beginPath();ctx.ellipse(x,y,2+rand()*5,1+rand()*2.5,rand()*Math.PI,0,Math.PI*2);ctx.fill();
+          }
+          for(let i=0;i<22;i++) {
+            const x=rand()*128,y=rand()*128;
+            ctx.strokeStyle=rand()>.5?'rgba(225,250,165,.32)':'rgba(18,75,27,.32)';
+            ctx.lineWidth=.7+rand()*.7;
+            ctx.beginPath();ctx.moveTo(x,y+3);ctx.quadraticCurveTo(x-2,y-2,x+rand()*5-2,y-5-rand()*5);ctx.stroke();
           }
         }
         for(let i=0;i<(style === 'crop' ? 150 : 115);i++) {
