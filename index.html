@@ -19,7 +19,23 @@
     #brand { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 16px; padding: 9px 13px; border-radius: 14px; background: #ffffffc9; box-shadow: 0 3px 14px #31566b20; }
     #brand strong { display: block; font-size: 15px; letter-spacing: .04em; }
     #brand span { font-size: 11px; opacity: .8; }
-    #accountButton { display:block; margin-top:6px; border:0; border-radius:8px; padding:6px 9px; background:#245d78; color:white; font:700 11px system-ui,sans-serif; touch-action:manipulation; }
+    #accountButton,#wardrobeButton { display:block; width:100%; margin-top:6px; border:0; border-radius:8px; padding:7px 9px; background:#245d78; color:white; font:700 11px system-ui,sans-serif; touch-action:manipulation; }
+    #wardrobeButton { background:#39734f; }
+    #wardrobeModal { display:none; position:fixed; z-index:110; inset:0; align-items:center; justify-content:center; padding:16px; background:#071b25c9; pointer-events:auto; }
+    #wardrobeModal.open { display:flex; }
+    #wardrobeCard { width:min(440px,96vw); max-height:88vh; overflow:auto; padding:16px; border:2px solid #9db8c3; border-radius:18px; background:#f2f9fc; color:#17364a; box-shadow:0 14px 45px #00131d88; font:13px system-ui,sans-serif; }
+    #wardrobeCard header { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    #wardrobeCard h2 { margin:0; font-size:19px; }
+    #wardrobeCard button { touch-action:manipulation; }
+    #wardrobeCard .wardrobeClose { border:0; border-radius:8px; padding:7px 10px; background:#dceaf0; color:#23475a; font-weight:800; }
+    .wardrobeGroup { margin-top:13px; }
+    .wardrobeGroup strong { display:block; margin-bottom:7px; }
+    .wardrobeChoices { display:flex; flex-wrap:wrap; gap:8px; }
+    .wardrobeChoices button { min-width:48px; min-height:42px; border:2px solid #a7bdc7; border-radius:10px; background:#fff; color:#17364a; font:700 11px system-ui,sans-serif; }
+    .wardrobeChoices button.selected { outline:3px solid #e8bd4c; border-color:#315f45; }
+    .wardrobeChoices .swatch { display:block; width:24px; height:24px; margin:0 auto 3px; border:1px solid #526b76; border-radius:7px; }
+    #wardrobeStatus { display:block; margin-top:12px; min-height:18px; color:#315d70; font-size:11px; }
+    #wardrobeSave { width:100%; margin-top:9px; padding:10px; border:0; border-radius:9px; background:#315f45; color:#fff; font:800 12px system-ui,sans-serif; }
     #accountModal { display:none; position:fixed; z-index:100; inset:0; align-items:center; justify-content:center; padding:18px; background:#061b2dcc; pointer-events:auto; }
     #accountModal.visible { display:flex; }
     #accountCard { width:min(390px,94vw); max-height:84vh; overflow:auto; padding:17px; border:1px solid #b6d2df; border-radius:17px; background:#f2f9fc; color:#17364a; box-shadow:0 12px 40px #001c3380; font:13px system-ui,sans-serif; }
@@ -151,7 +167,7 @@
 </head>
 <body>
   <div id="hud">
-    <div id="brand"><strong>MOTAMII</strong><span>Prototype • Monde-planète</span><button id="accountButton" type="button">👤 Mon compte · Connexion</button></div>
+    <div id="brand"><strong>MOTAMII</strong><span>Prototype • Monde-planète</span><button id="accountButton" type="button">👤 Mon compte · Connexion</button><button id="wardrobeButton" type="button">👕 Vestiaire</button></div>
     <div id="playerIslandLabel">🏝️ Ton île</div>
     <div id="globalWeatherGlobeStatus" role="status" aria-live="polite">✓ Météo mondiale affichée</div>
     <div id="worldPanel">
@@ -349,6 +365,39 @@
     <button id="jump" aria-label="Sauter">SAUT</button>
     <div id="movementDebug" aria-live="polite">Commandes : en attente</div>
     <div id="status">Explore ta première île</div>
+    <div id="wardrobeModal" role="dialog" aria-modal="true" aria-labelledby="wardrobeTitle">
+      <section id="wardrobeCard">
+        <header><h2 id="wardrobeTitle">👕 Vestiaire de ton avatar</h2><button class="wardrobeClose" id="closeWardrobe" type="button">✕</button></header>
+        <p>Choisis les couleurs de ta tenue et ton apparence. Les changements sont visibles immédiatement.</p>
+        <div class="wardrobeGroup"><strong>Teint</strong><div class="wardrobeChoices">
+          <button type="button" data-avatar-part="skin" data-avatar-color="0xf0bd91"><span class="swatch" style="background:#f0bd91"></span>Clair</button>
+          <button type="button" data-avatar-part="skin" data-avatar-color="0xc9875d"><span class="swatch" style="background:#c9875d"></span>Doré</button>
+          <button type="button" data-avatar-part="skin" data-avatar-color="0x8e573d"><span class="swatch" style="background:#8e573d"></span>Brun</button>
+          <button type="button" data-avatar-part="skin" data-avatar-color="0x593b30"><span class="swatch" style="background:#593b30"></span>Foncé</button>
+        </div></div>
+        <div class="wardrobeGroup"><strong>Haut</strong><div class="wardrobeChoices">
+          <button type="button" data-avatar-part="shirt" data-avatar-color="0x5c75d6"><span class="swatch" style="background:#5c75d6"></span>Bleu</button>
+          <button type="button" data-avatar-part="shirt" data-avatar-color="0xd94b4b"><span class="swatch" style="background:#d94b4b"></span>Rouge</button>
+          <button type="button" data-avatar-part="shirt" data-avatar-color="0x36a879"><span class="swatch" style="background:#36a879"></span>Vert</button>
+          <button type="button" data-avatar-part="shirt" data-avatar-color="0xe5b83f"><span class="swatch" style="background:#e5b83f"></span>Jaune</button>
+          <button type="button" data-avatar-part="shirt" data-avatar-color="0x8b59bd"><span class="swatch" style="background:#8b59bd"></span>Violet</button>
+          <button type="button" data-avatar-part="shirt" data-avatar-color="0xeeeeee"><span class="swatch" style="background:#eeeeee"></span>Blanc</button>
+        </div></div>
+        <div class="wardrobeGroup"><strong>Pantalon</strong><div class="wardrobeChoices">
+          <button type="button" data-avatar-part="pants" data-avatar-color="0x34445e"><span class="swatch" style="background:#34445e"></span>Marine</button>
+          <button type="button" data-avatar-part="pants" data-avatar-color="0x49352c"><span class="swatch" style="background:#49352c"></span>Brun</button>
+          <button type="button" data-avatar-part="pants" data-avatar-color="0x333333"><span class="swatch" style="background:#333333"></span>Noir</button>
+          <button type="button" data-avatar-part="pants" data-avatar-color="0x63814d"><span class="swatch" style="background:#63814d"></span>Kaki</button>
+        </div></div>
+        <div class="wardrobeGroup"><strong>Accessoire</strong><div class="wardrobeChoices">
+          <button type="button" data-avatar-hat="none">Sans chapeau</button>
+          <button type="button" data-avatar-hat="cap">🧢 Casquette</button>
+          <button type="button" data-avatar-hat="crown">👑 Couronne</button>
+        </div></div>
+        <span id="wardrobeStatus" role="status">Tenue prête à personnaliser.</span>
+        <button id="wardrobeSave" type="button">Enregistrer ma tenue</button>
+      </section>
+    </div>
     <div id="accountModal" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
       <section id="accountCard">
         <h2 id="accountTitle">Compte Motamii</h2>
@@ -504,6 +553,7 @@
         profileNickname.value = user.user_metadata?.display_name || user.user_metadata?.nickname || '';
         return;
       }
+      if (user.user_metadata?.avatar_style) { avatarStyle = { ...avatarStyleDefaults, ...user.user_metadata.avatar_style }; applyAvatarAppearance(player, avatarStyle); try { localStorage.setItem('motamii-avatar-style-v1', JSON.stringify(avatarStyle)); } catch {} }
       const displayName = data?.display_name || user.user_metadata?.display_name || user.user_metadata?.nickname || '';
       profileNickname.value = displayName;
       accountIdentity.textContent = 'Connecté : ' + (displayName || user.email || 'Joueur Motamii');
@@ -596,6 +646,36 @@
       authPassword.autocomplete = signingUp ? 'new-password' : 'current-password';
       updateAccountUI(motamiiUser);
     }
+    const wardrobeModal = document.getElementById('wardrobeModal');
+    const wardrobeStatus = document.getElementById('wardrobeStatus');
+    document.getElementById('wardrobeButton').addEventListener('click', () => { refreshAvatarStyleButtons(); wardrobeModal.classList.add('open'); });
+    document.getElementById('closeWardrobe').addEventListener('click', () => wardrobeModal.classList.remove('open'));
+    wardrobeModal.addEventListener('click', event => { if (event.target === wardrobeModal) wardrobeModal.classList.remove('open'); });
+    wardrobeModal.addEventListener('click', event => {
+      const color = event.target.closest('[data-avatar-part]');
+      const hat = event.target.closest('[data-avatar-hat]');
+      if (color) avatarStyle[color.dataset.avatarPart] = Number(color.dataset.avatarColor);
+      if (hat) avatarStyle.hat = hat.dataset.avatarHat;
+      if (color || hat) {
+        applyAvatarAppearance(player, avatarStyle);
+        refreshAvatarStyleButtons();
+        wardrobeStatus.textContent = 'Aperçu modifié. Enregistre pour conserver ta tenue.';
+        publishPlayerPresence().catch(() => {});
+      }
+    });
+    document.getElementById('wardrobeSave').addEventListener('click', async () => {
+      try {
+        localStorage.setItem('motamii-avatar-style-v1', JSON.stringify(avatarStyle));
+        if (motamiiUser) {
+          const { error } = await supabase.auth.updateUser({ data:{ avatar_style:avatarStyle } });
+          if (error) throw error;
+          const { data } = await supabase.auth.getUser();
+          if (data?.user) motamiiUser = data.user;
+          await publishPlayerPresence();
+          wardrobeStatus.textContent = 'Tenue enregistrée sur ton compte Motamii et partagée en multijoueur.';
+        } else wardrobeStatus.textContent = 'Tenue enregistrée sur cet appareil. Connecte-toi pour la partager en multijoueur.';
+      } catch (error) { wardrobeStatus.textContent = 'Sauvegarde locale faite, synchronisation du compte impossible : ' + error.message; }
+    });
     document.getElementById('accountButton').addEventListener('click', openAccount);
     saveProfileButton.addEventListener('click', saveSharedProfile);
     resetPasswordButton.addEventListener('click', requestPasswordReset);
@@ -2390,7 +2470,24 @@
       mesh.position.set(x, y, z); mesh.castShadow = cast; mesh.receiveShadow = true;
       parent.add(mesh); return mesh;
     }
-    function createRemoteAvatar(userId) {
+    function applyAvatarAppearance(avatar, style = avatarStyleDefaults) {
+      const parts = avatar?.userData?.avatarParts;
+      if (!parts) return;
+      for (const part of ['skin','shirt','pants']) {
+        const meshes = Array.isArray(parts[part]) ? parts[part] : [parts[part]];
+        for (const mesh of meshes) mesh.material.color.setHex(Number(style[part]) || avatarStyleDefaults[part]);
+      }
+      const hat = style.hat || 'none';
+      parts.hat.visible = hat !== 'none';
+      parts.hat.material.color.setHex(hat === 'crown' ? 0xf0c43c : 0x263344);
+      parts.hat.scale.set(hat === 'crown' ? .82 : 1, hat === 'crown' ? 1.3 : 1, hat === 'crown' ? .82 : 1);
+    }
+    function refreshAvatarStyleButtons() {
+      document.querySelectorAll('[data-avatar-part]').forEach(button => button.classList.toggle('selected', Number(button.dataset.avatarColor) === Number(avatarStyle[button.dataset.avatarPart])));
+      document.querySelectorAll('[data-avatar-hat]').forEach(button => button.classList.toggle('selected', button.dataset.avatarHat === avatarStyle.hat));
+    }
+    applyAvatarAppearance(player, avatarStyle);
+    function createRemoteAvatar(userId, style = null) {
       const avatar = new THREE.Group();
       const hue = [...userId].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 360;
       const shirtColor = new THREE.Color().setHSL(hue / 360, .58, .48);
@@ -2400,13 +2497,13 @@
       const darkMaterial = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x263344,'fabric'), roughness:.92 });
       const platformMaterial = new THREE.MeshStandardMaterial({ color:0xffffff, map:makeBlockTexture(0x438e4b,'grass'), roughness:.92 });
       block(avatar, 0, -.12, 0, 1.05, .12, .9, platformMaterial, false);
-      block(avatar, 0, .48, 0, .62, .72, .38, shirtMaterial);
-      block(avatar, 0, 1.04, 0, .48, .48, .45, skinMaterial);
-      block(avatar, 0, 1.32, 0, .5, .12, .48, darkMaterial);
-      block(avatar, -.16, -.01, 0, .22, .58, .25, pantsMaterial);
-      block(avatar, .16, -.01, 0, .22, .58, .25, pantsMaterial);
-      block(avatar, -.39, .5, 0, .2, .62, .22, skinMaterial);
-      block(avatar, .39, .5, 0, .2, .62, .22, skinMaterial);
+      avatar.userData.avatarParts = {
+        shirt:block(avatar, 0, .48, 0, .62, .72, .38, shirtMaterial),
+        skin:[block(avatar, 0, 1.04, 0, .48, .48, .45, skinMaterial),block(avatar, -.39, .5, 0, .2, .62, .22, skinMaterial),block(avatar, .39, .5, 0, .2, .62, .22, skinMaterial)],
+        pants:[block(avatar, -.16, -.01, 0, .22, .58, .25, pantsMaterial),block(avatar, .16, -.01, 0, .22, .58, .25, pantsMaterial)],
+        hat:block(avatar, 0, 1.32, 0, .58, .14, .56, darkMaterial)
+      };
+      applyAvatarAppearance(avatar, style || avatarStyleDefaults);
       return avatar;
     }
     function clearRemotePlayers() {
@@ -2421,9 +2518,10 @@
         seen.add(data.user_id);
         let remote = remotePlayers.get(data.user_id);
         if (!remote) {
-          remote = { avatar: createRemoteAvatar(data.user_id), target: new THREE.Vector3(), targetYaw: 0, local: false };
+          remote = { avatar: createRemoteAvatar(data.user_id, data.avatar_style), target: new THREE.Vector3(), targetYaw: 0, local: false };
           remotePlayers.set(data.user_id, remote);
         }
+        if (data.avatar_style) applyAvatarAppearance(remote.avatar, data.avatar_style);
         const lat = Number(data.island_latitude), lon = Number(data.island_longitude);
         if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
         const dLat = lat - playerIslandLatitude;
@@ -2455,7 +2553,7 @@
     }
     async function publishPlayerPresence() {
       if (!roomChannel || !roomChannelSubscribed || !motamiiUser) return { error: null };
-      return roomChannel.track({ user_id: motamiiUser.id, nickname: motamiiUser.user_metadata?.nickname || 'Joueur Motamii', island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, online_at: new Date().toISOString() });
+      return roomChannel.track({ user_id: motamiiUser.id, nickname: motamiiUser.user_metadata?.nickname || 'Joueur Motamii', island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, avatar_style:avatarStyle, online_at: new Date().toISOString() });
     }
     function makePersistentIslandSnapshot() {
       return { version: 1, world: makeRoomWorldSnapshot(), inventory: { ...inventory }, crafted: { ...crafted }, energy, sleepHours, sleepDayKey, player: { x: player.position.x, y: player.position.y, z: player.position.z }, savedAt: new Date().toISOString() };
@@ -2726,15 +2824,18 @@
     }
 
     // Un petit personnage voxel.
+    const avatarStyleDefaults = { skin:0xf0bd91, shirt:0x5c75d6, pants:0x34445e, hat:'none' };
+    let avatarStyle = { ...avatarStyleDefaults };
+    try { const savedStyle = JSON.parse(localStorage.getItem('motamii-avatar-style-v1') || 'null'); if (savedStyle) avatarStyle = { ...avatarStyle, ...savedStyle }; } catch {}
     const player = new THREE.Group(); island.add(player);
-    const skin = mat(0xf0bd91), shirt = mat(0x5c75d6), pants = mat(0x34445e), dark = mat(0x263344);
-    block(player, 0, .92, 0, .62, .72, .38, shirt);
-    block(player, 0, 1.48, 0, .48, .48, .45, skin);
-    block(player, 0, 1.76, 0, .5, .12, .48, dark);
-    block(player, -.16, .43, 0, .22, .58, .25, pants);
-    block(player, .16, .43, 0, .22, .58, .25, pants);
-    block(player, -.39, .95, 0, .2, .62, .22, skin);
-    block(player, .39, .95, 0, .2, .62, .22, skin);
+    const skin = mat(avatarStyle.skin), shirt = mat(avatarStyle.shirt), pants = mat(avatarStyle.pants), dark = mat(0x263344);
+    const avatarParts = {
+      skin:[block(player, 0, 1.48, 0, .48, .48, .45, skin),block(player, -.39, .95, 0, .2, .62, .22, skin),block(player, .39, .95, 0, .2, .62, .22, skin)],
+      shirt:block(player, 0, .92, 0, .62, .72, .38, shirt),
+      pants:[block(player, -.16, .43, 0, .22, .58, .25, pants),block(player, .16, .43, 0, .22, .58, .25, pants)],
+      hat:block(player, 0, 1.79, 0, .58, .14, .56, dark)
+    };
+    player.userData.avatarParts = avatarParts;
     player.position.set(0, .2, 2);
 
     // Nuages locaux volumétriques : amas de coussinets arrondis, sans géométrie cubique.
