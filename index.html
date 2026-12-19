@@ -729,7 +729,7 @@
 
     async function loadSafetyProfile(user) {
       const { data, error } = await supabase.from('motamii_safety_profiles')
-        .select('user_id,age_band,consent_status')
+        .select('user_id,age_band,consent_status,parent_email')
         .eq('user_id', user.id).maybeSingle();
       if (error) throw error;
       let profile = data;
@@ -744,15 +744,23 @@
         const { data: created, error: insertError } = await supabase.from('motamii_safety_profiles').insert({
           user_id:user.id, age_band:ageBand, parent_email:ageBand === '18_plus' ? null : parentEmail,
           consent_status:ageBand === '18_plus' ? 'not_required' : 'pending'
-        }).select('user_id,age_band,consent_status').single();
+        }).select('user_id,age_band,consent_status,parent_email').single();
         if (insertError) throw insertError;
         profile = created;
       }
       const minor = profile.age_band !== '18_plus';
       if (minor && profile.consent_status !== 'approved') {
-        safetyStatusText.textContent = profile.consent_status === 'rejected'
-          ? 'Accord parental refusé. Les salons, amis et discussions restent indisponibles.'
-          : 'Accord parental en attente. Les salons, amis et discussions restent verrouillés. La demande d’accord parental n’est pas encore envoyée automatiquement.';
+        if (profile.consent_status === 'rejected') {
+          safetyStatusText.textContent = 'Accord parental refusé. Les salons, amis et discussions restent indisponibles.';
+        } else if (!profile.parent_email) {
+          safetyStatusText.textContent = 'Adresse du parent manquante. Les fonctions sociales restent verrouillées. Contacte un responsable pour corriger les informations du compte.';
+        } else {
+          const parts = profile.parent_email.split('@');
+          const masked = parts.length === 2
+            ? (parts[0].slice(0, 1) + '•••@' + parts[1])
+            : 'adresse enregistrée';
+          safetyStatusText.textContent = 'Accord parental en attente. Adresse enregistrée : ' + masked + '. Aucun e-mail de demande n’a encore été envoyé ; les fonctions sociales restent verrouillées.';
+        }
         roomArea.hidden = true;
         return;
       }
