@@ -57,7 +57,7 @@
     #electricDashboard span { display: block; }
     #help { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; max-width: 190px; text-align: right; padding: 9px 12px; border-radius: 14px; background: #ffffffb8; font-size: 11px; line-height: 1.4; }
     #joystick { pointer-events: auto; position: absolute; left: max(22px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom)); width: 116px; height: 116px; border-radius: 50%; background: #ffffff70; border: 2px solid #ffffffb8; box-shadow: inset 0 0 0 1px #47738a20; touch-action: none; }
-    #stick { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: #ffffffdf; border: 2px solid #54839a; box-shadow: 0 3px 9px #294c5b35; }
+    #stick { position: absolute; left: 36px; top: 36px; width: 44px; height: 44px; border-radius: 50%; background: #ffffffdf; border: 2px solid #54839a; box-shadow: 0 3px 9px #294c5b35; }
     #jump { pointer-events: auto; position: absolute; right: max(25px, env(safe-area-inset-right)); bottom: max(38px, env(safe-area-inset-bottom)); width: 76px; height: 76px; border: 2px solid #ffffff; border-radius: 50%; background: #ffffffc9; color: #23536a; font-weight: 800; font-size: 13px; touch-action: none; box-shadow: 0 4px 14px #294c5b25; }
     #buildbar { pointer-events: auto; position: absolute; left: 50%; bottom: max(48px, calc(env(safe-area-inset-bottom) + 44px)); transform: translateX(-50%); display: flex; gap: 5px; max-width: min(94vw, 760px); overflow-x: auto; padding: 7px; border-radius: 16px; background: #ffffffd9; box-shadow: 0 3px 14px #31566b20; }
     #buildbar { align-items:center; }
@@ -4253,16 +4253,39 @@
     const stick = document.getElementById('stick');
     let joyPointer = null;
     function setJoy(e) {
-      const r = joystick.getBoundingClientRect();
-      const dx = e.clientX - (r.left + r.width / 2);
-      const dy = e.clientY - (r.top + r.height / 2);
-      const max = 37, len = Math.hypot(dx, dy), k = len > max ? max / len : 1;
-      moveX = dx * k / max; moveY = dy * k / max;
-      stick.style.transform = `translate(${dx*k}px, ${dy*k}px)`;
+      const rect = joystick.getBoundingClientRect();
+      const dx = e.clientX - (rect.left + rect.width / 2);
+      const dy = e.clientY - (rect.top + rect.height / 2);
+      const max = Math.max(1, (Math.min(rect.width, rect.height) - stick.offsetWidth) / 2);
+      const length = Math.hypot(dx, dy);
+      const scale = length > max ? max / length : 1;
+      const knobX = dx * scale;
+      const knobY = dy * scale;
+      moveX = THREE.MathUtils.clamp(knobX / max, -1, 1);
+      moveY = THREE.MathUtils.clamp(knobY / max, -1, 1);
+      stick.style.transform = `translate3d(${knobX}px, ${knobY}px, 0)`;
     }
-    joystick.addEventListener('pointerdown', e => { joyPointer = e.pointerId; joystick.setPointerCapture(e.pointerId); setJoy(e); });
-    joystick.addEventListener('pointermove', e => { if (e.pointerId === joyPointer) setJoy(e); });
-    function endJoy(e) { if (e.pointerId === joyPointer) { joyPointer = null; moveX = moveY = 0; stick.style.transform = 'translate(0,0)'; } }
+    joystick.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (joyPointer !== null) return;
+      joyPointer = e.pointerId;
+      joystick.setPointerCapture(e.pointerId);
+      setJoy(e);
+    });
+    joystick.addEventListener('pointermove', e => {
+      if (e.pointerId !== joyPointer) return;
+      e.preventDefault();
+      setJoy(e);
+    });
+    function endJoy(e) {
+      if (e.pointerId !== joyPointer) return;
+      joyPointer = null;
+      moveX = 0;
+      moveY = 0;
+      stick.style.transform = 'translate3d(0,0,0)';
+      if (joystick.hasPointerCapture(e.pointerId)) joystick.releasePointerCapture(e.pointerId);
+    }
     joystick.addEventListener('pointerup', endJoy); joystick.addEventListener('pointercancel', endJoy);
 
     let lookPointer = null, lastX = 0, lastY = 0;
@@ -6410,8 +6433,21 @@
       movementDebug.textContent = `Joystick ${moveX.toFixed(2)} / ${moveY.toFixed(2)} · Déplacement ${forward.toFixed(2)} / ${side.toFixed(2)} · Joueur ${player.position.x.toFixed(1)} / ${player.position.z.toFixed(1)}`;
       if (moveLength > 1) { forward /= moveLength; side /= moveLength; }
       const speed = 3.6;
-      const dx = (Math.sin(yaw) * forward + Math.cos(yaw) * side) * speed * dt;
-      const dz = (Math.cos(yaw) * forward - Math.sin(yaw) * side) * speed * dt;
+      // Le déplacement reprend exactement les axes visibles de la caméra,
+      // puis les convertit dans le repère local de l'île (y compris en visite).
+      camera.updateMatrixWorld();
+      const movementOrigin = player.getWorldPosition(new THREE.Vector3());
+      const cameraForwardWorld = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
+      const cameraRightWorld = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
+      const movementForwardPoint = movementOrigin.clone().add(cameraForwardWorld);
+      const movementRightPoint = movementOrigin.clone().add(cameraRightWorld);
+      const movementOriginLocal = player.parent ? player.parent.worldToLocal(movementOrigin.clone()) : movementOrigin.clone();
+      const movementForwardLocal = player.parent ? player.parent.worldToLocal(movementForwardPoint).sub(movementOriginLocal) : movementForwardPoint.sub(movementOriginLocal);
+      const movementRightLocal = player.parent ? player.parent.worldToLocal(movementRightPoint).sub(movementOriginLocal) : movementRightPoint.sub(movementOriginLocal);
+      movementForwardLocal.setY(0).normalize();
+      movementRightLocal.setY(0).normalize();
+      const dx = (movementForwardLocal.x * forward + movementRightLocal.x * side) * speed * dt;
+      const dz = (movementForwardLocal.z * forward + movementRightLocal.z * side) * speed * dt;
       // Résolution axe par axe : le personnage bute contre les blocs tout en pouvant glisser le long d'un mur.
       const playerHalfWidth = 6.7 + islandExpansionLevel * 2.4;
       const playerHalfDepth = 5.7 + islandExpansionLevel * 2.4;
