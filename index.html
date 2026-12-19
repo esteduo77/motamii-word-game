@@ -2778,6 +2778,7 @@
     // Île flottante en couches de blocs.
     const island = new THREE.Group();
     let islandExpansionLevel = 0;
+    const islandExpansionGroups = [];
     const maxIslandExpansionLevel = 3;
     let playerIslandLatitude = .12, playerIslandLongitude = 1.15;
     const playerIslandNormal = new THREE.Vector3();
@@ -2803,6 +2804,10 @@
     block(island, 0, -.38, 0, 14.5, .52, 12.2, soil);
     block(island, 0, 0.08, 0, 15.4, 0.22, 13.4, grass);
     function addIslandExpansionRing(level) {
+      const ring = new THREE.Group();
+      ring.name = 'MotamiiIslandExpansion_' + level;
+      island.add(ring);
+      islandExpansionGroups[level - 1] = ring;
       const step = 2.4;
       const halfW = 7.7 + step * (level - 1);
       const halfD = 6.7 + step * (level - 1);
@@ -2813,15 +2818,24 @@
         { x:0, z: halfD + step/2, sx:2*halfW, sz:step }
       ];
       for (const strip of strips) {
-        block(island, strip.x, -1.34, strip.z, strip.sx, .68, strip.sz, soil);
-        block(island, strip.x, -.88, strip.z, strip.sx, .62, strip.sz, soil);
-        block(island, strip.x, -.38, strip.z, strip.sx, .52, strip.sz, soil);
-        block(island, strip.x, .08, strip.z, strip.sx, .22, strip.sz, grass);
+        block(ring, strip.x, -1.34, strip.z, strip.sx, .68, strip.sz, soil);
+        block(ring, strip.x, -.88, strip.z, strip.sx, .62, strip.sz, soil);
+        block(ring, strip.x, -.38, strip.z, strip.sx, .52, strip.sz, soil);
+        block(ring, strip.x, .08, strip.z, strip.sx, .22, strip.sz, grass);
       }
     }
     function setIslandExpansionLevel(level) {
       const target = THREE.MathUtils.clamp(Math.floor(Number(level) || 0), 0, maxIslandExpansionLevel);
       while (islandExpansionLevel < target) addIslandExpansionRing(++islandExpansionLevel);
+      while (islandExpansionLevel > target) {
+        const ring = islandExpansionGroups[islandExpansionLevel - 1];
+        if (ring) {
+          island.remove(ring);
+          ring.traverse(part => { part.geometry?.dispose?.(); });
+          islandExpansionGroups[islandExpansionLevel - 1] = null;
+        }
+        islandExpansionLevel--;
+      }
       const info = document.getElementById('expandIslandInfo');
       if (info) info.textContent = 'Surface : niveau ' + (islandExpansionLevel + 1) + ' / ' + (maxIslandExpansionLevel + 1);
       const button = document.getElementById('expandIslandButton');
