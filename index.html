@@ -452,6 +452,16 @@
             <strong>🛡️ Sécurité du compte</strong>
             <span id="safetyStatusText" style="display:block;margin-top:5px;line-height:1.4">Vérification du statut…</span>
           </section>
+          <section id="sanctionArea" hidden aria-label="État des sanctions" style="margin:10px 0;padding:12px;border:2px solid #b98a42;border-radius:12px;background:#fff6e6;color:#493719">
+            <strong>⚠️ Restriction sur ton compte</strong>
+            <p id="sanctionDetails" role="status">Vérification…</p>
+            <form id="sanctionAppealForm">
+              <label for="sanctionAppealMessage">Contester cette décision</label>
+              <textarea id="sanctionAppealMessage" minlength="10" maxlength="1200" rows="4" required placeholder="Explique calmement pourquoi tu souhaites que cette décision soit réexaminée."></textarea>
+              <button type="submit">Envoyer ma contestation</button>
+              <span id="sanctionAppealStatus" role="status"></span>
+            </form>
+          </section>
           <section id="moderationPanel" hidden aria-label="Modération Motamii" style="margin:12px 0;padding:12px;border:2px solid #557b91;border-radius:12px;background:#e9f2f7;color:#17364a">
             <strong>🛡️ Modération Motamii</strong>
             <p id="moderationStatus" role="status">Vérification des droits…</p>
@@ -796,6 +806,50 @@
       if (!error) await refreshModerationReports();
     });
 
+    const sanctionArea = document.getElementById('sanctionArea');
+    const sanctionDetails = document.getElementById('sanctionDetails');
+    const sanctionAppealForm = document.getElementById('sanctionAppealForm');
+    let currentSanctionId = null;
+
+    async function loadMySanctions() {
+      sanctionArea.hidden = true;
+      if (!motamiiUser) return;
+      const { data, error } = await supabase.from('motamii_user_sanctions')
+        .select('id,sanction_type,reason,starts_at,expires_at')
+        .eq('user_id', motamiiUser.id).eq('active', true)
+        .order('created_at', { ascending:false }).limit(10);
+      if (error || !data?.length) return;
+      const now = Date.now();
+      const active = data.find(item => !item.expires_at || new Date(item.expires_at).getTime() > now);
+      if (!active) return;
+      currentSanctionId = active.id;
+      sanctionArea.hidden = false;
+      const expiry = active.expires_at ? new Date(active.expires_at).toLocaleString('fr-FR') : 'sans date d’expiration';
+      const label = active.sanction_type === 'account_suspension' ? 'Suspension du compte' :
+        active.sanction_type === 'chat_restriction' ? 'Restriction du chat' : 'Avertissement';
+      sanctionDetails.textContent = label + ' · Motif : ' + (active.reason || 'Non précisé') + ' · Fin prévue : ' + expiry + '.';
+      const { data: appeals } = await supabase.from('motamii_sanction_appeals')
+        .select('status,created_at').eq('sanction_id', active.id).order('created_at',{ascending:false}).limit(1);
+      if (appeals?.length) {
+        sanctionAppealStatus.textContent = 'Contestation déjà envoyée · statut : ' + appeals[0].status + '.';
+        sanctionAppealForm.querySelector('button').disabled = true;
+      } else {
+        sanctionAppealStatus.textContent = '';
+        sanctionAppealForm.querySelector('button').disabled = false;
+      }
+    }
+
+    const sanctionAppealStatus = document.getElementById('sanctionAppealStatus');
+    sanctionAppealForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!motamiiUser || !currentSanctionId) return;
+      const message = document.getElementById('sanctionAppealMessage').value.trim();
+      const { error } = await supabase.from('motamii_sanction_appeals')
+        .insert({sanction_id:currentSanctionId,user_id:motamiiUser.id,message});
+      sanctionAppealStatus.textContent = error ? 'Envoi impossible : ' + error.message : 'Ta contestation a été envoyée à la modération.';
+      if (!error) sanctionAppealForm.querySelector('button').disabled = true;
+    });
+
     function updateAccountUI(user) {
       motamiiUser = user || null;
       const connected = !!motamiiUser && !isPasswordRecovery;
@@ -821,6 +875,7 @@
           safetyStatusText.textContent = 'Statut indisponible : les fonctions sociales restent verrouillées. ' + error.message;
           roomArea.hidden = true;
         });
+        loadMySanctions().catch(error => { sanctionArea.hidden = true; console.error('Sanctions indisponibles',error); });
         loadModerationDashboard().catch(error => {
           moderationPanel.hidden = true;
           console.error('Modération indisponible', error);
