@@ -2972,7 +2972,6 @@
       clouds.forEach((cloud, index) => {
         cloud.scale.setScalar(cloudScale);
         cloud.position.y = (cloud.userData.baseY || 7) - (stormClouds ? 1.05 : weather === 'pluie' ? .48 : weather === 'nuageux' ? .15 : 0);
-        cloud.position.x += Math.sin(index * 1.7 + clock.elapsedTime * .08) * .0008;
         cloud.userData.material.color.setHex(cloudColor);
         cloud.userData.material.opacity = cloudOpacity;
       });
