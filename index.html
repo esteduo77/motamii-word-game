@@ -5346,10 +5346,35 @@
     function createIslandPlant(species,x,z,growth=0){
       const plant=new THREE.Group(); plant.position.set(x,.2,z);
       if(species==='tomato'){
-        addEcosystemVoxel(plant,0,.28,0,.13,.55,.13,0x397d42);
-        for(const [px,pz] of [[-.22,0],[.22,.04],[0,.2]]) addEcosystemVoxel(plant,px,.4,pz,.32,.3,.32,0x3f9a4b);
-        addEcosystemVoxel(plant,.1,.36,.19,.2,.2,.2,0xd94c3e);
-        addEcosystemVoxel(plant,-.16,.27,-.16,.19,.19,.19,0xe34f3e);
+        // Plant de tomate ramifié : tiges tubulaires, feuilles composées et fruits ronds.
+        const stemMat=new THREE.MeshStandardMaterial({color:0x397d42,roughness:.94});
+        const leafMats=[0x347d3d,0x438f43,0x579e4c].map(color=>new THREE.MeshStandardMaterial({color,roughness:.9,side:THREE.DoubleSide}));
+        const fruitMats=[0xc9342b,0xe04a36].map(color=>new THREE.MeshPhysicalMaterial({color,roughness:.3,clearcoat:.28,clearcoatRoughness:.35}));
+        const makeStem=(points,radius=.022)=>{const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,18,radius,7,false),stemMat);mesh.castShadow=true;plant.add(mesh);};
+        const makeLeaf=(x,y,z,angle,size=1,shade=0)=>{
+          const leaf=new THREE.Group();leaf.position.set(x,y,z);leaf.rotation.y=angle;leaf.scale.setScalar(size);plant.add(leaf);
+          const blade=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),leafMats[shade%leafMats.length]);
+          blade.scale.set(.17,.025,.075);blade.rotation.z=.12;blade.castShadow=true;leaf.add(blade);
+          const vein=new THREE.Mesh(new THREE.CylinderGeometry(.003,.006,.29,5),stemMat);
+          vein.rotation.z=Math.PI/2;vein.position.y=.006;leaf.add(vein);
+          for(let side of [-1,1])for(let n=0;n<3;n++){
+            const leaflet=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),leafMats[(shade+n+1)%leafMats.length]);
+            leaflet.scale.set(.055,.016,.028);leaflet.position.set((n-1)*.065,0,side*(.035+n*.008));leaflet.rotation.y=side*.28;leaflet.castShadow=true;leaf.add(leaflet);
+          }
+        };
+        makeStem([[0,.03,0],[.025,.32,0],[-.015,.65,.025],[.04,.98,0]],.026);
+        makeStem([[.01,.36,0],[-.22,.52,.04],[-.34,.72,.08]],.016);
+        makeStem([[0,.52,.01],[.23,.66,-.04],[.32,.87,-.08]],.016);
+        makeStem([[-.01,.68,.02],[-.18,.82,-.08],[-.2,1.02,-.1]],.014);
+        makeStem([[.02,.78,0],[.18,.92,.05],[.23,1.08,.08]],.014);
+        const leafAnchors=[[-.12,.27,.02,-.4,.9,0],[.13,.4,-.02,2.4,.85,1],[-.27,.59,.06,-.6,1,1],[.25,.72,-.06,2.7,.95,2],[-.14,.88,-.08,-.5,.75,0],[.17,.98,.06,2.5,.8,1]];
+        for(const a of leafAnchors)makeLeaf(...a);
+        const addFruit=(x,y,z,r,colorIndex)=>{
+          const fruit=new THREE.Mesh(new THREE.SphereGeometry(r,20,16),fruitMats[colorIndex]);fruit.position.set(x,y,z);fruit.scale.set(1,.92,1);fruit.castShadow=true;fruit.receiveShadow=true;plant.add(fruit);
+          const calyx=new THREE.Group();calyx.position.set(x,y+r*.88,z);plant.add(calyx);
+          for(let k=0;k<5;k++){const angle=k*Math.PI*2/5;const sepal=new THREE.Mesh(new THREE.ConeGeometry(.035,.11,5),stemMat);sepal.position.set(Math.cos(angle)*.035,.035,Math.sin(angle)*.035);sepal.rotation.z=Math.PI/2;sepal.rotation.x=Math.PI/2;calyx.add(sepal);}
+        };
+        addFruit(.1,.38,.16,.13,0);addFruit(-.2,.3,-.12,.115,1);addFruit(.29,.72,-.1,.105,0);
       }else{
         // Tiges fines et légèrement courbées, feuilles lancéolées et fleurs à pétales distincts.
         const stemMat=new THREE.MeshStandardMaterial({color:0x397d42,roughness:.92});
