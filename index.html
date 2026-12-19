@@ -452,6 +452,23 @@
             <strong>🛡️ Sécurité du compte</strong>
             <span id="safetyStatusText" style="display:block;margin-top:5px;line-height:1.4">Vérification du statut…</span>
           </section>
+          <section id="moderationPanel" hidden aria-label="Modération Motamii" style="margin:12px 0;padding:12px;border:2px solid #557b91;border-radius:12px;background:#e9f2f7;color:#17364a">
+            <strong>🛡️ Modération Motamii</strong>
+            <p id="moderationStatus" role="status">Vérification des droits…</p>
+            <button id="moderationRefresh" type="button">Actualiser les signalements</button>
+            <div id="moderationReportList" style="display:grid;gap:6px;margin-top:8px"></div>
+            <section id="moderationCase" hidden style="margin-top:10px;padding:10px;background:#fff;border-radius:9px">
+              <strong id="moderationCaseTitle">Dossier</strong>
+              <p id="moderationCaseExcerpt"></p>
+              <label for="moderationDecisionStatus">État du dossier</label>
+              <select id="moderationDecisionStatus"><option value="under_review">En cours d’examen</option><option value="action_taken">Action prise</option><option value="dismissed">Classé sans suite</option><option value="pending">En attente</option></select>
+              <label for="moderationResolution">Décision</label>
+              <select id="moderationResolution"><option value="">Aucune décision</option><option value="warning">Avertissement</option><option value="temporary_restriction">Restriction temporaire</option><option value="account_suspension">Suspension du compte</option><option value="no_violation">Aucune infraction</option></select>
+              <label for="moderationNote">Note interne</label>
+              <textarea id="moderationNote" maxlength="500" rows="3" placeholder="Note réservée à l’équipe"></textarea>
+              <button id="moderationSave" type="button">Enregistrer la décision</button>
+            </section>
+          </section>
           <section id="sharedProfile" aria-labelledby="sharedProfileTitle">
             <strong id="sharedProfileTitle">Profil commun Motamii</strong>
             <label for="profileNickname">Pseudonyme</label>
@@ -714,6 +731,71 @@
       roomArea.hidden = false;
     }
 
+
+    const moderationPanel = document.getElementById('moderationPanel');
+    const moderationStatus = document.getElementById('moderationStatus');
+    const moderationReportList = document.getElementById('moderationReportList');
+    const moderationCase = document.getElementById('moderationCase');
+    let moderationSelectedReportId = null;
+
+    async function refreshModerationReports() {
+      moderationReportList.replaceChildren();
+      const { data, error } = await supabase.from('motamii_chat_reports')
+        .select('id,reported_user_id,reason,excerpt,status,resolution,created_at')
+        .order('created_at', { ascending: false }).limit(50);
+      if (error) {
+        moderationStatus.textContent = 'Chargement impossible : ' + error.message;
+        return;
+      }
+      moderationStatus.textContent = data.length + ' signalement(s) récent(s).';
+      if (!data.length) {
+        moderationReportList.textContent = 'Aucun signalement pour le moment.';
+        moderationCase.hidden = true;
+        return;
+      }
+      data.forEach(report => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.style.cssText = 'padding:9px;text-align:left;border:1px solid #9ab5c2;border-radius:8px;background:#fff;color:#17364a;';
+        button.textContent = new Date(report.created_at).toLocaleString('fr-FR') + ' · ' + report.reason + ' · ' + report.status;
+        button.addEventListener('click', () => {
+          moderationSelectedReportId = report.id;
+          moderationCase.hidden = false;
+          document.getElementById('moderationCaseTitle').textContent = 'Dossier · ' + report.reason + ' · joueur ' + report.reported_user_id.slice(0, 8);
+          document.getElementById('moderationCaseExcerpt').textContent = report.excerpt || 'Aucun extrait conservé.';
+          document.getElementById('moderationDecisionStatus').value = report.status;
+          document.getElementById('moderationResolution').value = report.resolution || '';
+          document.getElementById('moderationNote').value = '';
+        });
+        moderationReportList.appendChild(button);
+      });
+    }
+
+    async function loadModerationDashboard() {
+      moderationPanel.hidden = true;
+      if (!motamiiUser) return;
+      const { data, error } = await supabase.from('motamii_moderators')
+        .select('role,active').eq('user_id', motamiiUser.id).eq('active', true).maybeSingle();
+      if (error || !data || !data.active) return;
+      moderationPanel.hidden = false;
+      moderationStatus.textContent = 'Accès modérateur actif · rôle : ' + data.role;
+      await refreshModerationReports();
+    }
+
+    document.getElementById('moderationRefresh').addEventListener('click', refreshModerationReports);
+    document.getElementById('moderationSave').addEventListener('click', async () => {
+      if (!moderationSelectedReportId || !motamiiUser) return;
+      const { error } = await supabase.from('motamii_chat_reports').update({
+        status: document.getElementById('moderationDecisionStatus').value,
+        resolution: document.getElementById('moderationResolution').value || null,
+        moderator_note: document.getElementById('moderationNote').value.trim() || null,
+        moderator_id: motamiiUser.id,
+        reviewed_at: new Date().toISOString()
+      }).eq('id', moderationSelectedReportId);
+      moderationStatus.textContent = error ? 'Décision non enregistrée : ' + error.message : 'Décision enregistrée.';
+      if (!error) await refreshModerationReports();
+    });
+
     function updateAccountUI(user) {
       motamiiUser = user || null;
       const connected = !!motamiiUser && !isPasswordRecovery;
@@ -738,6 +820,10 @@
         loadSafetyProfile(motamiiUser).catch(error => {
           safetyStatusText.textContent = 'Statut indisponible : les fonctions sociales restent verrouillées. ' + error.message;
           roomArea.hidden = true;
+        });
+        loadModerationDashboard().catch(error => {
+          moderationPanel.hidden = true;
+          console.error('Modération indisponible', error);
         });
         accountIdentity.textContent = 'Connecté : ' + (motamiiUser.user_metadata?.display_name || motamiiUser.user_metadata?.nickname || 'Joueur Motamii');
         authPassword.value = '';
