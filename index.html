@@ -6171,8 +6171,51 @@
           block(crop, 0, .43, 0, .42, .48, .42, cropGreen);
           for (const [tx,tz] of [[-.12,-.12],[.12,.1],[-.08,.14]]) block(crop, tx, .48, tz, .13, .13, .13, tomatoRed);
         } else if (selectedMaterial === 'pumpkin') {
-          block(crop, 0, .35, 0, .48, .38, .48, pumpkinOrange);
-          block(crop, 0, .58, 0, .09, .12, .09, cropGreen);
+          // Fruit côtelé : sphère déformée en lobes, sillons et pédoncule ligneux.
+          const pumpkinMat=new THREE.MeshStandardMaterial({color:0xe87920,roughness:.82});
+          const ribMat=new THREE.MeshStandardMaterial({color:0xf39a36,roughness:.84});
+          const grooveMat=new THREE.MeshStandardMaterial({color:0xb95a1d,roughness:.9});
+          const fruitGeo=new THREE.SphereGeometry(.31,40,28);
+          const pos=fruitGeo.attributes.position;
+          for(let v=0;v<pos.count;v++){
+            const px=pos.getX(v),py=pos.getY(v),pz=pos.getZ(v);
+            const theta=Math.atan2(pz,px);
+            const lobe=1+.105*Math.cos(theta*8);
+            pos.setXYZ(v,px*lobe,py*.78,pz*lobe);
+          }
+          fruitGeo.computeVertexNormals();
+          const fruit=new THREE.Mesh(fruitGeo,pumpkinMat);
+          fruit.position.y=.30;fruit.castShadow=true;fruit.receiveShadow=true;crop.add(fruit);
+          // Huit nervures bombées suivent les côtes du fruit.
+          for(let rib=0;rib<8;rib++){
+            const a=rib*Math.PI*2/8;
+            const points=[];
+            for(let step=0;step<=20;step++){
+              const t=-Math.PI/2+step*Math.PI/20;
+              const radius=.31*(1+.105*Math.cos(a*8))*Math.cos(t);
+              points.push(new THREE.Vector3(Math.cos(a)*radius,.30+Math.sin(t)*.242,Math.sin(a)*radius));
+            }
+            const ridgeCurve=new THREE.CatmullRomCurve3(points);
+            crop.add(new THREE.Mesh(new THREE.TubeGeometry(ridgeCurve,32,.008,5,false),ribMat));
+          }
+          const stemCurve=new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0,.52,0),new THREE.Vector3(.012,.59,.004),
+            new THREE.Vector3(.045,.65,.012),new THREE.Vector3(.065,.68,.018)
+          ]);
+          const stem=new THREE.Mesh(new THREE.TubeGeometry(stemCurve,12,.035,8,false),
+            new THREE.MeshStandardMaterial({color:0x52743a,roughness:.95}));
+          stem.castShadow=true;crop.add(stem);
+          // Vrille en spirale et feuille palmée près du pédoncule.
+          const tendrilPoints=[];
+          for(let step=0;step<=24;step++){
+            const t=step/24,angle=t*Math.PI*3;
+            tendrilPoints.push(new THREE.Vector3(.065+Math.cos(angle)*(.012+t*.055),.65+t*.13,.018+Math.sin(angle)*(.012+t*.055)));
+          }
+          crop.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tendrilPoints),40,.006,5,false),
+            new THREE.MeshStandardMaterial({color:0x6d9145,roughness:.9})));
+          const leaf=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),
+            new THREE.MeshStandardMaterial({color:0x628d3f,roughness:.9,side:THREE.DoubleSide}));
+          leaf.scale.set(.19,.012,.095);leaf.position.set(-.15,.59,.04);leaf.rotation.y=.6;leaf.rotation.z=-.2;crop.add(leaf);
         } else if (selectedMaterial === 'sugarcane') {
           for (const [sx,sz] of [[-.13,0],[.12,.08],[0,-.12]]) {
             block(crop, sx, .65, sz, .1, 1.05, .1, cropGreen);
