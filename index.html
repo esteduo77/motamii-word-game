@@ -6133,8 +6133,40 @@
         crop.position.set(x, 0, z);
         island.add(crop);
         if (selectedMaterial === 'wheat') {
-          block(crop, 0, .48, 0, .09, .62, .09, cropGreen);
-          block(crop, 0, .83, 0, .16, .3, .16, wheatGold);
+          // Petite touffe de blé : chaumes courbés, feuilles rubanées et grains individualisés.
+          const stemMat=new THREE.MeshStandardMaterial({color:0x668d3c,roughness:.92});
+          const bladeMat=new THREE.MeshStandardMaterial({color:0x7fa746,roughness:.9,side:THREE.DoubleSide});
+          const grainMat=new THREE.MeshStandardMaterial({color:0xd9b65c,roughness:.78});
+          for(let stalk=0;stalk<9;stalk++){
+            const angle=stalk*2.39996, radius=.055+(stalk%3)*.045;
+            const bx=Math.cos(angle)*radius,bz=Math.sin(angle)*radius;
+            const leanX=Math.cos(angle)*(.08+(stalk%2)*.035),leanZ=Math.sin(angle)*(.08+(stalk%2)*.035);
+            const height=.82+(stalk%4)*.105;
+            const curve=new THREE.CatmullRomCurve3([
+              new THREE.Vector3(bx,.02,bz),
+              new THREE.Vector3(bx+leanX*.25,height*.38,bz+leanZ*.25),
+              new THREE.Vector3(bx+leanX,height,bz+leanZ)
+            ]);
+            const stem=new THREE.Mesh(new THREE.TubeGeometry(curve,14,.012,5,false),stemMat);
+            stem.castShadow=true;crop.add(stem);
+            for(let side of [-1,1]){
+              const leaf=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),bladeMat);
+              leaf.scale.set(.20,.012,.025);
+              leaf.position.set(bx+leanX*.22+side*.075,height*.28,bz+leanZ*.22);
+              leaf.rotation.y=angle;leaf.rotation.z=side*.22;leaf.castShadow=true;crop.add(leaf);
+              const tip=new THREE.Mesh(new THREE.SphereGeometry(1,10,7),bladeMat);
+              tip.scale.set(.12,.009,.018);tip.position.set(leaf.position.x+side*.13,leaf.position.y+.035,leaf.position.z);
+              tip.rotation.y=angle+side*.18;crop.add(tip);
+            }
+            const ear=new THREE.Group();ear.position.set(bx+leanX,height,bz+leanZ);ear.rotation.z=-leanX*.7;crop.add(ear);
+            for(let grain=0;grain<7;grain++){
+              const gy=(grain-3)*.047;
+              const kernel=new THREE.Mesh(new THREE.SphereGeometry(.027,10,8),grainMat);
+              kernel.scale.set(.78,1.35,.8);kernel.position.set((grain%2?1:-1)*.025,gy,0);kernel.castShadow=true;ear.add(kernel);
+              const awn=new THREE.Mesh(new THREE.CylinderGeometry(.001,.002,.095,4),grainMat);
+              awn.position.set((grain%2?1:-1)*.025,gy+.06,0);awn.rotation.z=(grain%2?-.22:.22);ear.add(awn);
+            }
+          }
         } else if (selectedMaterial === 'tomato') {
           block(crop, 0, .43, 0, .42, .48, .42, cropGreen);
           for (const [tx,tz] of [[-.12,-.12],[.12,.1],[-.08,.14]]) block(crop, tx, .48, tz, .13, .13, .13, tomatoRed);
