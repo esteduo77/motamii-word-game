@@ -4655,7 +4655,7 @@
       const band2=band1.clone(); band2.rotation.y=Math.PI/2; crate.add(band2);
       const spawnAngle=Math.random()*Math.PI*2, spawnRadius=7.5+Math.random()*3.5;
       crate.position.set(Math.cos(spawnAngle)*spawnRadius,.02,Math.sin(spawnAngle)*spawnRadius);
-      crate.userData.driftX=(Math.random()-.5)*.24; crate.userData.driftZ=(Math.random()-.5)*.24; crate.userData.bob=Math.random()*Math.PI*2;
+      crate.userData.driftX=(Math.random()-.5)*.24; crate.userData.driftZ=(Math.random()-.5)*.24; crate.userData.bob=Math.random()*Math.PI*2; crate.userData.driftingParcel=true;
       island.add(crate); driftingParcels.push(crate);
     }
     parcelButton.addEventListener('click',()=>{
@@ -4713,11 +4713,12 @@
       const data = target.userData || {};
       showObjectControls(data);
       const title = document.createElement('strong');
-      const objectKind = data.printer ? '🖨️ Imprimante' : data.chest ? '📦 Coffre' : data.isBed ? '🛏️ Lit' : data.crop ? '🌱 Plantation' : data.conveyor ? '➡️ Tapis roulant' : data.valve ? '🚰 Vanne' : data.electricSwitch ? '🔌 Interrupteur' : data.furnace ? '🔥 Four' : data.electricWorkshop || data.productionMachine || data.farmMachine ? '⚙️ Machine' : data.securityCamera ? '📷 Caméra' : data.electricDoor ? '🚪 Porte électrique' : data.waterPump ? '💧 Pompe' : data.waterTank ? '🛢️ Réservoir' : data.electricSprinkler ? '🚿 Arroseur' : data.electricBattery ? '🔋 Batterie' : data.electricSource ? '⚡ Source électrique' : data.electricWire ? '🔌 Câble électrique' : data.electricTransformer ? '🔧 Transformateur' : data.electricMeter ? '📟 Compteur' : data.electricLamp ? '💡 Lampe' : data.electricFan ? '🌀 Ventilateur' : data.watermill ? '🌊 Moulin à eau' : data.pipe ? '🧪 Tuyau' : '🧱 Objet';
+      const objectKind = driftingParcels.includes(target) ? '📦 Colis dérivant' : data.printer ? '🖨️ Imprimante' : data.chest ? '📦 Coffre' : data.isBed ? '🛏️ Lit' : data.crop ? '🌱 Plantation' : data.conveyor ? '➡️ Tapis roulant' : data.valve ? '🚰 Vanne' : data.electricSwitch ? '🔌 Interrupteur' : data.furnace ? '🔥 Four' : data.electricWorkshop || data.productionMachine || data.farmMachine ? '⚙️ Machine' : data.securityCamera ? '📷 Caméra' : data.electricDoor ? '🚪 Porte électrique' : data.waterPump ? '💧 Pompe' : data.waterTank ? '🛢️ Réservoir' : data.electricSprinkler ? '🚿 Arroseur' : data.electricBattery ? '🔋 Batterie' : data.electricSource ? '⚡ Source électrique' : data.electricWire ? '🔌 Câble électrique' : data.electricTransformer ? '🔧 Transformateur' : data.electricMeter ? '📟 Compteur' : data.electricLamp ? '💡 Lampe' : data.electricFan ? '🌀 Ventilateur' : data.watermill ? '🌊 Moulin à eau' : data.pipe ? '🧪 Tuyau' : '🧱 Objet';
       title.textContent = objectKind;
       contextualActions.appendChild(title);
       const detail = document.createElement('span');
-      if (data.crop) detail.textContent = 'Croissance : ' + Math.round((data.growth || 0) * 100) + ' % · ' + (data.watered ? 'Arrosée' : 'Pas encore arrosée');
+      if (driftingParcels.includes(target)) detail.textContent = 'Colis flottant récupérable à proximité.';
+      else if (data.crop) detail.textContent = 'Croissance : ' + Math.round((data.growth || 0) * 100) + ' % · ' + (data.watered ? 'Arrosée' : 'Pas encore arrosée');
       else if (data.chest) detail.textContent = 'Contenu : ' + Object.values(data.storage || {}).reduce((sum,value)=>sum+(Number(value)||0),0) + ' objet(s)';
       else if (data.conveyor) detail.textContent = (data.paused ? 'En pause' : 'En fonctionnement') + ' · vitesse ' + (data.speed || 1);
       else if (data.valve) detail.textContent = data.open ? 'Vanne ouverte' : 'Vanne fermée';
@@ -4734,6 +4735,7 @@
         button.addEventListener('click', () => performUniversalInteraction(target, action));
         contextualActions.appendChild(button);
       };
+      if (driftingParcels.includes(target)) addAction('📦 Récupérer ce colis', 'collectParcel');
       if (data.isBed) addAction('🛏️ Dormir 8 h', 'sleep');
       if (data.crop) {
         addAction('💧 Arroser', 'water');
@@ -4762,8 +4764,18 @@
       }
     }
     function performUniversalInteraction(target, action) {
-      if (!placedBlocks.includes(target)) { buildStatus.textContent = 'Cet objet n’existe plus.'; contextualActions.replaceChildren(); return; }
+      if (!placedBlocks.includes(target) && !driftingParcels.includes(target)) { buildStatus.textContent = 'Cet élément n’existe plus.'; contextualActions.replaceChildren(); return; }
       const data = target.userData || {};
+      if (action === 'collectParcel' && driftingParcels.includes(target)) {
+        const distance = Math.hypot(target.position.x-player.position.x,target.position.z-player.position.z);
+        if (distance > 3.2) { buildStatus.textContent = 'Approche-toi du colis pour le récupérer.'; return; }
+        island.remove(target); driftingParcels.splice(driftingParcels.indexOf(target),1);
+        inventory.parcel=(inventory.parcel||0)+1;
+        const reward=['wood','driftwood','sand','plank'][Math.floor(Math.random()*4)]; inventory[reward]=(inventory[reward]||0)+1;
+        updateInventory(); buildStatus.textContent='Colis récupéré ! +1 colis et +1 '+(cropNames[reward]||reward)+'.';
+        contextualActions.replaceChildren(); interactionPanel.classList.remove('open');
+        return;
+      }
       if (action === 'sleep') {
         ensureSleepDay();
         if (target.position.distanceTo(player.position) > 2.8) { buildStatus.textContent = 'Approche-toi du lit pour dormir.'; return; }
@@ -5115,14 +5127,15 @@
       if (!buildMode) {
         pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
         raycaster.setFromCamera(pointerNdc, camera);
-        const interactionHits = raycaster.intersectObjects(placedBlocks, true);
+        const interactionCandidates = [...placedBlocks, ...driftingParcels];
+        const interactionHits = raycaster.intersectObjects(interactionCandidates, true);
         if (!interactionHits.length) {
           interactionPanel.classList.remove('open');
           return;
         }
         let interactionTarget = interactionHits[0].object;
         while (interactionTarget.parent && interactionTarget.parent !== island) interactionTarget = interactionTarget.parent;
-        if (!placedBlocks.includes(interactionTarget)) return;
+        if (!placedBlocks.includes(interactionTarget) && !driftingParcels.includes(interactionTarget)) return;
         openUniversalInteraction(interactionTarget);
         return;
       }
