@@ -458,6 +458,12 @@
               <button id="openGameChat" type="button">💬 Ouvrir le chat sécurisé</button>
               <section id="gameChatPanel" hidden aria-label="Chat sécurisé Motamii">
                 <strong>💬 Chat du salon</strong>
+                <section id="socialFriendsBox" style="display:grid;gap:5px;padding:7px;border-radius:8px;background:#e6f0f5">
+                  <strong>👥 Mes amis Motamii</strong>
+                  <div id="socialFriendsList" style="display:grid;gap:4px"><span>Connecte-toi pour voir tes amis.</span></div>
+                  <strong>📨 Demandes reçues</strong>
+                  <div id="socialFriendRequests" style="display:grid;gap:4px"><span>Aucune demande affichée.</span></div>
+                </section>
                 <div id="gameChatLog" aria-live="polite"><span>Bienvenue ! Les joueurs inconnus utilisent les messages prédéfinis.</span></div>
                 <label for="chatQuickTarget">Messages rapides · destinataire</label>
                 <select id="chatQuickTarget"><option value="all">Tous les joueurs du salon</option></select>
@@ -911,23 +917,67 @@
         .select('id,requester_id,addressee_id,status')
         .or('requester_id.eq.' + motamiiUser.id + ',addressee_id.eq.' + motamiiUser.id);
       if (error) { chatStatus.textContent = 'Liste d’amis indisponible : ' + error.message; return; }
-      const accepted = (data || []).filter(row => row.status === 'accepted');
-      const pendingForMe = (data || []).filter(row => row.status === 'pending' && row.addressee_id === motamiiUser.id);
-      chatFriendTarget.replaceChildren(new Option('Choisir un ami connecté',''));
+      const rows = data || [];
+      const accepted = rows.filter(row => row.status === 'accepted');
+      const pendingForMe = rows.filter(row => row.status === 'pending' && row.addressee_id === motamiiUser.id);
+      const pendingSent = rows.filter(row => row.status === 'pending' && row.requester_id === motamiiUser.id);
       const online = new Map(Object.values(roomChannel?.presenceState?.() || {}).flat().map(p => [p.user_id,p]));
+      chatFriendTarget.replaceChildren(new Option('Choisir un ami connecté',''));
+      const friendsList = document.getElementById('socialFriendsList');
+      friendsList.replaceChildren();
       accepted.forEach(row => {
         const id = row.requester_id === motamiiUser.id ? row.addressee_id : row.requester_id;
         const presence = online.get(id);
-        if (presence) chatFriendTarget.add(new Option(presence.nickname || 'Ami Motamii', id));
+        const label = presence?.nickname || 'Ami Motamii';
+        chatFriendTarget.add(new Option(label + (presence ? ' · en ligne' : ' · hors ligne'), id));
+        const line = document.createElement('div');
+        line.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px;background:white;border-radius:6px';
+        const name = document.createElement('span');
+        name.textContent = (presence ? '🟢 ' : '⚪ ') + label;
+        const remove = document.createElement('button');
+        remove.type = 'button'; remove.className = 'chatSecondary'; remove.textContent = 'Retirer';
+        remove.addEventListener('click', async () => {
+          if (!confirm('Retirer ' + label + ' de tes amis ?')) return;
+          const { error: removeError } = await supabase.from('motamii_friendships').delete().eq('id',row.id);
+          chatStatus.textContent = removeError ? 'Impossible de retirer cet ami.' : 'Ami retiré.';
+          refreshChatFriends();
+        });
+        line.append(name,remove); friendsList.append(line);
       });
+      if (!accepted.length) friendsList.textContent = 'Tu n’as pas encore d’ami. Sélectionne un joueur présent dans le salon pour lui envoyer une demande.';
+      const requests = document.getElementById('socialFriendRequests');
+      requests.replaceChildren();
+      pendingForMe.forEach(row => {
+        const sender = online.get(row.requester_id);
+        const line = document.createElement('div');
+        line.style.cssText = 'display:flex;gap:5px;align-items:center;flex-wrap:wrap;padding:4px;background:white;border-radius:6px';
+        const name = document.createElement('span'); name.textContent = (sender?.nickname || 'Un joueur') + ' veut devenir ton ami.';
+        const accept = document.createElement('button'); accept.type='button'; accept.textContent='Accepter';
+        accept.addEventListener('click', async () => {
+          const { error: updateError } = await supabase.from('motamii_friendships').update({status:'accepted',updated_at:new Date().toISOString()}).eq('id',row.id);
+          chatStatus.textContent = updateError ? 'Impossible d’accepter cette demande.' : 'Vous êtes maintenant amis !';
+          await refreshChatFriends();
+        });
+        const decline = document.createElement('button'); decline.type='button'; decline.className='chatSecondary'; decline.textContent='Refuser';
+        decline.addEventListener('click', async () => {
+          const { error: deleteError } = await supabase.from('motamii_friendships').delete().eq('id',row.id);
+          chatStatus.textContent = deleteError ? 'Impossible de refuser cette demande.' : 'Demande refusée.';
+          await refreshChatFriends();
+        });
+        line.append(name,accept,decline); requests.append(line);
+      });
+      if (!pendingForMe.length) requests.textContent = 'Aucune nouvelle demande.';
+      if (pendingSent.length) {
+        const note = document.createElement('span'); note.textContent = pendingSent.length + ' demande(s) envoyée(s) en attente.';
+        requests.append(note);
+      }
       const quickPlayers = [...online.values()].filter(p => p.user_id !== motamiiUser.id);
       chatQuickTarget.replaceChildren(new Option('Tous les joueurs du salon','all'));
       quickPlayers.forEach(p => chatQuickTarget.add(new Option(p.nickname || 'Joueur Motamii', p.user_id)));
       document.getElementById('chatFreeText').disabled = !chatFriendTarget.value;
       document.getElementById('sendFreeChat').disabled = !chatFriendTarget.value;
-      chatFriendTarget.dataset.pending = JSON.stringify(pendingForMe.map(row => row.id));
     }
-    async function sendQuickChat() {
+        async function sendQuickChat() {
       if (!roomChannelSubscribed || !motamiiUser) return;
       const waitMs = Number(document.getElementById('chatRateLimit').value) * 1000;
       if (Date.now() - chatLastSentAt < waitMs) { chatStatus.textContent = 'Patiente encore un instant avant le prochain message.'; return; }
