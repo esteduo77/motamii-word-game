@@ -3133,7 +3133,9 @@
     // Textures procédurales légères : elles restent intégrées au jeu et ne nécessitent aucun téléchargement.
     function makeBlockTexture(hex, style) {
       const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 128;
+      canvas.width = canvas.height = 512;
+      // Quatre fois plus de résolution, avec les motifs dessinés à l'échelle logique 128 px.
+      ctx.scale(4,4);
       const ctx = canvas.getContext('2d');
       const color = new THREE.Color(hex);
       const r = Math.round(color.r * 255), g = Math.round(color.g * 255), b = Math.round(color.b * 255);
@@ -3141,7 +3143,7 @@
       ctx.fillRect(0,0,128,128);
       let seed = (hex ^ style.length * 2654435761) >>> 0;
       const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-      const image = ctx.getImageData(0,0,128,128);
+      const image = ctx.getImageData(0,0,512,512);
       for (let i=0;i<image.data.length;i+=4) {
         const n = (rand() - .5) * (style === 'concrete' ? 22 : 34);
         image.data[i] = Math.max(0,Math.min(255,image.data[i]+n));
@@ -3626,21 +3628,26 @@
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-      texture.anisotropy = 4;
+      texture.anisotropy = 8;
       return texture;
     }
     // Matériaux de blocs : texture couleur + micro-relief pour éviter l'aspect plastique uniforme.
     const mat = (color, surface = null) => {
       const texture = surface ? makeBlockTexture(color, surface) : null;
-      const roughness = surface === 'marble' ? .38 : surface === 'wood' || surface === 'plank' ? .88 : surface === 'stone' || surface === 'basalt' ? .94 : .97;
-      return new THREE.MeshStandardMaterial({
+      const roughness = surface === 'marble' ? .34 : surface === 'ceramic' ? .25 : surface === 'glass' ? .12 : surface === 'wood' || surface === 'plank' || surface === 'workedWood' ? .86 : surface === 'metal' || surface === 'iron' || surface === 'copper' || surface === 'gold' ? .42 : .93;
+      const bumpTexture = texture ? texture.clone() : null;
+      if (bumpTexture) { bumpTexture.colorSpace = THREE.NoColorSpace; bumpTexture.needsUpdate = true; }
+      const physical = new THREE.MeshPhysicalMaterial({
         color: surface ? 0xffffff : color,
         map: texture,
-        bumpMap: texture,
-        bumpScale: surface ? (surface === 'wood' || surface === 'plank' ? .035 : .022) : 0,
+        bumpMap: bumpTexture,
+        bumpScale: surface ? (['wood','plank','workedWood','bark'].includes(surface) ? .065 : ['stone','basalt','obsidian','soil','sand','sandstone','concrete','brick','firedBrick','clay'].includes(surface) ? .052 : .028) : 0,
         roughness,
-        metalness: 0
+        metalness: 0,
+        clearcoat: ['marble','ceramic','tile'].includes(surface) ? .22 : 0,
+        clearcoatRoughness: .3
       });
+      return physical;
     };
     const grass = mat(0x69b85b,'grass'), grassLight = mat(0x86ca65,'grass'), soil = mat(0x8c633f,'soil');
     const stone = mat(0x777f8b,'stone');
