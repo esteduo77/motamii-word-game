@@ -4191,6 +4191,34 @@
       g.scale.setScalar(.35);
       windAffectedObjects.push({ group:g, strength:species==='palm'?.75:1.0, phase:x * .7 + z * .4 });
     }
+    // Affleurements rocheux naturels, indépendants de la grille de construction.
+    function createNaturalRockOutcrop(x,z,seed=1,scale=1){
+      const outcrop=new THREE.Group();outcrop.position.set(x,.2,z);island.add(outcrop);
+      const rockMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:makeBlockTexture(0x777d82,'stone'),roughness:.98});
+      const darkMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:makeBlockTexture(0x555d64,'basalt'),roughness:1});
+      const seamMaterial=new THREE.MeshStandardMaterial({color:0xa7a49a,roughness:1});
+      const fract=n=>{const v=Math.sin((n+seed)*127.1)*43758.5453;return v-Math.floor(v);};
+      const makeBoulder=(px,py,pz,sx,sy,sz,index)=>{
+        const geometry=new THREE.IcosahedronGeometry(1,1),pos=geometry.attributes.position;
+        for(let i=0;i<pos.count;i++){const vx=pos.getX(i),vy=pos.getY(i),vz=pos.getZ(i),v=.84+fract(i*3+index)*.24;pos.setXYZ(i,vx*v*(1+.045*Math.sin(vx*13+seed)),vy*v,vz*v*(1+.045*Math.cos(vz*11+index)));}
+        geometry.computeVertexNormals();const mesh=new THREE.Mesh(geometry,index%2?rockMaterial:darkMaterial);
+        mesh.position.set(px,py,pz);mesh.scale.set(sx,sy,sz);mesh.rotation.set(fract(index+2)*.24,fract(index+5)*Math.PI,fract(index+8)*.2);mesh.castShadow=true;mesh.receiveShadow=true;outcrop.add(mesh);
+      };
+      makeBoulder(0,.12,0,.72*scale,.22*scale,.48*scale,1);
+      makeBoulder(-.22,.34,.02,.39*scale,.42*scale,.37*scale,2);
+      makeBoulder(.20,.29,-.10,.43*scale,.34*scale,.39*scale,3);
+      makeBoulder(.02,.49,.10,.27*scale,.31*scale,.29*scale,4);
+      for(let vein=0;vein<2;vein++){
+        const points=[new THREE.Vector3(-.25*scale,.31*scale,.28*scale),new THREE.Vector3(-.08*scale,.38*scale,.31*scale),new THREE.Vector3(.08*scale,.35*scale,.30*scale)];
+        const line=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),8,.009*scale,4,false),seamMaterial);line.position.y=.2;line.rotation.y=vein*Math.PI;outcrop.add(line);
+      }
+      for(let chip=0;chip<4;chip++){const angle=chip*Math.PI*.5+seed*.3,radius=(.48+fract(chip+12)*.18)*scale;const shard=new THREE.Mesh(new THREE.TetrahedronGeometry(.12*scale),chip%2?rockMaterial:darkMaterial);shard.position.set(Math.cos(angle)*radius,.09*scale,Math.sin(angle)*radius);shard.rotation.set(fract(chip+20),angle,fract(chip+24));shard.castShadow=true;outcrop.add(shard);}
+      outcrop.userData.naturalRockOutcrop=true;return outcrop;
+    }
+    createNaturalRockOutcrop(-6.55,-5.45,2,.82);
+    createNaturalRockOutcrop(6.55,5.35,5,.78);
+    createNaturalRockOutcrop(-6.6,5.25,8,.66);
+    createNaturalRockOutcrop(6.55,-5.35,11,.72);
     tree(-4.8, -3.4, .9, 'oak'); tree(4.7, 3.4, 1.05, 'pine'); tree(5.1, -3.7, .75, 'palm');
     for (const [x,z] of [[-5,1],[-3,4],[3,-4],[5,0],[-1,4],[2,4]]) {
       block(island, x, .38, z, .18, .34, .18, leaf, false);
