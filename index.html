@@ -4758,8 +4758,9 @@
         addAction('ℹ️ Actualiser les informations', 'inspect');
       }
       if (contextualActions.children.length === 2) {
+        addAction('🔎 Examiner cet objet', 'inspect');
         const note = document.createElement('span');
-        note.textContent = 'Aucune action spéciale disponible pour cet objet.';
+        note.textContent = 'Objet sélectionné : utilise Examiner pour afficher ses informations.';
         contextualActions.appendChild(note);
       }
     }
