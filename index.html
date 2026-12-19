@@ -478,6 +478,8 @@
                   <div id="socialFriendsList" style="display:grid;gap:4px"><span>Connecte-toi pour voir tes amis.</span></div>
                   <strong>📨 Demandes reçues</strong>
                   <div id="socialFriendRequests" style="display:grid;gap:4px"><span>Aucune demande affichée.</span></div>
+                  <strong>🚫 Joueurs bloqués</strong>
+                  <div id="socialBlockedList" style="display:grid;gap:4px"><span>Aucun joueur bloqué.</span></div>
                 </section>
                 <div id="gameChatLog" aria-live="polite"><span>Bienvenue ! Les joueurs inconnus utilisent les messages prédéfinis.</span></div>
                 <label for="chatQuickTarget">Messages rapides · destinataire</label>
@@ -994,6 +996,28 @@
         .or('requester_id.eq.' + motamiiUser.id + ',addressee_id.eq.' + motamiiUser.id);
       if (error) { chatStatus.textContent = 'Liste d’amis indisponible : ' + error.message; return; }
       const rows = data || [];
+      const { data: blockRows, error: blockError } = await supabase.from('motamii_user_blocks').select('blocked_id');
+      if (blockError) { chatStatus.textContent = 'Liste des joueurs bloqués indisponible : ' + blockError.message; return; }
+      chatBlockedUsers.clear();
+      (blockRows || []).forEach(row => chatBlockedUsers.add(row.blocked_id));
+      try { localStorage.setItem('motamii-chat-blocked-v1', JSON.stringify([...chatBlockedUsers])); } catch {}
+      const blockedList = document.getElementById('socialBlockedList');
+      blockedList.replaceChildren();
+      (blockRows || []).forEach(row => {
+        const line = document.createElement('div');
+        line.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px;background:white;border-radius:6px';
+        const label = document.createElement('span');
+        label.textContent = 'Joueur · ' + row.blocked_id.slice(0,8);
+        const unblock = document.createElement('button');
+        unblock.type = 'button'; unblock.className = 'chatSecondary'; unblock.textContent = 'Débloquer';
+        unblock.addEventListener('click', async () => {
+          const { error: unblockError } = await supabase.from('motamii_user_blocks').delete().eq('blocked_id',row.blocked_id);
+          chatStatus.textContent = unblockError ? 'Impossible de débloquer ce joueur.' : 'Joueur débloqué.';
+          if (!unblockError) await refreshChatFriends();
+        });
+        line.append(label,unblock); blockedList.append(line);
+      });
+      if (!(blockRows || []).length) blockedList.textContent = 'Aucun joueur bloqué.';
       const accepted = rows.filter(row => row.status === 'accepted');
       const pendingForMe = rows.filter(row => row.status === 'pending' && row.addressee_id === motamiiUser.id);
       const pendingSent = rows.filter(row => row.status === 'pending' && row.requester_id === motamiiUser.id);
@@ -1150,12 +1174,24 @@
       });
       const blockPlayer = document.createElement('button');
       blockPlayer.type = 'button'; blockPlayer.textContent = '🚫 Bloquer ce joueur';
-      blockPlayer.addEventListener('click', () => {
-        if (!selectedRoomPlayer) return;
-        chatBlockedUsers.add(selectedRoomPlayer.user_id);
+      blockPlayer.addEventListener('click', async () => {
+        if (!selectedRoomPlayer || !motamiiUser) return;
+        const blockedId = selectedRoomPlayer.user_id;
+        if (blockedId === motamiiUser.id) return;
+        blockPlayer.disabled = true;
+        const { error: blockError } = await supabase.from('motamii_user_blocks').insert({
+          blocker_id: motamiiUser.id, blocked_id: blockedId
+        });
+        if (blockError && blockError.code !== '23505') {
+          chatStatus.textContent = 'Blocage impossible : ' + blockError.message;
+          blockPlayer.disabled = false;
+          return;
+        }
+        chatBlockedUsers.add(blockedId);
         try { localStorage.setItem('motamii-chat-blocked-v1', JSON.stringify([...chatBlockedUsers])); } catch {}
-        chatStatus.textContent = 'Joueur bloqué sur cet appareil. Ses messages seront masqués.';
+        chatStatus.textContent = 'Joueur bloqué sur ton compte Motamii. Ses messages sont filtrés par la base de données.';
         card.remove();
+        await refreshChatFriends();
       });
       const coBuild = document.createElement('button');
       coBuild.type = 'button'; coBuild.textContent = '🧱 Proposer de construire ensemble';
