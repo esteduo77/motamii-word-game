@@ -13,6 +13,8 @@ export default async function handler(req, res) {
     [-6.2088,106.8456],[-33.8683,151.2093],[-36.8509,174.7645]
   ];
 
+  // Au plus deux attentes de 20 s au total, pour rester sous la durée maximale de la fonction (60 s).
+  let rateLimitWaitsLeft = 2;
   try {
     const currentFields = "temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,cloud_cover,pressure_msl";
     async function fetchLocations(locations) {
@@ -24,11 +26,17 @@ export default async function handler(req, res) {
         timezone: "UTC",
         cell_selection: "nearest"
       });
-      const upstream = await fetch("https://api.open-meteo.com/v1/forecast", {
-        method: "POST",
-        headers: { "Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded" },
-        body: params.toString()
-      });
+      let upstream;
+      // Open-Meteo limite le nombre d'appels par minute (HTTP 429) : on attend puis on réessaie une fois.
+      for (;;) {
+        upstream = await fetch("https://api.open-meteo.com/v1/forecast", {
+          method: "POST",
+          headers: { "Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+          body: params.toString()
+        });
+        if (upstream.status !== 429 || rateLimitWaitsLeft-- <= 0) break;
+        await new Promise(resolve => setTimeout(resolve, 20000));
+      }
       if (!upstream.ok) {
         const detail = await upstream.text();
         throw new Error("Open-Meteo HTTP " + upstream.status + ": " + detail.slice(0,180));
@@ -53,20 +61,14 @@ export default async function handler(req, res) {
     for (let i = 0; i < gridLocations.length; i += 900) {
       gridBatches.push(gridLocations.slice(i, i + 900));
     }
-    const gridResults = new Array(gridBatches.length);
-    let nextBatch = 0;
-    async function worker() {
-      while (nextBatch < gridBatches.length) {
-        const index = nextBatch++;
-        gridResults[index] = await fetchLocations(gridBatches[index]);
-      }
-    }
-    // Les observations des villes sont récupérées en parallèle de la grille, pas après.
-    const stationWeatherPromise = fetchLocations(stations);
-    await Promise.all(Array.from({ length: Math.min(3, gridBatches.length) }, () => worker()));
+    // Appels en série (et non en parallèle) : un seul appel à la fois évite de dépasser la limite par minute.
+    // Les observations des villes sont lues d'abord ; une erreur est ainsi toujours interceptée par le catch.
+    const stationWeather = await fetchLocations(stations);
+    const gridResults = [];
+    for (const batch of gridBatches) gridResults.push(await fetchLocations(batch));
     const grid = gridResults.flat();
-    const stationWeather = await stationWeatherPromise;
-    res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=3600");
+    // Le CDN garde la grille 1 h et peut la servir périmée jusqu'à 24 h pendant qu'elle se renouvelle en arrière-plan.
+    res.setHeader("Cache-Control", "s-maxage=3600, stale-while-revalidate=86400");
     return res.status(200).json({
       source: "Open-Meteo · modèles météorologiques mondiaux",
       resolutionDegrees: step,
