@@ -3138,15 +3138,22 @@
           ctx.fillStyle='rgba(40,25,15,.14)'; ctx.fillRect(x,y,1+rand()*2,1+rand()*2);
         }
       } else if (style === 'soil') {
-        for(let i=0;i<190;i++) {
-          const x=rand()*128,y=rand()*128,size=.6+rand()*2.2;
-          ctx.fillStyle=rand()>.5?'rgba(226,184,126,.19)':'rgba(42,27,19,.22)';
-          ctx.fillRect(x,y,size,size);
+        // Terre naturelle : petits graviers, matière organique et fines fissures irrégulières.
+        for(let i=0;i<230;i++) {
+          const x=rand()*128,y=rand()*128,size=.5+rand()*2.8;
+          ctx.fillStyle=rand()>.5?'rgba(226,184,126,.22)':'rgba(42,27,19,.25)';
+          ctx.beginPath();ctx.ellipse(x,y,size,size*(.45+rand()*.45),rand()*Math.PI,0,Math.PI*2);ctx.fill();
         }
-        for(let i=0;i<18;i++) {
+        for(let i=0;i<28;i++) {
           const x=rand()*128,y=rand()*128;
-          ctx.strokeStyle='rgba(45,28,18,.24)';ctx.lineWidth=.7+rand()*1.1;
-          ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+rand()*8-4,y+5,x+rand()*12-6,y+9);ctx.stroke();
+          ctx.strokeStyle=rand()>.5?'rgba(55,34,21,.25)':'rgba(240,205,158,.13)';
+          ctx.lineWidth=.5+rand()*1.2;
+          ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+rand()*5-2.5,y+rand()*4+2);
+          ctx.lineTo(x+rand()*10-5,y+rand()*11+5);ctx.stroke();
+        }
+        for(let i=0;i<14;i++) {
+          const x=rand()*128,y=rand()*128;
+          ctx.fillStyle='rgba(25,65,30,.13)';ctx.beginPath();ctx.arc(x,y,.6+rand()*1.1,0,Math.PI*2);ctx.fill();
         }
       } else if (style === 'bark') {
         for(let x=5;x<128;x+=7+rand()*7) {
@@ -3191,10 +3198,20 @@
           ctx.beginPath();ctx.ellipse(x,y,2+rand()*5,1+rand()*2,rand()*Math.PI,0,Math.PI*2);ctx.fill();
         }
       } else if (style === 'stone' || style === 'basalt' || style === 'obsidian') {
-        for(let i=0;i<210;i++) {
+        for(let i=0;i<250;i++) {
           const x=rand()*128,y=rand()*128,size=style==='stone'?1+rand()*3:.6+rand()*1.8;
-          ctx.fillStyle=rand()>.5?'rgba(255,255,255,.13)':'rgba(18,20,25,.15)';
-          ctx.fillRect(x,y,size,size);
+          ctx.fillStyle=rand()>.5?'rgba(255,255,255,.15)':'rgba(18,20,25,.18)';
+          ctx.beginPath();ctx.moveTo(x-size,y);ctx.lineTo(x+size*.7,y-size*.5);
+          ctx.lineTo(x+size,y+size*.7);ctx.lineTo(x-size*.6,y+size);ctx.closePath();ctx.fill();
+        }
+        if(style==='stone') {
+          for(let i=0;i<12;i++) {
+            const x=rand()*128,y=rand()*128;
+            ctx.strokeStyle=rand()>.5?'rgba(235,240,245,.22)':'rgba(35,42,50,.25)';
+            ctx.lineWidth=.7+rand()*1.1;
+            ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+rand()*18-9,y+rand()*14-7);
+            ctx.lineTo(x+rand()*28-14,y+rand()*25-12);ctx.stroke();
+          }
         }
         if (style === 'basalt' || style === 'obsidian') {
           for(let i=0;i<9;i++) {
@@ -3207,15 +3224,26 @@
           }
         }
       } else if (style === 'sand' || style === 'sandstone') {
-        for(let i=0;i<310;i++) {
-          const x=rand()*128,y=rand()*128,size=.4+rand()*1.5;
-          ctx.fillStyle=rand()>.5?'rgba(255,248,218,.22)':'rgba(105,75,38,.14)';
+        for(let i=0;i<380;i++) {
+          const x=rand()*128,y=rand()*128,size=.35+rand()*1.6;
+          ctx.fillStyle=rand()>.5?'rgba(255,248,218,.25)':'rgba(105,75,38,.16)';
           ctx.fillRect(x,y,size,size);
         }
         if (style === 'sand') {
-          for(let y=12;y<128;y+=24+rand()*10) {
-            ctx.strokeStyle='rgba(255,245,210,.16)';ctx.lineWidth=1;
-            ctx.beginPath();ctx.moveTo(0,y);ctx.quadraticCurveTo(64,y-5,128,y+2);ctx.stroke();
+          // Ondulations de dunes très fines, avec alternance de crêtes claires et d'ombres.
+          for(let y=7;y<128;y+=17+rand()*12) {
+            const offset=rand()*10-5;
+            ctx.strokeStyle='rgba(255,250,222,.24)';ctx.lineWidth=1+rand()*1.4;
+            ctx.beginPath();ctx.moveTo(-4,y+offset);
+            ctx.quadraticCurveTo(32,y-5+offset,66,y+offset);
+            ctx.quadraticCurveTo(96,y+7+offset,132,y-1+offset);ctx.stroke();
+            ctx.strokeStyle='rgba(130,94,49,.13)';ctx.lineWidth=1;
+            ctx.beginPath();ctx.moveTo(-4,y+3+offset);
+            ctx.quadraticCurveTo(45,y-1+offset,132,y+3+offset);ctx.stroke();
+          }
+          for(let i=0;i<16;i++) {
+            const x=rand()*128,y=rand()*128;
+            ctx.fillStyle='rgba(120,92,55,.16)';ctx.beginPath();ctx.arc(x,y,.5+rand(),0,Math.PI*2);ctx.fill();
           }
         } else {
           for(let y=18;y<128;y+=25) {
