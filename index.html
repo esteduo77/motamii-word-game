@@ -3742,7 +3742,7 @@
       block(g, 0, .65 * scale, 0, .28 * scale, 1.3 * scale, .28 * scale, wood);
       block(g, 0, 1.55 * scale, 0, 1.35 * scale, 1.05 * scale, 1.35 * scale, leaf);
       block(g, 0, 2.15 * scale, 0, .88 * scale, .75 * scale, .88 * scale, leaf2);
-      g.userData.growingTree = true; g.userData.growth = .35; g.userData.growthStartedAt = Date.now() - .35 * 5 * 365 * REAL_DAY_SECONDS * 1000;
+      g.userData.growingTree = true; g.userData.growth = .35; const treeGrowthKey='motamii-tree-growth-'+x+'-'+z; let savedTreeStart=0; try{savedTreeStart=Number(localStorage.getItem(treeGrowthKey))||0;}catch{} g.userData.growthStartedAt=savedTreeStart>0?savedTreeStart:Date.now()-.35*5*365*REAL_DAY_SECONDS*1000; if(!savedTreeStart){try{localStorage.setItem(treeGrowthKey,String(g.userData.growthStartedAt));}catch{}}
       g.scale.setScalar(.35);
       windAffectedObjects.push({ group:g, strength:1.0, phase:x * .7 + z * .4 });
     }
