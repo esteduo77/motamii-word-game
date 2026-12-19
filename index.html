@@ -4312,8 +4312,8 @@
 
     // Construction tactile : les blocs créés restent attachés à l'île.
     let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, smeltMode = false, placeMode = false, valveMode = false, electricMode = false, conveyorSelectMode = false, selectedMaterial = 'grass', selectedCraftedItem = null;
-    const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes', fertilizer: 'Engrais', wood: 'Bois', sand: 'Sable', glass: 'Verre', plank: 'Planches', brick: 'Briques', fish: 'Poissons', driftwood: 'Bois flotté', parcel: 'Colis récupérés' };
-    const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, fertilizer: 0, wood: 0, sand: 0, glass: 0, plank: 0, brick: 0, fish: 0, driftwood: 0, parcel: 0 };
+    const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes', fertilizer: 'Engrais', wood: 'Bois', sand: 'Sable', glass: 'Verre', plank: 'Planches', brick: 'Briques', fish: 'Poissons', sardine: 'Sardines', trout: 'Truites', tuna: 'Thons', crab: 'Crabes', driftwood: 'Bois flotté', parcel: 'Colis récupérés' };
+    const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, fertilizer: 0, wood: 0, sand: 0, glass: 0, plank: 0, brick: 0, fish: 0, sardine: 0, trout: 0, tuna: 0, crab: 0, driftwood: 0, parcel: 0 };
     const depositButton = document.getElementById('depositMode');
     const withdrawButton = document.getElementById('withdrawMode');
     const crafted = { bread: 0, sauce: 0, soup: 0, table: 0, chair: 0, bed: 0 };
@@ -4356,7 +4356,7 @@
     const inventoryModal = document.getElementById('inventoryModal');
     const inventoryGrid = document.getElementById('inventoryGrid');
     const inventorySummary = document.getElementById('inventorySummary');
-    const inventoryIcons = { wheat:'🌾', tomato:'🍅', pumpkin:'🎃', sugarcane:'🎋', carrot:'🥕', bread:'🍞', sauce:'🥫', soup:'🍲', table:'🪑', chair:'🪑', bed:'🛏️' };
+    const inventoryIcons = { wheat:'🌾', tomato:'🍅', pumpkin:'🎃', sugarcane:'🎋', carrot:'🥕', fish:'🐟', sardine:'🐠', trout:'🐟', tuna:'🐟', crab:'🦀', driftwood:'🪵', parcel:'📦', bread:'🍞', sauce:'🥫', soup:'🍲', table:'🪑', chair:'🪑', bed:'🛏️' };
     const inventoryMaterialNames = Object.fromEntries(Array.from(document.querySelectorAll('#buildbar [data-material]')).map(button=>[button.dataset.material,button.textContent.trim()]));
     const hotbarSlots = ['grass', null, null, null, null];
     let activeHotbarSlot = 0;
@@ -4656,14 +4656,38 @@
       const reward=['wood','driftwood','sand','plank'][Math.floor(Math.random()*4)]; inventory[reward]=(inventory[reward]||0)+1;
       updateInventory(); buildStatus.textContent='Colis récupéré ! +1 colis et +1 '+(cropNames[reward]||reward)+'.';
     });
+    const fishingSpecies = {
+      north: [{key:'trout',name:'Truite',seasons:['printemps','automne'],weight:5},{key:'crab',name:'Crabe',seasons:['été','automne'],weight:3},{key:'sardine',name:'Sardine',seasons:['été','printemps'],weight:2}],
+      south: [{key:'tuna',name:'Thon',seasons:['été','printemps'],weight:5},{key:'crab',name:'Crabe',seasons:['été','automne'],weight:4},{key:'sardine',name:'Sardine',seasons:['printemps','hiver'],weight:3}],
+      east: [{key:'sardine',name:'Sardine',seasons:['printemps','été'],weight:5},{key:'trout',name:'Truite',seasons:['printemps','automne'],weight:4},{key:'crab',name:'Crabe',seasons:['été','automne'],weight:2}],
+      west: [{key:'tuna',name:'Thon',seasons:['été','automne'],weight:5},{key:'sardine',name:'Sardine',seasons:['printemps','hiver'],weight:3},{key:'crab',name:'Crabe',seasons:['été','printemps'],weight:2}]
+    };
+    function currentFishingSeason(){
+      const month=new Date().getMonth();
+      const northern=playerIslandLatitude>=0;
+      const northSeason=month===11||month<=1?'hiver':month<=4?'printemps':month<=7?'été':'automne';
+      return northern?northSeason:({hiver:'été',printemps:'automne',été:'hiver',automne:'printemps'})[northSeason];
+    }
+    function chooseFishingSpecies(){
+      const season=currentFishingSeason();
+      const pool=(fishingSpecies[activeRegion]||fishingSpecies.east).filter(species=>species.seasons.includes(season));
+      const choices=pool.length?pool:fishingSpecies[activeRegion]||fishingSpecies.east;
+      const total=choices.reduce((sum,species)=>sum+species.weight,0); let roll=Math.random()*total;
+      for(const species of choices){roll-=species.weight;if(roll<=0)return species;}
+      return choices[0];
+    }
     fishButton.addEventListener('click',()=>{
       if(fishingCooldown>0){buildStatus.textContent='Patiente encore '+Math.ceil(fishingCooldown)+' s avant de relancer la ligne.';return;}
-      if(Math.hypot(player.position.x,player.position.z)<3.1){buildStatus.textContent='Approche-toi du bord de l’île pour lancer ta ligne.';return;}
+      const shoreDistance=Math.hypot(player.position.x,player.position.z);
+      if(shoreDistance<3.1){buildStatus.textContent='Approche-toi du bord de l’île pour lancer ta ligne.';return;}
+      if(shoreDistance>10.5){buildStatus.textContent='Tu es trop loin du rivage : rapproche-toi de la côte.';return;}
       fishingCooldown=7;
       const weatherNow=liveWeather?.type || climateRegions[activeRegion].sequence[weatherIndex];
-      const chance=weatherNow==='orage'?.25:weatherNow==='vent'?.55:.78;
-      if(Math.random()<chance){inventory.fish=(inventory.fish||0)+1;updateInventory();buildStatus.textContent='Belle prise ! +1 poisson dans ton inventaire.';}
-      else buildStatus.textContent='Pas de poisson cette fois. Réessaie dans quelques secondes.';
+      const chance=weatherNow==='orage'?.2:weatherNow==='pluie'?.58:weatherNow==='vent'?.52:weatherNow==='neige'?.48:.82;
+      if(Math.random()<chance){
+        const catchResult=chooseFishingSpecies(); inventory[catchResult.key]=(inventory[catchResult.key]||0)+1;
+        updateInventory(); buildStatus.textContent='Belle prise ! +1 '+catchResult.name+' · Zone '+climateRegions[activeRegion].name+' · Saison '+currentFishingSeason()+'.';
+      } else buildStatus.textContent='Aucune touche cette fois. La météo et la saison influencent les poissons présents.';
     });
     const contextualActions = document.createElement('div');
     contextualActions.id = 'contextualActions';
