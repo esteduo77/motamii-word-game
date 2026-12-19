@@ -448,6 +448,11 @@
         </form>
         <div id="signedInArea" hidden>
           <strong id="accountIdentity">Connecté à Motamii</strong>
+          <section id="friendRequestNotice" hidden role="status" style="margin:10px 0;padding:10px;border:2px solid #6c91b4;border-radius:10px;background:#edf5fc;color:#23445f">
+            <strong>📨 Demande(s) d’amitié reçue(s)</strong>
+            <p id="friendRequestNoticeText" style="margin:5px 0;line-height:1.4"></p>
+            <button id="friendRequestNoticeOpen" type="button" style="border:0;border-radius:8px;padding:8px 10px;background:#315f80;color:#fff;font-weight:800">Voir comment répondre</button>
+          </section>
           <section id="appealReplyNotice" hidden role="status" style="margin:10px 0;padding:10px;border:2px solid #6c9b78;border-radius:10px;background:#edf8ee;color:#244b36">
             <strong>📬 Une réponse à ta contestation est disponible</strong>
             <p id="appealReplyNoticeText" style="margin:5px 0;line-height:1.4">Consulte ton historique social pour lire la décision du modérateur.</p>
@@ -1016,8 +1021,47 @@
         : 'Historique personnel chargé · 20 éléments maximum par rubrique.';
     }
 
+    let friendNotificationChannel = null;
+    let friendNotificationUserId = null;
+    async function refreshFriendRequestNotice() {
+      if (!motamiiUser) return;
+      const notice = document.getElementById('friendRequestNotice');
+      const { data, error } = await supabase.from('motamii_friendships')
+        .select('id').eq('addressee_id', motamiiUser.id).eq('status', 'pending');
+      if (error) { console.error('Notifications demandes d’amitié', error); return; }
+      const count = (data || []).length;
+      notice.hidden = count === 0;
+      document.getElementById('friendRequestNoticeText').textContent = count +
+        (count > 1 ? ' joueurs souhaitent devenir tes amis.' : ' joueur souhaite devenir ton ami.') +
+        ' Tu peux accepter ou refuser chaque demande depuis le chat sécurisé d’un salon.';
+    }
+    document.getElementById('friendRequestNoticeOpen').addEventListener('click', () => {
+      if (activeRoom) {
+        const panel = document.getElementById('gameChatPanel');
+        panel.hidden = false;
+        refreshChatFriends();
+      } else {
+        accountMessageText('Pour répondre : rejoins ou crée un salon, puis ouvre « Chat sécurisé » et la rubrique « Demandes reçues ».');
+      }
+    });
+    function updateFriendNotificationChannel(user) {
+      const nextId = user?.id || null;
+      if (friendNotificationUserId === nextId) return;
+      if (friendNotificationChannel) supabase.removeChannel(friendNotificationChannel);
+      friendNotificationChannel = null;
+      friendNotificationUserId = nextId;
+      if (!nextId) return;
+      friendNotificationChannel = supabase.channel('motamii-friend-notices:' + nextId)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'motamii_friendships', filter: 'addressee_id=eq.' + nextId }, () => {
+          refreshFriendRequestNotice();
+        })
+        .subscribe();
+      refreshFriendRequestNotice();
+    }
+
     function updateAccountUI(user) {
       motamiiUser = user || null;
+      updateFriendNotificationChannel(motamiiUser);
       const connected = !!motamiiUser && !isPasswordRecovery;
       authForm.hidden = connected || isPasswordRecovery;
       recoveryForm.hidden = !isPasswordRecovery;
