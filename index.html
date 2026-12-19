@@ -167,7 +167,7 @@
       <span id="currentInfo">🌊 Courants marins : 8 flux + 4 traversées · météo mondiale</span>
       <div id="electricDashboard"><strong>⚡ Réseau électrique</strong><span id="electricProduction">Production : 0 W</span><span id="electricConsumption">Consommation : 0 / 0 W</span><span id="electricStorage">Batteries : 0 / 0</span><span id="electricMeterInfo">Compteurs : aucun</span><span id="electricStatus">Aucun réseau détecté</span></div>
       <button id="spaceViewButton" type="button">🌌 Vue planète entière</button>
-      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button><section id="globalWeatherPanel"><strong>🌦️ Météo mondiale en direct</strong><span id="globalWeatherUpdated">Chargement des régions…</span><div id="weatherLayerControls" style="display:flex;flex-wrap:wrap;gap:4px;margin:5px 0"><button id="toggleCloudLayer" type="button" aria-pressed="true" style="flex:1;padding:5px 4px;border:1px solid #8fc5d8;border-radius:6px;background:#d9f2ff;color:#17445c;font-size:9px;font-weight:700">☁️ Nuages</button><button id="togglePrecipLayer" type="button" aria-pressed="true" style="flex:1;padding:5px 4px;border:1px solid #8fc5d8;border-radius:6px;background:#d9f2ff;color:#17445c;font-size:9px;font-weight:700">🌧️ Pluie</button><button id="toggleWindLayer" type="button" aria-pressed="true" style="flex:1;padding:5px 4px;border:1px solid #8fc5d8;border-radius:6px;background:#d9f2ff;color:#17445c;font-size:9px;font-weight:700">💨 Vents</button><button id="toggleHumidityLayer" type="button" aria-pressed="true" style="flex:1;padding:5px 4px;border:1px solid #8fc5d8;border-radius:6px;background:#d9f2ff;color:#17445c;font-size:9px;font-weight:700">💧 Humidité</button></div><div id="globalStormSummary" style="font-size:9px;color:#ffd2ad;margin:3px 0 5px">🌀 Analyse des systèmes de tempête…</div><div id="globalStormDetails" style="max-height:125px;overflow:auto;margin-bottom:5px"></div><div id="stormForecastPanel" style="display:none;padding:6px;margin:4px 0 7px;border-radius:7px;background:#0b263a;color:#e8f5fb;font-size:9px"><strong id="stormForecastTitle">Prévision du système</strong><div id="stormForecastStatus" style="margin:3px 0;color:#b8d5e3">Sélectionne une perturbation pour charger sa prévision horaire.</div><div id="stormForecastHours"></div></div><div style="margin:5px 0 7px;font-size:9px;color:#c7e4f0">🌡️ Températures régionales interpolées</div><div style="height:8px;border-radius:8px;background:linear-gradient(90deg,#2458d8,#39b9dc,#54bd83,#f1d34b,#f28a36,#d94343);border:1px solid #ffffff55"></div><div style="display:flex;justify-content:space-between;font-size:8px;color:#c7e4f0"><span>−20 °C</span><span>0 °C</span><span>20 °C</span><span>40 °C</span></div><div id="globalWeatherList"></div><div id="globalWeatherPointInfo" style="display:none;margin-top:6px;padding:7px;border-radius:7px;background:#173c54;color:#e8f5fb;font-size:10px;line-height:1.5"></div><div id="globalMapLegend" style="margin-top:7px;padding-top:6px;border-top:1px solid #ffffff35;font-size:9px;line-height:1.55;color:#d9eaf4"><strong style="display:block;margin-bottom:3px">Légende de la carte météo</strong><span>☁️ Blanc translucide : couverture nuageuse</span><br><span style="color:#67bdff">● Bleu : précipitations</span> · <span style="color:#c9eaff">● Bleu pâle : neige</span><br><span style="color:#f4d28a">〰 Jaune : isobares / pression</span><br><span style="color:#69d9e8">➜ Turquoise : flux de vent</span><div style="margin-top:4px;color:#a9c5d6">Données de modèle mondial, grille 5° (environ 550 km). Ce n’est pas une image radar.</div></div></section><div id="worldIslandInfo" style="margin-top:7px;padding:7px;border-radius:8px;background:#102b40;color:#fff;font-size:11px">🌍 Touche une île pour voir son propriétaire.</div><button id="visitWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#287b62;color:white;font-weight:700">🔎 Visiter cette île</button><button id="exploreWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#267a9c;color:white;font-weight:700">🚶 Explorer en marchant</button><button id="returnWorldViewButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#244b70;color:white;font-weight:700">🌍 Retour au globe</button></div>
+      <div id="spaceZoomPanel" hidden><label for="spaceZoom">Zoom spatial</label><input id="spaceZoom" type="range" min="36" max="220" value="112" step="1"><span id="spaceZoomValue">Distance : 112</span><button id="spaceResetButton" type="button">Recentrer la planète</button><section id="globalWeatherPanel"><strong>🌦️ Météo mondiale en direct</strong><span id="globalWeatherUpdated">Chargement des régions…</span><div id="weatherLayerControls" style="display:flex;flex-wrap:wrap;gap:4px;margin:5px 0"><button id="toggleCloudLayer" type="button" aria-pressed="true" style="flex:1;padding:5px 4px;border:1px solid #8fc5d8;border-radius:6px;background:#d9f2ff;color:#17445c;font-size:9px;font-weight:700">☁️ Nuages</button><button id="togglePrecipLayer" type="button" aria-pressed="true" style="flex:1;padding:5px 4px;border:1px solid #8fc5d8;border-radius:6px;background:#d9f2ff;color:#17445c;font-size:9px;font-weight:700">🌧️ Pluie</button><button id="toggleWindLayer" type="button" aria-pressed="true" style="flex:1;padding:5px 4px;border:1px solid #8fc5d8;border-radius:6px;background:#d9f2ff;color:#17445c;font-size:9px;font-weight:700">💨 Vents</button><button id="toggleHumidityLayer" type="button" aria-pressed="true" style="flex:1;padding:5px 4px;border:1px solid #8fc5d8;border-radius:6px;background:#d9f2ff;color:#17445c;font-size:9px;font-weight:700">💧 Humidité</button></div><div id="globalRainSummary" style="font-size:9px;color:#bfe3ff;margin:3px 0">🌧️ Analyse des zones de pluie…</div><div id="globalStormSummary" style="font-size:9px;color:#ffd2ad;margin:3px 0 5px">🌀 Analyse des systèmes de tempête…</div><div id="globalStormDetails" style="max-height:125px;overflow:auto;margin-bottom:5px"></div><div id="stormForecastPanel" style="display:none;padding:6px;margin:4px 0 7px;border-radius:7px;background:#0b263a;color:#e8f5fb;font-size:9px"><strong id="stormForecastTitle">Prévision du système</strong><div id="stormForecastStatus" style="margin:3px 0;color:#b8d5e3">Sélectionne une perturbation pour charger sa prévision horaire.</div><div id="stormForecastHours"></div></div><div style="margin:5px 0 7px;font-size:9px;color:#c7e4f0">🌡️ Températures régionales interpolées</div><div style="height:8px;border-radius:8px;background:linear-gradient(90deg,#2458d8,#39b9dc,#54bd83,#f1d34b,#f28a36,#d94343);border:1px solid #ffffff55"></div><div style="display:flex;justify-content:space-between;font-size:8px;color:#c7e4f0"><span>−20 °C</span><span>0 °C</span><span>20 °C</span><span>40 °C</span></div><div id="globalWeatherList"></div><div id="globalWeatherPointInfo" style="display:none;margin-top:6px;padding:7px;border-radius:7px;background:#173c54;color:#e8f5fb;font-size:10px;line-height:1.5"></div><div id="globalMapLegend" style="margin-top:7px;padding-top:6px;border-top:1px solid #ffffff35;font-size:9px;line-height:1.55;color:#d9eaf4"><strong style="display:block;margin-bottom:3px">Légende de la carte météo</strong><span>☁️ Blanc translucide : couverture nuageuse</span><br><span style="color:#67bdff">🌧️ Zones de pluie : traits bleus qui tombent</span> · <span style="color:#c9eaff">❄️ neige</span> · ⛈️ orage<br><span style="color:#f4d28a">〰 Jaune : isobares / pression</span><br><span>💨 Particules animées : la couleur donne la force du vent</span><div style="height:7px;border-radius:7px;margin:3px 0 1px;background:linear-gradient(90deg,#59a6ff,#33e6f2,#4df273,#fae64d,#ff9433,#fa4752,#d94fd9)"></div><div style="display:flex;justify-content:space-between;font-size:8px"><span>0</span><span>20</span><span>40</span><span>60</span><span>80+ km/h</span></div><div style="margin-top:4px;color:#a9c5d6">Données de modèle mondial, grille 5° (environ 550 km). Ce n’est pas une image radar.</div></div></section><div id="worldIslandInfo" style="margin-top:7px;padding:7px;border-radius:8px;background:#102b40;color:#fff;font-size:11px">🌍 Touche une île pour voir son propriétaire.</div><button id="visitWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#287b62;color:white;font-weight:700">🔎 Visiter cette île</button><button id="exploreWorldIslandButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#267a9c;color:white;font-weight:700">🚶 Explorer en marchant</button><button id="returnWorldViewButton" type="button" hidden style="width:100%;margin-top:6px;padding:8px;border:0;border-radius:8px;background:#244b70;color:white;font-weight:700">🌍 Retour au globe</button></div>
     </div>
     <div id="navigationPanel" aria-label="Panneau de navigation">
       <strong>🧭 Navigation de l’île</strong>
@@ -1202,9 +1202,9 @@
 
     // Précipitations et isobares calculées depuis chaque cellule de la grille météo mondiale.
     const globalWeatherOverlayMaterial = new THREE.ShaderMaterial({
-      uniforms:{uWeatherGrid:{value:initialWeatherGrid},uHasGrid:{value:0}},
+      uniforms:{uWeatherGrid:{value:initialWeatherGrid},uHasGrid:{value:0},uTime:{value:0}},
       vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
-      fragmentShader:`uniform sampler2D uWeatherGrid; uniform float uHasGrid; varying vec2 vUv;
+      fragmentShader:`uniform sampler2D uWeatherGrid; uniform float uHasGrid; uniform float uTime; varying vec2 vUv;
         void main(){
           if(uHasGrid<.5){gl_FragColor=vec4(0.0);return;}
           vec2 uv=vec2(fract(vUv.x+.5),clamp(vUv.y,.002,.998));
@@ -1221,7 +1221,15 @@
           vec3 rainColor=mix(vec3(.12,.57,.91),vec3(.48,.25,.78),smoothstep(.45,.9,rain));
           vec3 snowColor=vec3(.72,.91,1.0);
           vec3 precipColor=mix(rainColor,snowColor,1.0-smoothstep(-3.0,2.0,temp));
-          float alpha=precip*.98;
+          // Pluie : fins traits qui tombent dans les zones concernées, avec un très léger voile.
+          vec2 q=vec2(vUv.x*1100.0,vUv.y*550.0);
+          float columnId=floor(q.x);
+          float h=fract(sin(columnId*12.9898)*43758.5453);
+          float fall=fract(q.y*.18+uTime*(.5+h*.6)+h*13.0);
+          float drop=smoothstep(.0,.04,fall)*(1.0-smoothstep(.10,.30,fall));
+          float line=1.0-smoothstep(.10,.30,abs(fract(q.x)-.5));
+          float streak=drop*line*step(.55,fract(h*7.31));
+          float alpha=precip*(.06+streak*.85);
           vec3 color=mix(precipColor,vec3(.98,.98,1.0),pressureLine);
           alpha=max(alpha,pressureLine);
           gl_FragColor=vec4(color,alpha);
@@ -1260,52 +1268,105 @@
     globalHumidityLayer.visible=false;
     currentGroup.add(globalHumidityLayer);
 
-    // Champ de vent mondial : texture dédiée (direction météorologique + vitesse).
-    const globalWindMaterial = new THREE.ShaderMaterial({
-      uniforms:{uWindGrid:{value:initialWindGrid},uHasGrid:{value:0},uTime:{value:0}},
-      vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
-      fragmentShader:`uniform sampler2D uWindGrid; uniform float uHasGrid; uniform float uTime; varying vec2 vUv;
-        void main(){
-          if(uHasGrid<.5){gl_FragColor=vec4(0.0);return;}
-          vec2 uv=vec2(fract(vUv.x+.5),clamp(vUv.y,.003,.997));
-          vec4 wind=texture2D(uWindGrid,uv);
-          float bearing=wind.r*6.2831853+3.14159265;
-          float speed=wind.g;
-          if(speed<.025){gl_FragColor=vec4(0.0);return;}
-          float latitude=(uv.y-.5)*3.14159265;
-          vec2 flow=normalize(vec2(sin(bearing)/max(.20,cos(latitude)),cos(bearing)));
-          vec2 across=vec2(-flow.y,flow.x);
-          vec2 position=uv*vec2(360.0,180.0);
-          // Lignes serrées, légèrement courbées par le changement local de direction du vent.
-          float lanePhase=fract(dot(position,across)*.18);
-          float laneDistance=abs(lanePhase-.5);
-          float lane=1.0-smoothstep(.16,.34,laneDistance);
-          float phase=fract(dot(position,flow)*.055-uTime*(.16+speed*2.8));
-          // Une traînée lumineuse suivie d'une particule nette donne un vrai effet de déplacement.
-          float trail=smoothstep(.005,.08,phase)*(1.0-smoothstep(.30,.52,phase));
-          float particle=exp(-pow((phase-.035)*30.0,2.0));
-          float softGlow=(1.0-smoothstep(.12,.34,laneDistance))*trail*.42;
-          float brightLine=lane*(.38+trail*.58);
-          float alpha=max(brightLine+softGlow+lane*particle,lane*.24)*smoothstep(.001,.025,speed);
-          vec3 calmColor=vec3(.20,.78,.96);
-          vec3 strongColor=vec3(1.0,.96,.78);
-          vec3 color=mix(calmColor,strongColor,smoothstep(.28,.78,speed));
-          gl_FragColor=vec4(color,clamp(alpha,0.0,.96));
-        }`,
-      transparent:true,depthWrite:false,depthTest:false,side:THREE.DoubleSide
-    });
-    const globalWindLayer=new THREE.Mesh(
-      new THREE.SphereGeometry(WORLD_SURFACE_RADIUS+.24,128,96),
-      globalWindMaterial
-    );
+    // Champ de vent mondial façon Virtual Regatta : des particules suivent le vent,
+    // laissent une traînée, et leur couleur indique la force du vent (bleu = faible, rouge = fort).
+    const windField={ready:false,rows:0,cols:0,lat0:-87.5,lon0:-177.5,step:5,u:null,v:null};
+    const WIND_PARTICLES=2600, WIND_TRAIL=8, WIND_TRAIL_INTERVAL=.07, WIND_RADIUS=WORLD_SURFACE_RADIUS+.24, WIND_DEG_PER_SEC_PER_KMH=.2;
+    const WIND_DEG=Math.PI/180;
+    const windStops=[[0,.35,.65,1],[13,.2,.9,.95],[27,.3,.95,.45],[40,.98,.92,.3],[53,1,.58,.2],[67,.98,.28,.32],[80,.85,.3,.85]];
+    const windColorOut=[0,0,0];
+    function windColor(kmh){
+      const speed=Math.max(0,Math.min(80,kmh));
+      let i=0; while(i<windStops.length-2&&speed>windStops[i+1][0]) i++;
+      const a=windStops[i], b=windStops[i+1], t=(speed-a[0])/(b[0]-a[0]);
+      windColorOut[0]=a[1]+(b[1]-a[1])*t; windColorOut[1]=a[2]+(b[2]-a[2])*t; windColorOut[2]=a[3]+(b[3]-a[3])*t;
+      return windColorOut;
+    }
+    const windSample={u:0,v:0};
+    function sampleWind(lat,lon){
+      const f=windField;
+      const fr=Math.min(f.rows-1.001,Math.max(0,(lat-f.lat0)/f.step));
+      let fc=((lon-f.lon0)/f.step)%f.cols; if(fc<0) fc+=f.cols;
+      const r0=Math.floor(fr), c0=Math.floor(fc), r1=r0+1, c1=(c0+1)%f.cols, tr=fr-r0, tc=fc-c0;
+      const i00=r0*f.cols+c0, i01=r0*f.cols+c1, i10=r1*f.cols+c0, i11=r1*f.cols+c1;
+      windSample.u=(f.u[i00]*(1-tc)+f.u[i01]*tc)*(1-tr)+(f.u[i10]*(1-tc)+f.u[i11]*tc)*tr;
+      windSample.v=(f.v[i00]*(1-tc)+f.v[i01]*tc)*(1-tr)+(f.v[i10]*(1-tc)+f.v[i11]*tc)*tr;
+    }
+    const windP={
+      lat:new Float32Array(WIND_PARTICLES),lon:new Float32Array(WIND_PARTICLES),
+      age:new Float32Array(WIND_PARTICLES),life:new Float32Array(WIND_PARTICLES),speed:new Float32Array(WIND_PARTICLES),
+      hist:new Float32Array(WIND_PARTICLES*WIND_TRAIL*3)
+    };
+    let windHead=0, windTrailTimer=0;
+    function windWriteSlot(i,slot){
+      const la=windP.lat[i]*WIND_DEG, lo=windP.lon[i]*WIND_DEG, cl=Math.cos(la), o=(i*WIND_TRAIL+slot)*3;
+      windP.hist[o]=cl*Math.cos(lo)*WIND_RADIUS; windP.hist[o+1]=Math.sin(la)*WIND_RADIUS; windP.hist[o+2]=cl*Math.sin(lo)*WIND_RADIUS;
+    }
+    function windRespawn(i){
+      windP.lat[i]=Math.max(-84,Math.min(84,Math.asin(Math.random()*2-1)/WIND_DEG));
+      windP.lon[i]=Math.random()*360-180;
+      windP.age[i]=0; windP.life[i]=2.5+Math.random()*3.5;
+      for(let slot=0;slot<WIND_TRAIL;slot++) windWriteSlot(i,slot);
+    }
+    for(let i=0;i<WIND_PARTICLES;i++){windRespawn(i); windP.age[i]=Math.random()*windP.life[i];}
+    const windSegmentCount=WIND_PARTICLES*(WIND_TRAIL-1);
+    const windPositions=new Float32Array(windSegmentCount*2*3), windColors=new Float32Array(windSegmentCount*2*4);
+    const windGeometry=new THREE.BufferGeometry();
+    windGeometry.setAttribute("position",new THREE.BufferAttribute(windPositions,3));
+    windGeometry.setAttribute("color",new THREE.BufferAttribute(windColors,4));
+    const globalWindLayer=new THREE.LineSegments(windGeometry,new THREE.LineBasicMaterial({
+      vertexColors:true,transparent:true,depthWrite:false,depthTest:true
+    }));
+    globalWindLayer.frustumCulled=false;
+    // Voile sombre sous le vent (comme la mer sombre de Virtual Regatta) pour que les couleurs ressortent.
+    const globalWindShade=new THREE.Mesh(new THREE.SphereGeometry(WIND_RADIUS-.02,64,48),new THREE.MeshBasicMaterial({color:0x05182a,transparent:true,opacity:.5,depthWrite:false}));
+    globalWindShade.renderOrder=7;
+    currentGroup.add(globalWindShade);
     globalWindLayer.renderOrder=8;
     currentGroup.add(globalWindLayer);
+    function updateWindParticles(dt){
+      if(!windField.ready||!globalWindLayer.visible) return;
+      dt=Math.min(dt,.05);
+      windTrailTimer+=dt;
+      if(windTrailTimer>=WIND_TRAIL_INTERVAL){windTrailTimer=0; windHead=(windHead+1)%WIND_TRAIL;}
+      let w=0, c=0;
+      for(let i=0;i<WIND_PARTICLES;i++){
+        windP.age[i]+=dt;
+        if(windP.age[i]>=windP.life[i]) windRespawn(i);
+        else{
+          sampleWind(windP.lat[i],windP.lon[i]);
+          const speed=Math.hypot(windSample.u,windSample.v);
+          windP.speed[i]=speed;
+          const cosLat=Math.max(.15,Math.cos(windP.lat[i]*WIND_DEG));
+          windP.lat[i]=Math.max(-85,Math.min(85,windP.lat[i]+windSample.v*WIND_DEG_PER_SEC_PER_KMH*dt));
+          let lon=windP.lon[i]+windSample.u*WIND_DEG_PER_SEC_PER_KMH*dt/cosLat;
+          if(lon>180) lon-=360; else if(lon<-180) lon+=360;
+          windP.lon[i]=lon;
+          windWriteSlot(i,windHead);
+        }
+        const fade=Math.min(1,windP.age[i]/.6,(windP.life[i]-windP.age[i])/.8)*Math.min(1,.4+windP.speed[i]/20);
+        const color=windColor(windP.speed[i]);
+        for(let k=0;k<WIND_TRAIL-1;k++){
+          const slotA=(windHead-k+WIND_TRAIL)%WIND_TRAIL, slotB=(windHead-k-1+WIND_TRAIL)%WIND_TRAIL;
+          const oA=(i*WIND_TRAIL+slotA)*3, oB=(i*WIND_TRAIL+slotB)*3;
+          const bA=(1-k/(WIND_TRAIL-1))*fade, bB=(1-(k+1)/(WIND_TRAIL-1))*fade;
+          windPositions[w]=windP.hist[oA]; windPositions[w+1]=windP.hist[oA+1]; windPositions[w+2]=windP.hist[oA+2];
+          windColors[c]=color[0]; windColors[c+1]=color[1]; windColors[c+2]=color[2]; windColors[c+3]=bA; w+=3; c+=4;
+          windPositions[w]=windP.hist[oB]; windPositions[w+1]=windP.hist[oB+1]; windPositions[w+2]=windP.hist[oB+2];
+          windColors[c]=color[0]; windColors[c+1]=color[1]; windColors[c+2]=color[2]; windColors[c+3]=bB; w+=3; c+=4;
+        }
+      }
+      windGeometry.attributes.position.needsUpdate=true;
+      windGeometry.attributes.color.needsUpdate=true;
+    }
 
     // Chaque phénomène météo possède son propre interrupteur.
     const weatherLayerState={clouds:true,precipitation:true,wind:true,humidity:true};
+    const rainZoneMarkers=[];
     globalCloudShell.visible=weatherLayerState.clouds;
     globalWeatherOverlay.visible=weatherLayerState.precipitation;
     globalWindLayer.visible=weatherLayerState.wind;
+    globalWindShade.visible=weatherLayerState.wind;
     globalHumidityLayer.visible=weatherLayerState.humidity;
     function updateWeatherLayerButtons(){
       const definitions=[["toggleCloudLayer","clouds","☁️ Nuages"],["togglePrecipLayer","precipitation","🌧️ Pluie / neige"],["toggleWindLayer","wind","💨 Vents"],["toggleHumidityLayer","humidity","💧 Humidité"]];
@@ -1323,13 +1384,15 @@
       globalCloudShell.visible=weatherLayerState.clouds;
       globalWeatherOverlay.visible=weatherLayerState.precipitation;
       globalWindLayer.visible=weatherLayerState.wind;
+      globalWindShade.visible=weatherLayerState.wind;
       globalHumidityLayer.visible=weatherLayerState.humidity;
       for(const marker of globalWeatherMarkers){
         if(marker.cloudLayer) marker.cloudLayer.visible=weatherLayerState.clouds && (marker.weather?.cloudCover||0)>=12;
-        if(marker.front) marker.front.visible=weatherLayerState.precipitation;
+        if(marker.front) marker.front.visible=false; // les anciens disques colorés faisaient des taches
         if(marker.zone) marker.zone.visible=false;
         if(marker.heatZone) marker.heatZone.visible=false;
       }
+      for(const sprite of rainZoneMarkers) sprite.visible=weatherLayerState.precipitation;
       updateWeatherLayerButtons();
     }
     function bindWeatherLayerToggle(buttonId,key){
@@ -1341,6 +1404,71 @@
     bindWeatherLayerToggle("toggleWindLayer","wind");
     bindWeatherLayerToggle("toggleHumidityLayer","humidity");
     applyWeatherLayerVisibility();
+
+    // Zones de pluie : une icône posée sur chaque zone pluvieuse de la grille (les plus intenses d'abord).
+    const rainEmojiTextures={};
+    function rainEmojiTexture(emoji){
+      if(rainEmojiTextures[emoji]) return rainEmojiTextures[emoji];
+      const canvas=document.createElement("canvas"); canvas.width=canvas.height=128;
+      const ctx=canvas.getContext("2d");
+      ctx.font='96px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText(emoji,64,70);
+      const texture=new THREE.CanvasTexture(canvas);
+      rainEmojiTextures[emoji]=texture;
+      return texture;
+    }
+    function clearRainZoneMarkers(){
+      while(rainZoneMarkers.length){
+        const sprite=rainZoneMarkers.pop();
+        currentGroup.remove(sprite); sprite.material.dispose();
+      }
+    }
+    function renderGlobalRainZones(payload){
+      clearRainZoneMarkers();
+      const rows=payload.latitudes.length, cols=payload.longitudes.length, grid=payload.grid;
+      const candidates=[];
+      for(let row=0;row<rows;row++){
+        for(let col=0;col<cols;col++){
+          const cell=grid[row*cols+col];
+          const rain=Number(cell.precipitation)||0;
+          if(rain<.15) continue;
+          const code=Number(cell.weather_code)||0;
+          candidates.push({lat:payload.latitudes[row],lon:payload.longitudes[col],rain,
+            storm:[95,96,99].includes(code),
+            snow:[71,73,75,77,85,86].includes(code)||(Number(cell.temperature_2m)||0)<=0.5});
+        }
+      }
+      candidates.sort((a,b)=>(b.rain+(b.storm?5:0))-(a.rain+(a.storm?5:0)));
+      const selected=[];
+      for(const candidate of candidates){
+        if(selected.every(other=>{
+          const latDistance=candidate.lat-other.lat;
+          const lonDistance=((candidate.lon-other.lon+540)%360)-180;
+          return Math.hypot(latDistance,lonDistance*Math.cos(candidate.lat*Math.PI/180))>8;
+        })){
+          selected.push(candidate);
+          if(selected.length>=36) break;
+        }
+      }
+      selected.forEach(zone=>{
+        const lat=zone.lat*Math.PI/180, lon=zone.lon*Math.PI/180;
+        const normal=new THREE.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+        const emoji=zone.storm?"⛈️":zone.snow?"❄️":"🌧️";
+        const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:rainEmojiTexture(emoji),transparent:true,depthWrite:false,depthTest:true}));
+        sprite.position.copy(normal).multiplyScalar(WORLD_SURFACE_RADIUS+.5);
+        const size=1.5+Math.min(1,zone.rain/3)*1.5;
+        sprite.scale.set(size,size,1);
+        sprite.renderOrder=9;
+        sprite.visible=weatherLayerState.precipitation;
+        currentGroup.add(sprite);
+        rainZoneMarkers.push(sprite);
+      });
+      const summary=document.getElementById("globalRainSummary");
+      if(summary) summary.textContent=selected.length
+        ? "🌧️ "+selected.length+" zones de pluie ou neige"+(selected.some(z=>z.storm)?" · dont "+selected.filter(z=>z.storm).length+" orageuses":"")
+        : "Aucune zone de précipitations marquée";
+    }
 
     // Centres de tempête estimés depuis la pression, le vent et les précipitations de la grille.
     const globalStormMarkers=[];
@@ -2487,10 +2615,17 @@
         windTexture.wrapT=THREE.ClampToEdgeWrapping;
         windTexture.generateMipmaps=false;
         windTexture.needsUpdate=true;
-        const previousWindTexture=globalWindMaterial.uniforms.uWindGrid.value;
-        globalWindMaterial.uniforms.uWindGrid.value=windTexture;
-        globalWindMaterial.uniforms.uHasGrid.value=1;
+        const previousWindTexture=globalCloudMaterial.uniforms.uWindGrid.value;
         globalCloudMaterial.uniforms.uWindGrid.value=windTexture;
+        // Champ de vent (composantes vers l'est et vers le nord, en km/h) pour les particules.
+        windField.rows=payload.latitudes.length; windField.cols=payload.longitudes.length;
+        windField.lat0=payload.latitudes[0]; windField.lon0=payload.longitudes[0]; windField.step=payload.resolutionDegrees||5;
+        windField.u=new Float32Array(payload.grid.length); windField.v=new Float32Array(payload.grid.length);
+        payload.grid.forEach((current,index)=>{
+          const speed=Math.max(0,Number(current.wind_speed_10m)||0), from=(Number(current.wind_direction_10m)||0)*Math.PI/180;
+          windField.u[index]=-speed*Math.sin(from); windField.v[index]=-speed*Math.cos(from);
+        });
+        windField.ready=true;
         if(previousWindTexture && previousWindTexture!==initialWindGrid) previousWindTexture.dispose();
         const weatherTexture=new THREE.DataTexture(gridBytes,payload.longitudes.length,payload.latitudes.length,THREE.RGBAFormat,THREE.UnsignedByteType);
         weatherTexture.minFilter=THREE.LinearFilter;
@@ -2507,6 +2642,7 @@
         globalCloudShell.visible=true;
         if(previousWeatherTexture && previousWeatherTexture!==initialWeatherGrid) previousWeatherTexture.dispose();
         renderGlobalStormMarkers(payload);
+        renderGlobalRainZones(payload);
         payload.stations.forEach((entry,index) => {
           const station = globalWeatherStations[index];
           const current = entry?.current;
@@ -5043,7 +5179,8 @@
       else island.quaternion.copy(currentGroup.quaternion).invert();
       // Les repères météo restent fixés à leurs régions pendant la rotation.
       globalCloudMaterial.uniforms.uTime.value=clock.elapsedTime;
-      globalWindMaterial.uniforms.uTime.value=clock.elapsedTime;
+      globalWeatherOverlayMaterial.uniforms.uTime.value=clock.elapsedTime;
+      updateWindParticles(dt);
       for(const storm of globalStormMarkers){
         const pulse=1+Math.sin(clock.elapsedTime*2.2+storm.position.x*3)*.10;
         storm.scale.setScalar(storm.userData.baseScale*pulse*(storm.userData.selected?1.18:1));
