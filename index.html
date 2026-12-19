@@ -4704,6 +4704,75 @@
         updateInventory(); buildStatus.textContent='Belle prise ! +1 '+catchResult.name+' · Zone '+climateRegions[activeRegion].name+' · Saison '+currentFishingSeason()+'.';
       } else buildStatus.textContent='Aucune touche cette fois. La météo et la saison influencent les poissons présents.';
     });
+    // Écosystème de départ : animaux voxel et végétaux persistants.
+    const animalSpeciesNames = { chicken:'Poule', rabbit:'Lapin' };
+    const plantSpeciesNames = { tomato:'Tomate', flower:'Fleur' };
+    function addEcosystemVoxel(group,x,y,z,w,h,d,color){
+      const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:.9}));
+      mesh.position.set(x,y,z); mesh.castShadow=true; mesh.receiveShadow=true; group.add(mesh); return mesh;
+    }
+    function createIslandAnimal(species,x,z,stage='adult',growth=1){
+      const animal=new THREE.Group(); animal.position.set(x,.2,z);
+      const baby=stage==='baby', scale=baby?.48:1;
+      const bodyColor=species==='chicken'?0xf1e4c5:0xb98a62;
+      addEcosystemVoxel(animal,0,.48,0,.62,.48,.78,bodyColor);
+      addEcosystemVoxel(animal,0,.78,.28,.42,.42,.42,bodyColor);
+      addEcosystemVoxel(animal,-.13,.83,.49,.055,.07,.035,0x20252a);
+      addEcosystemVoxel(animal,.13,.83,.49,.055,.07,.035,0x20252a);
+      if(species==='chicken'){
+        addEcosystemVoxel(animal,0,1.04,.28,.13,.16,.13,0xd94a3d);
+        addEcosystemVoxel(animal,0,.72,.54,.16,.08,.2,0xe5a52f);
+        for(const lx of [-.2,.2]) addEcosystemVoxel(animal,lx,.18,0,.09,.32,.1,0xd99a32);
+      }else{
+        addEcosystemVoxel(animal,-.12,1.13,.23,.12,.48,.13,0xb98a62);
+        addEcosystemVoxel(animal,.12,1.13,.23,.12,.48,.13,0xb98a62);
+        for(const lx of [-.2,.2]) addEcosystemVoxel(animal,lx,.18,0,.12,.3,.13,0x806044);
+      }
+      animal.scale.setScalar(scale);
+      animal.userData.islandAnimal=true; animal.userData.animalSpecies=species;
+      animal.userData.animalStage=stage; animal.userData.growth=baby?growth:1;
+      animal.userData.growthSeconds=120; animal.userData.reproductionCooldown=0;
+      animal.userData.bob=Math.random()*Math.PI*2;
+      island.add(animal); placedBlocks.push(animal); return animal;
+    }
+    function createIslandPlant(species,x,z,growth=0){
+      const plant=new THREE.Group(); plant.position.set(x,.2,z);
+      if(species==='tomato'){
+        addEcosystemVoxel(plant,0,.28,0,.13,.55,.13,0x397d42);
+        for(const [px,pz] of [[-.22,0],[.22,.04],[0,.2]]) addEcosystemVoxel(plant,px,.4,pz,.32,.3,.32,0x3f9a4b);
+        addEcosystemVoxel(plant,.1,.36,.19,.2,.2,.2,0xd94c3e);
+        addEcosystemVoxel(plant,-.16,.27,-.16,.19,.19,.19,0xe34f3e);
+      }else{
+        addEcosystemVoxel(plant,0,.22,0,.09,.44,.09,0x397d42);
+        for(let n=0;n<5;n++){const a=n*Math.PI*2/5;addEcosystemVoxel(plant,Math.cos(a)*.18,.48,Math.sin(a)*.18,.2,.13,.2,0xe9a9c8);}
+        addEcosystemVoxel(plant,0,.5,0,.16,.14,.16,0xf2d35d);
+      }
+      plant.userData.islandPlant=true; plant.userData.plantSpecies=species;
+      plant.userData.edible=species==='tomato'; plant.userData.growth=Math.max(0,Math.min(1,growth));
+      plant.userData.growthSeconds=60; plant.scale.setScalar(.45+.55*plant.userData.growth);
+      island.add(plant); placedBlocks.push(plant); return plant;
+    }
+    function ensureStartingEcosystem(){
+      const animals=placedBlocks.filter(o=>o.userData?.islandAnimal);
+      if(animals.length<2){
+        if(!animals.some(o=>o.userData.animalSpecies==='chicken')) createIslandAnimal('chicken',-2.8,-2.2);
+        if(placedBlocks.filter(o=>o.userData?.islandAnimal&&o.userData.animalSpecies==='chicken').length<2) createIslandAnimal('chicken',-1.3,-2.2);
+      }
+      const plants=placedBlocks.filter(o=>o.userData?.islandPlant);
+      if(!plants.some(o=>o.userData.plantSpecies==='tomato')) createIslandPlant('tomato',2.8,-2.1,0);
+      if(!plants.some(o=>o.userData.plantSpecies==='flower')) createIslandPlant('flower',4.1,-1.8,0);
+    }
+    function reproduceIslandAnimal(animal){
+      const species=animal.userData.animalSpecies;
+      const partner=placedBlocks.find(other=>other!==animal&&other.userData?.islandAnimal&&other.userData.animalSpecies===species&&other.userData.animalStage==='adult'&&other.userData.reproductionCooldown<=0&&Math.hypot(other.position.x-animal.position.x,other.position.z-animal.position.z)<5);
+      if(animal.userData.animalStage!=='adult'||animal.userData.reproductionCooldown>0||!partner){
+        buildStatus.textContent='Il faut deux adultes de la même espèce, proches et disponibles pour avoir un bébé.';return;
+      }
+      animal.userData.reproductionCooldown=90;partner.userData.reproductionCooldown=90;
+      const baby=createIslandAnimal(species,(animal.position.x+partner.position.x)/2+.35,(animal.position.z+partner.position.z)/2+.35,'baby',0);
+      buildStatus.textContent='Un bébé '+animalSpeciesNames[species].toLowerCase()+' est né ! Il grandira en 2 minutes.';
+      openUniversalInteraction(baby); saveProgress();
+    }
     const contextualActions = document.createElement('div');
     contextualActions.id = 'contextualActions';
     interactionActions.prepend(contextualActions);
@@ -4718,12 +4787,14 @@
       showObjectControls(data);
       const title = document.createElement('strong');
       const remotePlayer = [...remotePlayers.values()].find(remote => remote.avatar === target && remote.local);
-      const objectKind = remotePlayer ? '👤 ' + (remotePlayer.nickname || 'Joueur Motamii') : driftingParcels.includes(target) ? '📦 Colis dérivant' : data.printer ? '🖨️ Imprimante' : data.chest ? '📦 Coffre' : data.isBed ? '🛏️ Lit' : data.crop ? '🌱 Plantation' : data.conveyor ? '➡️ Tapis roulant' : data.valve ? '🚰 Vanne' : data.electricSwitch ? '🔌 Interrupteur' : data.furnace ? '🔥 Four' : data.electricWorkshop || data.productionMachine || data.farmMachine ? '⚙️ Machine' : data.securityCamera ? '📷 Caméra' : data.electricDoor ? '🚪 Porte électrique' : data.waterPump ? '💧 Pompe' : data.waterTank ? '🛢️ Réservoir' : data.electricSprinkler ? '🚿 Arroseur' : data.electricBattery ? '🔋 Batterie' : data.electricSource ? '⚡ Source électrique' : data.electricWire ? '🔌 Câble électrique' : data.electricTransformer ? '🔧 Transformateur' : data.electricMeter ? '📟 Compteur' : data.electricLamp ? '💡 Lampe' : data.electricFan ? '🌀 Ventilateur' : data.watermill ? '🌊 Moulin à eau' : data.pipe ? '🧪 Tuyau' : '🧱 Objet';
+      const objectKind = data.islandAnimal ? '🐾 ' + (animalSpeciesNames[data.animalSpecies] || 'Animal') + (data.animalStage==='baby'?' · bébé':'') : data.islandPlant ? '🌿 ' + (plantSpeciesNames[data.plantSpecies] || 'Végétal') : remotePlayer ? '👤 ' + (remotePlayer.nickname || 'Joueur Motamii') : driftingParcels.includes(target) ? '📦 Colis dérivant' : data.printer ? '🖨️ Imprimante' : data.chest ? '📦 Coffre' : data.isBed ? '🛏️ Lit' : data.crop ? '🌱 Plantation' : data.conveyor ? '➡️ Tapis roulant' : data.valve ? '🚰 Vanne' : data.electricSwitch ? '🔌 Interrupteur' : data.furnace ? '🔥 Four' : data.electricWorkshop || data.productionMachine || data.farmMachine ? '⚙️ Machine' : data.securityCamera ? '📷 Caméra' : data.electricDoor ? '🚪 Porte électrique' : data.waterPump ? '💧 Pompe' : data.waterTank ? '🛢️ Réservoir' : data.electricSprinkler ? '🚿 Arroseur' : data.electricBattery ? '🔋 Batterie' : data.electricSource ? '⚡ Source électrique' : data.electricWire ? '🔌 Câble électrique' : data.electricTransformer ? '🔧 Transformateur' : data.electricMeter ? '📟 Compteur' : data.electricLamp ? '💡 Lampe' : data.electricFan ? '🌀 Ventilateur' : data.watermill ? '🌊 Moulin à eau' : data.pipe ? '🧪 Tuyau' : '🧱 Objet';
       title.textContent = objectKind;
       contextualActions.appendChild(title);
       const detail = document.createElement('span');
       if (remotePlayer) detail.textContent = 'Joueur présent sur cette île · ' + (remotePlayer.nickname || 'Joueur Motamii');
       else if (driftingParcels.includes(target)) detail.textContent = 'Colis flottant récupérable à proximité.';
+      else if (data.islandAnimal) detail.textContent = data.animalStage==='baby' ? 'Bébé · croissance : '+Math.round(data.growth*100)+' % · adulte dans '+Math.max(0,Math.ceil((1-data.growth)*data.growthSeconds))+' s' : 'Animal adulte · espèce : '+(animalSpeciesNames[data.animalSpecies]||data.animalSpecies);
+      else if (data.islandPlant) detail.textContent = (data.edible?'Plante comestible':'Plante décorative')+' · croissance : '+Math.round(data.growth*100)+' % · '+(data.growth>=1?'prête':'en pousse');
       else if (data.crop) detail.textContent = 'Croissance : ' + Math.round((data.growth || 0) * 100) + ' % · ' + (data.watered ? 'Arrosée' : 'Pas encore arrosée');
       else if (data.chest) detail.textContent = 'Contenu : ' + Object.values(data.storage || {}).reduce((sum,value)=>sum+(Number(value)||0),0) + ' objet(s)';
       else if (data.conveyor) detail.textContent = (data.paused ? 'En pause' : 'En fonctionnement') + ' · vitesse ' + (data.speed || 1);
@@ -4743,6 +4814,8 @@
       };
       if (remotePlayer) addAction('👤 Voir la fiche du joueur', 'playerProfile');
       if (driftingParcels.includes(target)) addAction('📦 Récupérer ce colis', 'collectParcel');
+      if (data.islandAnimal && data.animalStage==='adult') addAction('🐣 Faire un bébé (avec un partenaire)', 'reproduce');
+      if (data.islandPlant && data.edible) addAction('🍅 Récolter', 'harvestPlant');
       if (data.isBed) addAction('🛏️ Dormir 8 h', 'sleep');
       if (data.crop) {
         addAction('💧 Arroser', 'water');
@@ -4774,6 +4847,13 @@
     function performUniversalInteraction(target, action) {
       if (!placedBlocks.includes(target) && !driftingParcels.includes(target) && ![...remotePlayers.values()].some(remote => remote.local && remote.avatar === target)) { buildStatus.textContent = 'Cet élément n’existe plus.'; contextualActions.replaceChildren(); return; }
       const data = target.userData || {};
+      if (action === 'reproduce' && data.islandAnimal) { reproduceIslandAnimal(target); return; }
+      if (action === 'harvestPlant' && data.islandPlant && data.edible) {
+        if (data.growth<1) { buildStatus.textContent='La tomate doit encore pousser avant la récolte.'; return; }
+        inventory.tomato=(inventory.tomato||0)+1; updateInventory(); island.remove(target); placedBlocks.splice(placedBlocks.indexOf(target),1);
+        buildStatus.textContent='Tomate récoltée : +1 tomate. Une nouvelle pousse sera nécessaire pour en récolter davantage.';
+        contextualActions.replaceChildren(); interactionPanel.classList.remove('open'); saveProgress(); return;
+      }
       if (action === 'playerProfile' && data.remotePlayer) {
         const remote = remotePlayers.get(data.userId);
         if (!remote || !remote.local) { buildStatus.textContent = 'Ce joueur n’est plus sur ton île.'; contextualActions.replaceChildren(); return; }
@@ -6518,6 +6598,15 @@
       const dt = Math.min(clock.getDelta(), .04);
       ensureSleepDay();
       fishingCooldown=Math.max(0,fishingCooldown-dt);
+      for(const animal of placedBlocks){
+        const a=animal.userData||{};
+        if(a.islandAnimal){
+          a.bob=(a.bob||0)+dt*2.2; animal.position.y=.2+Math.sin(a.bob)*.035;
+          if(a.animalStage==='baby') { a.growth=Math.min(1,(a.growth||0)+dt/(a.growthSeconds||120)); animal.scale.setScalar(.48+.52*a.growth); if(a.growth>=1){a.animalStage='adult';a.reproductionCooldown=30;buildStatus.textContent='Un bébé '+(animalSpeciesNames[a.animalSpecies]||'animal').toLowerCase()+' est devenu adulte !';saveProgress();} }
+          else if(a.reproductionCooldown>0) a.reproductionCooldown=Math.max(0,a.reproductionCooldown-dt);
+        }
+        if(a.islandPlant&&a.growth<1){a.growth=Math.min(1,a.growth+dt/(a.growthSeconds||60));animal.scale.setScalar(.45+.55*a.growth);}
+      }
       parcelSpawnTimer-=dt;
       if(parcelSpawnTimer<=0){spawnDriftingParcel();parcelSpawnTimer=38+Math.random()*24;}
       for(const crate of driftingParcels){
@@ -7253,6 +7342,8 @@
       renderer.render(scene, camera);
     }
     const progressRestored = restoreProgress();
+    ensureStartingEcosystem();
+    saveProgress();
     updateInventory();
     updateEnergy();
     if (progressRestored) buildStatus.textContent = 'Progression restaurée : constructions, cultures, batteries, réservoirs, contenu des coffres, tapis et associations machines-convoyeurs retrouvés.';
