@@ -4007,8 +4007,8 @@
       makeHair('braids',[[0,headY+.235,0,.56,.15,.52],[0,headY+.15,.205,.52,.13,.12],[-.25,headY+.02,.02,.1,.31,.25],[.25,headY+.02,.02,.1,.31,.25],[-.25,headY-.19,.06,.12,.19,.14],[.25,headY-.19,.06,.12,.19,.14]]);
       parts.glassesStyles={};
       const makeGlasses=(name,boxes)=>{const g=new THREE.Group();const frame=new THREE.MeshStandardMaterial({color:0x20252d,roughness:.48,metalness:.18});for(const b of boxes)block(g,...b,frame,false);avatar.add(g);parts.glassesStyles[name]=g;};
-      makeGlasses('square',[[-.105,headY+.015,frontZ+.035,.19,.15,.035],[.105,headY+.015,frontZ+.035,.19,.15,.035],[0,headY+.015,frontZ+.035,.055,.035,.035],[-.27,headY+.025,frontZ,.08,.035,.035],[.27,headY+.025,frontZ,.08,.035,.035]]);
-      makeGlasses('round',[[-.105,headY+.015,frontZ+.035,.19,.15,.035],[.105,headY+.015,frontZ+.035,.19,.15,.035],[0,headY+.015,frontZ+.035,.055,.035,.035],[-.27,headY+.025,frontZ,.08,.035,.035],[.27,headY+.025,frontZ,.08,.035,.035]]);
+      makeGlasses('square',[[-.105,headY+.095,frontZ+.035,.19,.035,.035],[-.105,headY-.065,frontZ+.035,.19,.035,.035],[-.19,headY+.015,frontZ+.035,.035,.16,.035],[-.02,headY+.015,frontZ+.035,.035,.16,.035],[.105,headY+.095,frontZ+.035,.19,.035,.035],[.105,headY-.065,frontZ+.035,.19,.035,.035],[.02,headY+.015,frontZ+.035,.035,.16,.035],[.19,headY+.015,frontZ+.035,.035,.16,.035],[0,headY+.015,frontZ+.035,.055,.035,.035],[-.27,headY+.025,frontZ,.08,.035,.035],[.27,headY+.025,frontZ,.08,.035,.035]]);
+      makeGlasses('round',[[-.17,headY+.075,frontZ+.035,.09,.035,.035],[-.105,headY+.105,frontZ+.035,.08,.035,.035],[-.04,headY+.075,frontZ+.035,.06,.035,.035],[-.17,headY-.045,frontZ+.035,.09,.035,.035],[-.105,headY-.075,frontZ+.035,.08,.035,.035],[-.04,headY-.045,frontZ+.035,.06,.035,.035],[-.2,headY+.015,frontZ+.035,.035,.09,.035],[-.025,headY+.015,frontZ+.035,.035,.09,.035],[.04,headY+.075,frontZ+.035,.06,.035,.035],[.105,headY+.105,frontZ+.035,.08,.035,.035],[.17,headY+.075,frontZ+.035,.09,.035,.035],[.04,headY-.045,frontZ+.035,.06,.035,.035],[.105,headY-.075,frontZ+.035,.08,.035,.035],[.17,headY-.045,frontZ+.035,.09,.035,.035],[.025,headY+.015,frontZ+.035,.035,.035,.035],[.2,headY+.015,frontZ+.035,.035,.09,.035],[0,headY+.015,frontZ+.035,.055,.035,.035],[-.27,headY+.025,frontZ,.08,.035,.035],[.27,headY+.025,frontZ,.08,.035,.035]]);
       parts.beardStyles={};
       const beardMat=new THREE.MeshStandardMaterial({color:0x493326,roughness:.95});
       for(const [name,boxes] of Object.entries({stubble:[[0,headY-.16,frontZ+.012,.29,.07,.035]],full:[[0,headY-.19,frontZ+.015,.34,.17,.08],[-.13,headY-.105,frontZ+.01,.09,.13,.07],[.13,headY-.105,frontZ+.01,.09,.13,.07]]})){
@@ -4033,7 +4033,7 @@
       parts.hat.visible = hat !== 'none';
       parts.hat.material.color.setHex(hat === 'crown' ? 0xf0c43c : 0x263344);
       parts.hat.scale.set(hat === 'crown' ? .82 : 1, hat === 'crown' ? 1.3 : 1, hat === 'crown' ? .82 : 1);
-      if(parts.hairStyles){for(const [name,group] of Object.entries(parts.hairStyles))group.visible=(style.hairStyle||'short')===name;for(const mesh of parts.hairStyles[style.hairStyle||'short']?.children||[])mesh.material.color.setHex(Number(style.hairColor)||avatarStyleDefaults.hairColor);}
+      if(parts.hairStyles){for(const [name,group] of Object.entries(parts.hairStyles)){group.visible=(style.hairStyle||'short')===name;for(const mesh of group.children)mesh.material.color.setHex(Number(style.hairColor)||avatarStyleDefaults.hairColor);}}
       if(parts.eyeDetails)for(const mesh of parts.eyeDetails)if(mesh.material.color.getHex()!==0xf8f5e9)mesh.material.color.setHex(Number(style.eyeColor)||avatarStyleDefaults.eyeColor);
       if(parts.glassesStyles)for(const [name,group] of Object.entries(parts.glassesStyles))group.visible=(style.glasses||'none')===name;
       if(parts.beardStyles)for(const [name,group] of Object.entries(parts.beardStyles))group.visible=(style.beard||'none')===name;
