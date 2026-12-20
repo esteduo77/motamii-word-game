@@ -1973,20 +1973,24 @@
           uniform vec3 sunDirection;
           varying vec3 vDirection;
           void main() {
-            float h = clamp(normalize(vDirection).y * .5 + .5, 0.0, 1.0);
-            float gradient = smoothstep(.12, .92, h);
-            vec3 sky = mix(horizonColor, zenithColor, gradient);
             vec3 viewDirection = normalize(vDirection);
+            float elevation = clamp(viewDirection.y, -0.02, 1.0);
+            float gradient = pow(clamp(elevation, 0.0, 1.0), 0.62);
+            vec3 sky = mix(horizonColor, zenithColor, gradient);
+            float horizonBand = 1.0 - smoothstep(0.0, 0.24, abs(elevation));
+            vec3 atmosphericHaze = mix(horizonColor, vec3(0.82,0.91,0.94), 0.42);
+            sky = mix(sky, atmosphericHaze, horizonBand * 0.32);
             float sunAlignment = max(dot(viewDirection, normalize(sunDirection)), 0.0);
-            float sun = pow(sunAlignment, 30.0);
-            float halo = pow(sunAlignment, 5.0);
-            // Rayons très doux, calculés uniquement dans le dôme réservé à la vue de l'île.
+            float solarDisc = smoothstep(0.99915, 0.99975, sunAlignment);
+            float innerHalo = pow(sunAlignment, 22.0);
+            float outerHalo = pow(sunAlignment, 5.0);
             float sunAngle = acos(clamp(sunAlignment, 0.0, 1.0));
             float sunAzimuth = atan(viewDirection.z, viewDirection.x);
-            float rayPattern = pow(0.5 + 0.5 * sin(sunAzimuth * 34.0 + sunAngle * 19.0), 13.0);
-            float rayEnvelope = smoothstep(.72, .90, sunAlignment) * (1.0 - smoothstep(.965, .995, sunAlignment));
-            float softRays = rayPattern * rayEnvelope * .055;
-            sky = mix(sky, sunGlowColor, sun * .7 + halo * .12 + softRays);
+            float rayPattern = pow(0.5 + 0.5 * sin(sunAzimuth * 31.0 + sunAngle * 17.0), 16.0);
+            float rayEnvelope = smoothstep(0.68, 0.90, sunAlignment) * (1.0 - smoothstep(0.97, 0.997, sunAlignment));
+            float softRays = rayPattern * rayEnvelope * 0.035;
+            sky = mix(sky, sunGlowColor, innerHalo * 0.24 + outerHalo * 0.075 + softRays);
+            sky = mix(sky, vec3(1.0,0.97,0.88), solarDisc * 0.92);
             gl_FragColor = vec4(sky, 1.0);
           }
         `
@@ -2009,19 +2013,49 @@
       islandCloudSeed = (islandCloudSeed * 1664525 + 1013904223) >>> 0;
       return islandCloudSeed / 4294967296;
     };
-    for (let cloud = 0; cloud < 95; cloud++) {
+    // Cumulus plus lisibles : plusieurs lobes superposés, ombres froides et bords diffus.
+    for (let cloud = 0; cloud < 42; cloud++) {
       const x = islandCloudRandom() * 512;
-      const y = 28 + islandCloudRandom() * 190;
-      const rx = 8 + islandCloudRandom() * 24;
-      const ry = 3 + islandCloudRandom() * 9;
-      const gradient = islandCloudCtx.createRadialGradient(x,y,1,x,y,rx);
-      gradient.addColorStop(0,'rgba(255,255,255,.22)');
-      gradient.addColorStop(.55,'rgba(255,255,255,.11)');
-      gradient.addColorStop(1,'rgba(255,255,255,0)');
-      islandCloudCtx.fillStyle = gradient;
+      const y = 30 + islandCloudRandom() * 185;
+      const width = 24 + islandCloudRandom() * 48;
+      const height = 8 + islandCloudRandom() * 16;
+      const lobes = 4 + Math.floor(islandCloudRandom() * 5);
+      for (let lobe = 0; lobe < lobes; lobe++) {
+        const lx = x + (islandCloudRandom() - .5) * width * 1.25;
+        const ly = y + (islandCloudRandom() - .5) * height * .8;
+        const rx = width * (.22 + islandCloudRandom() * .24);
+        const ry = height * (.42 + islandCloudRandom() * .42);
+        const shade = islandCloudRandom();
+        const gradient = islandCloudCtx.createRadialGradient(lx,ly - ry*.12,1,lx,ly,rx);
+        gradient.addColorStop(0, shade > .28 ? 'rgba(255,255,255,.48)' : 'rgba(190,211,222,.30)');
+        gradient.addColorStop(.58, shade > .28 ? 'rgba(244,250,253,.30)' : 'rgba(205,222,231,.20)');
+        gradient.addColorStop(1,'rgba(255,255,255,0)');
+        islandCloudCtx.fillStyle = gradient;
+        islandCloudCtx.beginPath();
+        islandCloudCtx.ellipse(lx,ly,rx,ry,islandCloudRandom()*.16,0,Math.PI*2);
+        islandCloudCtx.fill();
+      }
+      // Base horizontale légèrement plus sombre pour donner du volume aux nuages.
+      const base = islandCloudCtx.createLinearGradient(0,y-height*.15,0,y+height);
+      base.addColorStop(0,'rgba(255,255,255,0)');
+      base.addColorStop(.55,'rgba(215,228,235,.16)');
+      base.addColorStop(1,'rgba(190,207,218,0)');
+      islandCloudCtx.fillStyle = base;
       islandCloudCtx.beginPath();
-      islandCloudCtx.ellipse(x,y,rx,ry,islandCloudRandom()*.25,0,Math.PI*2);
+      islandCloudCtx.ellipse(x,y+height*.18,width*.58,height*.42,0,0,Math.PI*2);
       islandCloudCtx.fill();
+    }
+    // Voiles de cirrus très fins, espacés pour éviter un motif répétitif.
+    for (let wisp = 0; wisp < 34; wisp++) {
+      const x = islandCloudRandom() * 512;
+      const y = islandCloudRandom() * 256;
+      const length = 28 + islandCloudRandom() * 88;
+      islandCloudCtx.strokeStyle = 'rgba(255,255,255,.10)';
+      islandCloudCtx.lineWidth = 1 + islandCloudRandom() * 2.2;
+      islandCloudCtx.beginPath();
+      islandCloudCtx.moveTo(x,y);
+      islandCloudCtx.bezierCurveTo(x+length*.28,y-5,x+length*.68,y+4,x+length,y-2);
+      islandCloudCtx.stroke();
     }
     const islandCloudTexture = new THREE.CanvasTexture(islandCloudCanvas);
     islandCloudTexture.colorSpace = THREE.SRGBColorSpace;
@@ -2148,56 +2182,69 @@
     horizonWaterCanvas.width = 512; horizonWaterCanvas.height = 512;
     const horizonWaterContext = horizonWaterCanvas.getContext('2d');
     const horizonWaterGradient = horizonWaterContext.createLinearGradient(0,0,0,512);
-    horizonWaterGradient.addColorStop(0,'#2b9fba');
-    horizonWaterGradient.addColorStop(.42,'#087b9e');
-    horizonWaterGradient.addColorStop(1,'#064766');
+    horizonWaterGradient.addColorStop(0,'#5bb5c7');
+    horizonWaterGradient.addColorStop(.12,'#278fae');
+    horizonWaterGradient.addColorStop(.42,'#087391');
+    horizonWaterGradient.addColorStop(1,'#032f50');
     horizonWaterContext.fillStyle = horizonWaterGradient;
     horizonWaterContext.fillRect(0,0,512,512);
-    for (let row = 0; row < 420; row++) {
+    // Micro-ondulations fines : elles donnent une lecture de surface sans bruit excessif.
+    for (let row = 0; row < 1150; row++) {
       const y = Math.random() * 512;
       const x = Math.random() * 512;
-      const length = 5 + Math.random() * 76;
+      const length = 4 + Math.random() * 54;
+      const depth = Math.random();
       horizonWaterContext.beginPath();
       horizonWaterContext.moveTo(x,y);
       horizonWaterContext.bezierCurveTo(
-        x + length * .22, y - 3 + Math.random() * 6,
-        x + length * .72, y - 3 + Math.random() * 6,
-        x + length, y
+        x + length*.24,y - 1 + Math.random()*2.5,
+        x + length*.72,y - 1 + Math.random()*2.5,
+        x + length,y
       );
-      const sparkle = Math.random();
-      horizonWaterContext.strokeStyle = sparkle > .91
-        ? 'rgba(255,255,255,.72)'
-        : sparkle > .66 ? 'rgba(180,239,247,.38)' : 'rgba(73,174,197,.16)';
-      horizonWaterContext.lineWidth = .35 + Math.random() * 1.5;
+      horizonWaterContext.strokeStyle = depth > .965
+        ? 'rgba(255,255,255,.76)'
+        : depth > .78 ? 'rgba(210,244,249,.30)' : 'rgba(8,58,83,.13)';
+      horizonWaterContext.lineWidth = .25 + Math.random()*.95;
       horizonWaterContext.stroke();
     }
-    // Longues rides de houle : stries souples, orientées dans plusieurs directions.
-    for (let row = 0; row < 46; row++) {
+    // Rides longues et souples, de tailles différentes, comme une houle réelle.
+    for (let row = 0; row < 125; row++) {
       const y = Math.random() * 512;
       const x = Math.random() * 512;
-      const length = 24 + Math.random() * 110;
+      const length = 22 + Math.random() * 150;
       horizonWaterContext.beginPath();
       horizonWaterContext.moveTo(x,y);
-      horizonWaterContext.quadraticCurveTo(x + length * .5,y - 5 + Math.random() * 10,x + length,y + 1);
-      horizonWaterContext.strokeStyle = 'rgba(20,103,133,.13)';
-      horizonWaterContext.lineWidth = 2 + Math.random() * 3;
+      horizonWaterContext.bezierCurveTo(x+length*.22,y-5+Math.random()*10,x+length*.72,y-4+Math.random()*8,x+length,y+1);
+      horizonWaterContext.strokeStyle = Math.random() > .5 ? 'rgba(174,229,238,.18)' : 'rgba(3,53,78,.20)';
+      horizonWaterContext.lineWidth = 1 + Math.random()*3.5;
+      horizonWaterContext.stroke();
+    }
+    // Reflets cassés du ciel, en petites touches non uniformes.
+    for (let glint = 0; glint < 115; glint++) {
+      const x = Math.random()*512, y = Math.random()*512;
+      const length = 2 + Math.random()*22;
+      horizonWaterContext.strokeStyle = 'rgba(226,249,250,' + (0.08+Math.random()*.23).toFixed(3) + ')';
+      horizonWaterContext.lineWidth = .5 + Math.random()*1.3;
+      horizonWaterContext.beginPath();
+      horizonWaterContext.moveTo(x,y);
+      horizonWaterContext.quadraticCurveTo(x+length*.5,y-1.5,x+length,y+.5);
       horizonWaterContext.stroke();
     }
     const horizonWaterTexture = new THREE.CanvasTexture(horizonWaterCanvas);
     horizonWaterTexture.colorSpace = THREE.SRGBColorSpace;
     horizonWaterTexture.wrapS = THREE.RepeatWrapping;
     horizonWaterTexture.wrapT = THREE.RepeatWrapping;
-    horizonWaterTexture.repeat.set(7,7);
+    horizonWaterTexture.repeat.set(9,9);
     const horizonSeaMaterial = new THREE.MeshPhysicalMaterial({
       color:0xffffff,
       map:horizonWaterTexture,
       bumpMap:horizonWaterTexture,
-      bumpScale:.028,
-      roughness:.14,
-      metalness:.035,
+      bumpScale:.042,
+      roughness:.23,
+      metalness:.018,
       clearcoat:1,
-      clearcoatRoughness:.075,
-      reflectivity:.82,
+      clearcoatRoughness:.12,
+      reflectivity:.72,
       side:THREE.DoubleSide
     });
     const horizonSea = new THREE.Mesh(new THREE.CircleGeometry(520, 128), horizonSeaMaterial);
