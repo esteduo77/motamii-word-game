@@ -58,7 +58,17 @@ Pour l'essayer, ouvre le dépôt sur GitHub et lance la page via un hébergement
 ## Documentation
 
 - [Architecture initiale](docs/ARCHITECTURE.md)
+- [Catalogue de blocs](docs/BLOCK_CATALOG.md)
+- [Base de données Supabase](docs/DATABASE.md) et migration `supabase/migrations/`
 
 ## État actuel
 
-**Étape 3 — premier prototype web :** première scène 3D créée dans `index.html`, pensée pour Safari sur iPad. À tester sur l'appareil et à optimiser avant d'ajouter de nouvelles fonctions.
+**Prototype web jouable (`index.html`)** : île 3D en blocs, construction, inventaire, météo réelle via les routes `api/` (`global-weather`, `storm-forecast`, `boat-weather`), bateau, compte Supabase, salons multijoueurs, monde partagé, carte des îles, amis, invitations, chat protégé (phrases rapides, filtre, signalement) et modération (sanctions, contestations).
+
+Fait dans cette passe : migration SQL complète du jeu, correction de la porte coulissante (matériau inexistant qui faisait planter la pose), signalement par liste de motifs au lieu d'une saisie libre, variable de météo déclarée explicitement, identifiant HTML dupliqué corrigé.
+
+Reste à faire :
+- appliquer la migration sur un projet Supabase de test et jouer un parcours complet à deux comptes ;
+- fournir le processus de validation de l'accord parental (`consent_status = 'approved'`) ;
+- tester et optimiser sur iPad ;
+- les ambitions de la feuille de route (moteur natif, consoles, très grande échelle) restent des étapes futures.

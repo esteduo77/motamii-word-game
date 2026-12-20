@@ -44,7 +44,7 @@
     #accountCard input { width:100%; min-height:38px; padding:8px 10px; border:1px solid #9ab5c2; border-radius:8px; background:white; color:#17364a; font:14px system-ui,sans-serif; }
     #accountCard button { min-height:36px; border:0; border-radius:8px; padding:8px 11px; background:#245d78; color:white; font:700 12px system-ui,sans-serif; touch-action:manipulation; }
     #accountCard button.secondary { background:#d8e9ef; color:#23475a; }
-    #accountActions, #recoveryActions { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
+    #accountActions, #signedInActions, #recoveryActions { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
     #sharedProfile { margin:12px 0; padding:11px; border:1px solid #b9cbd2; border-radius:10px; background:#eaf5f8; }
     #sharedProfile label { margin-top:7px; }
     #sharedProfileStatus { display:block; margin-top:7px; font-size:11px; line-height:1.4; color:#315d70; }
@@ -616,13 +616,15 @@
                 <select id="chatWordFilter"><option value="strict">Renforcé · recommandé</option><option value="standard">Standard</option></select>
                 <label for="chatRateLimit">Vitesse du chat</label>
                 <select id="chatRateLimit"><option value="2">Un message toutes les 2 secondes</option><option value="5" selected>Un message toutes les 5 secondes</option><option value="10">Un message toutes les 10 secondes</option></select>
+                <label for="chatReportReason">Motif du signalement</label>
+                <select id="chatReportReason"><option value="insult">Insultes</option><option value="harassment">Harcèlement</option><option value="spam">Spam</option><option value="personal_info">Informations personnelles</option><option value="other">Autre</option></select>
                 <button id="chatReportLast" class="chatSecondary" type="button">🚩 Signaler le dernier message</button>
                 <span id="gameChatStatus" role="status">Filtre actif · évite de partager tes informations personnelles.</span>
               </section>
               <button id="leaveRoom" type="button" class="secondary" style="margin-top:7px;width:100%">Quitter le salon</button>
             </div>
           </div>
-          <div id="accountActions"><button id="signOut" class="secondary" type="button">Se déconnecter</button><button id="closeSignedIn" class="secondary" type="button">Fermer</button></div>
+          <div id="signedInActions"><button id="signOut" class="secondary" type="button">Se déconnecter</button><button id="closeSignedIn" class="secondary" type="button">Fermer</button></div>
         </div>
         <span id="accountMessage" aria-live="polite">Connecte-toi pour retrouver ton compte Motamii.</span>
       </section>
@@ -705,6 +707,8 @@
     let islandCloudTimer = 0;
     let worldIslandDirectoryTimer = 0;
     let islandCloudSaveInFlight = false;
+    // Déclarée explicitement : l'élément de météo mondiale est assigné plus bas (évite de dépendre d'une variable globale implicite).
+    let globalWeatherUpdated = null;
     let islandCloudSavePending = false;
     let islandCloudSavePromise = null;
     let worldSyncTimer = null;
@@ -1665,11 +1669,13 @@
     document.getElementById('sendFreeChat').addEventListener('click', sendFreeChat);
     document.getElementById('chatReportLast').addEventListener('click', async () => {
       if (!chatLastIncoming || !motamiiUser) { chatStatus.textContent = 'Aucun message à signaler.'; return; }
-      const reason = prompt('Motif : insultes, harcèlement, spam, informations personnelles ou autre ?');
-      const allowed = ['insultes','harcèlement','spam','informations personnelles','autre'];
-      if (!reason || !allowed.includes(reason.toLowerCase())) { chatStatus.textContent = 'Signalement annulé.'; return; }
-      const map = {'insultes':'insult','harcèlement':'harassment','spam':'spam','informations personnelles':'personal_info','autre':'other'};
-      const { error } = await supabase.from('motamii_chat_reports').insert({reporter_id:motamiiUser.id,reported_user_id:chatLastIncoming.userId,room_id:activeRoom?.room_id || null,reason:map[reason.toLowerCase()],excerpt:chatLastIncoming.body.slice(0,180)});
+      // Motif choisi dans une liste (plus de saisie libre : fiable sur iPad et pour les jeunes joueurs).
+      const reason = document.getElementById('chatReportReason').value;
+      if (!['insult','harassment','spam','personal_info','other'].includes(reason)) { chatStatus.textContent = 'Choisis un motif de signalement.'; return; }
+      const reportButton = document.getElementById('chatReportLast');
+      reportButton.disabled = true;
+      const { error } = await supabase.from('motamii_chat_reports').insert({reporter_id:motamiiUser.id,reported_user_id:chatLastIncoming.userId,room_id:activeRoom?.room_id || null,reason,excerpt:chatLastIncoming.body.slice(0,180)});
+      reportButton.disabled = false;
       chatStatus.textContent = error ? 'Signalement impossible : ' + error.message : 'Merci, le signalement a été enregistré.';
     });
     function openRoomPlayerCard(player) {
@@ -7874,7 +7880,7 @@
         block(door, .52, .78, 0, .12, 1.56, .18, wood);
         block(door, 0, 1.50, 0, 1.16, .12, .18, wood);
         const panel = new THREE.Group(); panel.position.set(-.45, .05, .08); door.add(panel);
-        block(panel, .45, .70, 0, .88, 1.36, .10, doorWood);
+        block(panel, .45, .70, 0, .88, 1.36, .10, workedWood);
         const windowPane = new THREE.Mesh(new THREE.BoxGeometry(.48, .42, .025), glass);
         windowPane.position.set(.45, .88, .065); panel.add(windowPane);
         door.userData.electricDoor = true; door.userData.doorPanel = panel;
