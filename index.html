@@ -5324,7 +5324,6 @@
       if(!savedTreeStart && !matureAtStart){try{localStorage.setItem(treeGrowthKey,String(g.userData.growthStartedAt));}catch{}}
       g.scale.setScalar(matureAtStart ? 1 : .35);
       g.traverse(part=>{if(part.userData.treeGrowthPart)part.visible=!!matureAtStart;});
-      placedBlocks.push(g);
       windAffectedObjects.push({ group:g, strength:species==='palm'?.75:1.0, phase:x * .7 + z * .4 });
     }
     // Affleurements rocheux naturels, indépendants de la grille de construction.
@@ -6196,6 +6195,8 @@
     const buildMaterials = { grass, soil, stone, water, wood, workedWood, firedBrick, ceramicBlock, concrete, plasterBlock, compositeBlock, tileBlock, sand, glass, brickBlock, marble, metalBlock, copperBlock, ironBlock, goldBlock, ironOre, coalBlock, crystalBlock, basalt, obsidian, sandstone, clayBlock, iceBlock, tintedGlass, darkWood, lightPlank, glassBlue, glassGreen, glassAmber, glassPurple, glassWhite, wideWindow: glass, roundWindow: glass, shutterWindow: glass, doubleDoor: wood, glassDoor: glass, slidingDoor: glass, arch: marble, flowerBox: wood, lantern: metalBlock, spiralStairs: wood, balcony: wood, railing: metalBlock, chimney: brickBlock, roofRidge: brickBlock, roofTile: brickBlock, stairs: wood, slab: concrete, ramp: sandstone, roof: brickBlock, column: marble, plank: wood, brick: concrete, tilled, wheat: cropGreen, tomato: tomatoRed, pumpkin: pumpkinOrange, sugarcane: cropGreen, carrot: carrotOrange };
     // Les portes et fenêtres sont assemblées avec des pièces en blocs.
     const placedBlocks = [];
+    // Enregistrer les arbres déjà créés avant l'initialisation de placedBlocks.
+    for (const object of island.children.filter(child => child.userData?.treeResource)) placedBlocks.push(object);
     function createPlacedObjectSaveId() {
       return globalThis.crypto?.randomUUID?.() || ('obj-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
     }
