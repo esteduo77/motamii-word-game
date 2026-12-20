@@ -4440,6 +4440,42 @@
       wetSand.castShadow = false;
       wetSand.receiveShadow = true;
       detail.add(wetSand);
+
+      // Petits galets et touches de mousse mêlés au sable pour casser
+      // la séparation trop nette entre le sol végétal et le rivage.
+      const coastalStoneMaterials = [
+        new THREE.MeshStandardMaterial({ color:0x777b76, roughness:.98 }),
+        new THREE.MeshStandardMaterial({ color:0xa09178, roughness:.96 }),
+        new THREE.MeshStandardMaterial({ color:0x596c43, roughness:1 })
+      ];
+      const coastalStoneGeometry = new THREE.IcosahedronGeometry(.095, 0);
+      const coastalStones = coastalStoneMaterials.map(material =>
+        new THREE.InstancedMesh(coastalStoneGeometry, material, 24)
+      );
+      const coastalCounts = [0, 0, 0];
+      for (let i = 0; i < 72; i++) {
+        const side = i % 4;
+        const along = (rand() - .5) * (side < 2 ? 14.1 : 12.1);
+        const inward = .12 + rand() * .72;
+        const x = side < 2 ? (side === 0 ? -1 : 1) * (7.55 - inward) : along;
+        const z = side >= 2 ? (side === 2 ? -1 : 1) * (6.55 - inward) : along * .82;
+        const kind = rand() > .76 ? 2 : Math.floor(rand() * 2);
+        const mesh = coastalStones[kind];
+        const slot = coastalCounts[kind]++;
+        dummy.position.set(x, .215 + rand() * .018, z);
+        dummy.rotation.set(rand() * .8, rand() * Math.PI * 2, rand() * .8);
+        const size = .32 + rand() * .78;
+        dummy.scale.set(size, size * (.42 + rand() * .34), size * (.65 + rand() * .55));
+        dummy.updateMatrix();
+        mesh.setMatrixAt(slot, dummy.matrix);
+      }
+      coastalStones.forEach((mesh, i) => {
+        mesh.count = coastalCounts[i];
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        detail.add(mesh);
+      });
       return detail;
     }
     createIslandGroundDetail();
