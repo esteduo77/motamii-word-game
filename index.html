@@ -432,6 +432,9 @@
         <div class="wardrobeGroup"><strong>Gants</strong><div class="wardrobeChoices">
           <button type="button" data-avatar-option="gloves" data-avatar-value="none">Aucun</button><button type="button" data-avatar-option="gloves" data-avatar-value="gloves">Gants</button>
         </div></div>
+        <div class="wardrobeGroup"><strong>Expression du visage</strong><div class="wardrobeChoices">
+          <button type="button" data-avatar-option="expression" data-avatar-value="neutral">Neutre</button><button type="button" data-avatar-option="expression" data-avatar-value="happy">Joyeux</button><button type="button" data-avatar-option="expression" data-avatar-value="surprised">Surpris</button><button type="button" data-avatar-option="expression" data-avatar-value="sad">Triste</button><button type="button" data-avatar-option="expression" data-avatar-value="angry">Fâché</button><button type="button" data-avatar-option="expression" data-avatar-value="sleepy">Endormi</button><button type="button" data-avatar-option="expression" data-avatar-value="wink">Clin d'œil</button>
+        </div></div>
         <div class="wardrobeGroup"><strong>Coiffure</strong><div class="wardrobeChoices">
           <button type="button" data-avatar-option="hairStyle" data-avatar-value="short">Courte</button><button type="button" data-avatar-option="hairStyle" data-avatar-value="long">Longue</button><button type="button" data-avatar-option="hairStyle" data-avatar-value="curly">Bouclée</button><button type="button" data-avatar-option="hairStyle" data-avatar-value="bun">Chignon</button><button type="button" data-avatar-option="hairStyle" data-avatar-value="braids">Tresses</button>
         </div></div>
@@ -629,7 +632,7 @@
     // Constante partagée définie avant la création des arbres et de l'écosystème.
     const REAL_DAY_SECONDS = 24 * 60 * 60;
     // Style avatar disponible dès le démarrage, y compris pendant le chargement du compte.
-    const avatarStyleDefaults = { skin:0xf0bd91, shirt:0x5c75d6, pants:0x34445e, hat:'none', hairStyle:'short', hairColor:0x3a2a20, eyeColor:0x263f75, glasses:'none', beard:'none', topStyle:'hoodie', bottomStyle:'cargo', shoeStyle:'sneakers', backpack:'none', neckwear:'none', gloves:'none' };
+    const avatarStyleDefaults = { skin:0xf0bd91, shirt:0x5c75d6, pants:0x34445e, hat:'none', hairStyle:'short', hairColor:0x3a2a20, eyeColor:0x263f75, glasses:'none', beard:'none', topStyle:'hoodie', bottomStyle:'cargo', shoeStyle:'sneakers', backpack:'none', neckwear:'none', gloves:'none', expression:'neutral' };
     let avatarStyle = { ...avatarStyleDefaults };
     try { const savedAvatarStyle = JSON.parse(localStorage.getItem('motamii-avatar-style-v1') || 'null'); if (savedAvatarStyle) avatarStyle = { ...avatarStyle, ...savedAvatarStyle }; } catch {}
     // Diagnostic de démarrage indépendant du moteur 3D (utile si l'import Three.js échoue).
@@ -4099,6 +4102,54 @@
       makeWearable('gloves','gloves',[
         [-.39,shirtY-.18,0,.22,.2,.25],[.39,shirtY-.18,0,.22,.2,.25],[-.39,shirtY-.28,.035,.2,.08,.27],[.39,shirtY-.28,.035,.2,.08,.27]
       ],0x4b5360);
+      // Expressions faciales composées de petits cubes, partagées par l'avatar local et distant.
+      parts.expressionStyles={};
+      const faceDark=new THREE.MeshStandardMaterial({color:0x202a32,roughness:.82});
+      const faceWhite=new THREE.MeshStandardMaterial({color:0xf8f5e9,roughness:.82});
+      const faceWarm=new THREE.MeshStandardMaterial({color:0x9b514d,roughness:.88});
+      const makeExpression=(name,boxes)=>{
+        const group=new THREE.Group();
+        for(const [x,y,z,w,h,d,kind='dark',rot=0] of boxes){
+          const material=kind==='white'?faceWhite:kind==='warm'?faceWarm:faceDark;
+          const mesh=block(group,x,y,z,w,h,d,material,false); mesh.rotation.z=rot;
+        }
+        avatar.add(group); parts.expressionStyles[name]=group;
+      };
+      makeExpression('happy',[
+        [-.105,headY+.01,frontZ+.075,.105,.085,.035,'white'],[.105,headY+.01,frontZ+.075,.105,.085,.035,'white'],
+        [-.105,headY+.01,frontZ+.098,.045,.06,.02,'dark'],[.105,headY+.01,frontZ+.098,.045,.06,.02,'dark'],
+        [0,headY-.095,frontZ+.078,.19,.075,.035,'warm'],[0,headY-.12,frontZ+.099,.11,.025,.018,'white'],
+        [-.105,headY+.105,frontZ+.065,.12,.025,.025,'dark',-.12],[.105,headY+.105,frontZ+.065,.12,.025,.025,'dark',.12]
+      ]);
+      makeExpression('surprised',[
+        [-.105,headY+.015,frontZ+.075,.105,.12,.035,'white'],[.105,headY+.015,frontZ+.075,.105,.12,.035,'white'],
+        [-.105,headY+.015,frontZ+.098,.045,.075,.02,'dark'],[.105,headY+.015,frontZ+.098,.045,.075,.02,'dark'],
+        [0,headY-.105,frontZ+.075,.09,.12,.035,'warm'],
+        [-.105,headY+.12,frontZ+.065,.12,.025,.025,'dark',-.05],[.105,headY+.12,frontZ+.065,.12,.025,.025,'dark',.05]
+      ]);
+      makeExpression('sad',[
+        [-.105,headY+.01,frontZ+.075,.105,.085,.035,'white'],[.105,headY+.01,frontZ+.075,.105,.085,.035,'white'],
+        [-.105,headY+.01,frontZ+.098,.045,.06,.02,'dark'],[.105,headY+.01,frontZ+.098,.045,.06,.02,'dark'],
+        [0,headY-.105,frontZ+.078,.13,.025,.03,'warm'],
+        [-.105,headY+.11,frontZ+.065,.13,.025,.025,'dark',.24],[.105,headY+.11,frontZ+.065,.13,.025,.025,'dark',-.24]
+      ]);
+      makeExpression('angry',[
+        [-.105,headY+.005,frontZ+.075,.105,.08,.035,'white'],[.105,headY+.005,frontZ+.075,.105,.08,.035,'white'],
+        [-.105,headY+.005,frontZ+.098,.045,.055,.02,'dark'],[.105,headY+.005,frontZ+.098,.045,.055,.02,'dark'],
+        [0,headY-.105,frontZ+.078,.14,.025,.03,'warm'],
+        [-.105,headY+.105,frontZ+.065,.14,.035,.025,'dark',.28],[.105,headY+.105,frontZ+.065,.14,.035,.025,'dark',-.28]
+      ]);
+      makeExpression('sleepy',[
+        [-.105,headY+.015,frontZ+.08,.13,.025,.035,'dark'],[.105,headY+.015,frontZ+.08,.13,.025,.035,'dark'],
+        [-.105,headY+.075,frontZ+.065,.12,.025,.025,'dark',-.08],[.105,headY+.075,frontZ+.065,.12,.025,.025,'dark',.08],
+        [0,headY-.105,frontZ+.078,.11,.025,.03,'warm']
+      ]);
+      makeExpression('wink',[
+        [-.105,headY+.01,frontZ+.075,.105,.085,.035,'white'],[-.105,headY+.01,frontZ+.098,.045,.06,.02,'dark'],
+        [.105,headY+.015,frontZ+.08,.13,.025,.035,'dark'],
+        [0,headY-.095,frontZ+.078,.18,.045,.03,'warm'],
+        [-.105,headY+.105,frontZ+.065,.12,.025,.025,'dark',-.08],[.105,headY+.105,frontZ+.065,.12,.025,.025,'dark',.08]
+      ]);
       parts.eyeDetails=[];
       const white=new THREE.MeshStandardMaterial({color:0xf8f5e9,roughness:.8});
       const iris=new THREE.MeshStandardMaterial({color:avatarStyleDefaults.eyeColor,roughness:.65});
@@ -4126,6 +4177,11 @@
         for(const [name,group] of Object.entries(parts.outfitStyles.tops||{})){group.visible=(style.topStyle||'hoodie')===name;for(const mesh of group.children)mesh.material.color.setHex(name==='jacket'?0x263344:Number(style.shirt)||avatarStyleDefaults.shirt);}
         for(const [name,group] of Object.entries(parts.outfitStyles.bottoms||{})){group.visible=(style.bottomStyle||'cargo')===name;for(const mesh of group.children)mesh.material.color.setHex(name==='sport'?0xe5b83f:name==='jeans'?0x6d8fb5:Number(style.pants)||avatarStyleDefaults.pants);}
         for(const [name,group] of Object.entries(parts.outfitStyles.shoes||{}))group.visible=(style.shoeStyle||'sneakers')===name;
+      }
+      if(parts.expressionStyles){
+        const expression=style.expression||'neutral';
+        for(const [name,group] of Object.entries(parts.expressionStyles))group.visible=expression===name;
+        if(parts.eyeDetails)for(const mesh of parts.eyeDetails)mesh.visible=expression==='neutral';
       }
       if(parts.wearableStyles){
         for(const [name,group] of Object.entries(parts.wearableStyles.backpacks||{}))group.visible=(style.backpack||'none')===name;
