@@ -4128,6 +4128,77 @@
     block(island, 0, -.88, 0, 11.8, .62, 10.2, soil);
     block(island, 0, -.38, 0, 14.5, .52, 12.2, soil);
     block(island, 0, 0.08, 0, 15.4, 0.22, 13.4, grass);
+
+    // Habillage naturel du sol de l'île : détails décoratifs hors grille,
+    // sans modifier les volumes cubiques ni les surfaces constructibles.
+    function createIslandGroundDetail() {
+      const detail = new THREE.Group();
+      detail.name = 'MotamiiIslandGroundDetail';
+      island.add(detail);
+      let seed = 739391;
+      const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+      const bladeMaterials = [
+        new THREE.MeshStandardMaterial({ color: 0x477b36, roughness: 1 }),
+        new THREE.MeshStandardMaterial({ color: 0x67964a, roughness: 1 }),
+        new THREE.MeshStandardMaterial({ color: 0x8aa95a, roughness: 1 })
+      ];
+      const bladeGeometry = new THREE.ConeGeometry(0.026, 0.22, 3, 1);
+      bladeGeometry.translate(0, 0.11, 0);
+      const bladeCount = 210;
+      const blades = bladeMaterials.map(material => new THREE.InstancedMesh(bladeGeometry, material, bladeCount));
+      const dummy = new THREE.Object3D();
+      let counts = [0, 0, 0];
+      for (let i = 0; i < bladeCount; i++) {
+        const x = (rand() - .5) * 14.7;
+        const z = (rand() - .5) * 12.7;
+        // Préserver une zone centrale dégagée pour la construction.
+        if (Math.abs(x) < 2.1 && Math.abs(z) < 1.8) continue;
+        const kind = Math.floor(rand() * bladeMaterials.length);
+        dummy.position.set(x, .205, z);
+        dummy.rotation.set((rand() - .5) * .18, rand() * Math.PI * 2, (rand() - .5) * .2);
+        const scale = .55 + rand() * .85;
+        dummy.scale.set(scale, scale, scale);
+        dummy.updateMatrix();
+        blades[kind].setMatrixAt(counts[kind]++, dummy.matrix);
+      }
+      blades.forEach((mesh, i) => {
+        mesh.count = counts[i];
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        detail.add(mesh);
+      });
+
+      const pebbleMaterials = [
+        new THREE.MeshStandardMaterial({ color: 0x777d7d, roughness: .96 }),
+        new THREE.MeshStandardMaterial({ color: 0x9a927f, roughness: .98 })
+      ];
+      const pebbleGeometry = new THREE.IcosahedronGeometry(0.075, 0);
+      const pebbles = pebbleMaterials.map(material => new THREE.InstancedMesh(pebbleGeometry, material, 34));
+      let pebbleCounts = [0, 0];
+      for (let i = 0; i < 34; i++) {
+        const x = (rand() - .5) * 14.4;
+        const z = (rand() - .5) * 12.4;
+        if (Math.abs(x) < 2.4 && Math.abs(z) < 2.0) continue;
+        const kind = i % 2;
+        dummy.position.set(x, .205, z);
+        dummy.rotation.set(rand() * .8, rand() * Math.PI, rand() * .8);
+        const size = .45 + rand() * .9;
+        dummy.scale.set(size, size * (.55 + rand() * .3), size * (.7 + rand() * .5));
+        dummy.updateMatrix();
+        pebbles[kind].setMatrixAt(pebbleCounts[kind]++, dummy.matrix);
+      }
+      pebbles.forEach((mesh, i) => {
+        mesh.count = pebbleCounts[i];
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        detail.add(mesh);
+      });
+      return detail;
+    }
+    createIslandGroundDetail();
     function addIslandExpansionRing(level) {
       const ring = new THREE.Group();
       ring.name = 'MotamiiIslandExpansion_' + level;
