@@ -4427,9 +4427,9 @@
       // Transitions organiques herbe/sable/mousse près des bords,
       // sous forme de fines décorations de surface, jamais de blocs de construction.
       const patchMaterials = [
-        new THREE.MeshStandardMaterial({ color: 0xb99a68, roughness: 1 }),
+        new THREE.MeshStandardMaterial({ color: 0x477b36, roughness: 1 }),
         new THREE.MeshStandardMaterial({ color: 0x536d3d, roughness: 1 }),
-        new THREE.MeshStandardMaterial({ color: 0x8c8066, roughness: 1 })
+        new THREE.MeshStandardMaterial({ color: 0x5d8245, roughness: 1 })
       ];
       const patchGeometry = new THREE.CircleGeometry(1, 9);
       const patchPos = patchGeometry.attributes.position;
@@ -4463,39 +4463,13 @@
         mesh.material.side = THREE.DoubleSide;
         detail.add(mesh);
       });
-      // Liseré de sable humide sur le pourtour : détail décoratif posé
-      // sur la surface existante, sans toucher au plateau rectangulaire ni à la grille.
-      const wetSandMaterial = new THREE.MeshStandardMaterial({
-        color:0x887653, roughness:.94, metalness:0, side:THREE.DoubleSide
-      });
-      const wetSandGeometry = new THREE.CircleGeometry(1, 10);
-      wetSandGeometry.rotateX(-Math.PI / 2);
-      const wetSand = new THREE.InstancedMesh(wetSandGeometry, wetSandMaterial, 36);
-      let wetSandCount = 0;
-      for (let i = 0; i < 36; i++) {
-        const side = i % 4;
-        const t = (Math.floor(i / 4) + rand() * .8) / 9;
-        const along = (t - .5) * (side < 2 ? 12.6 : 14.6);
-        const inward = .18 + rand() * .42;
-        const x = side < 2 ? (side === 0 ? -1 : 1) * (7.48 - inward) : along;
-        const z = side >= 2 ? (side === 2 ? -1 : 1) * (6.48 - inward) : along * .82;
-        dummy.position.set(x, .203, z);
-        dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-        dummy.scale.set(.34 + rand() * .42, 1, .16 + rand() * .18);
-        dummy.updateMatrix();
-        wetSand.setMatrixAt(wetSandCount++, dummy.matrix);
-      }
-      wetSand.count = wetSandCount;
-      wetSand.instanceMatrix.needsUpdate = true;
-      wetSand.castShadow = false;
-      wetSand.receiveShadow = true;
-      detail.add(wetSand);
+      // Les anciennes taches de sable brun du rivage ont été retirées.
 
       // Petits galets et touches de mousse mêlés au sable pour casser
       // la séparation trop nette entre le sol végétal et le rivage.
       const coastalStoneMaterials = [
         new THREE.MeshStandardMaterial({ color:0x777b76, roughness:.98 }),
-        new THREE.MeshStandardMaterial({ color:0xa09178, roughness:.96 }),
+        new THREE.MeshStandardMaterial({ color:0x687b61, roughness:.96 }),
         new THREE.MeshStandardMaterial({ color:0x596c43, roughness:1 })
       ];
       const coastalStoneGeometry = new THREE.IcosahedronGeometry(.095, 0);
@@ -5098,10 +5072,6 @@
       for(let chip=0;chip<4;chip++){const angle=chip*Math.PI*.5+seed*.3,radius=(.48+fract(chip+12)*.18)*scale;const shard=new THREE.Mesh(new THREE.TetrahedronGeometry(.12*scale),chip%2?rockMaterial:darkMaterial);shard.position.set(Math.cos(angle)*radius,.09*scale,Math.sin(angle)*radius);shard.rotation.set(fract(chip+20),angle,fract(chip+24));shard.castShadow=true;outcrop.add(shard);}
       outcrop.userData.naturalRockOutcrop=true;return outcrop;
     }
-    createNaturalRockOutcrop(-6.55,-5.45,2,.82);
-    createNaturalRockOutcrop(6.55,5.35,5,.78);
-    createNaturalRockOutcrop(-6.6,5.25,8,.66);
-    createNaturalRockOutcrop(6.55,-5.35,11,.72);
     tree(-4.8, -3.4, .9, 'oak'); tree(4.7, 3.4, 1.05, 'pine'); tree(5.1, -3.7, .75, 'palm');
     for (const [x,z] of [[-5,1],[-3,4],[3,-4],[5,0],[-1,4],[2,4]]) {
       block(island, x, .38, z, .18, .34, .18, leaf, false);
