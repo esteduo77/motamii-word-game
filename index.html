@@ -2007,9 +2007,8 @@
     motamiiIslandHighCloudLayer.renderOrder = -98;
     motamiiIslandHighCloudLayer.frustumCulled = false;
     scene.add(motamiiIslandHighCloudLayer);
-    motamiiIslandSkyDome.visible = !spaceView;
-    motamiiIslandCloudLayer.visible = !spaceView;
-    motamiiIslandHighCloudLayer.visible = !spaceView;
+    // Les éléments du ciel de l'île sont visibles par défaut.
+    // Leur visibilité est pilotée après l'initialisation de spaceView.
 
     const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 500);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -5106,6 +5105,10 @@
       weatherElapsed = 0; nextWeatherChange = 75 + Math.random() * 105;
       updateWeatherDisplay();
     }
+    function skyMoodColorForHaze(weather) {
+      const colors = { clair:0xa9d0d5, vent:0xb8c9ca, nuageux:0xaebdc2, pluie:0x9baeb5, neige:0xc4d4d9, orage:0x788791 };
+      return colors[weather] || colors.clair;
+    }
     function updateWeatherDisplay() {
       const region = climateRegions[activeRegion];
       const weather = liveWeather ? liveWeather.type : region.sequence[weatherIndex];
@@ -5117,9 +5120,11 @@
       weatherParticles.visible = weather === 'pluie' || weather === 'neige' || weather === 'vent' || weather === 'orage';
       weatherMaterial.opacity = weather === 'vent' ? .42 : .8;
       sun.userData.weatherDimmer = weather === 'nuageux' || weather === 'pluie' || weather === 'orage' || weather === 'neige' ? .62 : 1;
+      // Valeurs météo partagées entre le brouillard de l'île et les couches du ciel.
+      // Elles sont calculées hors du bloc conditionnel pour éviter une erreur de portée.
+      const cloudCover = liveWeather ? liveWeather.cloudCover : (weather === 'nuageux' ? .72 : weather === 'pluie' || weather === 'orage' ? .92 : weather === 'neige' ? .68 : .18);
+      const rainIntensity = liveWeather ? Math.min(1, liveWeather.precipitation / 5) : (weather === 'pluie' || weather === 'orage' ? .7 : 0);
       if (!spaceView) {
-        const cloudCover = liveWeather ? liveWeather.cloudCover : (weather === 'nuageux' ? .72 : weather === 'pluie' || weather === 'orage' ? .92 : weather === 'neige' ? .68 : .18);
-        const rainIntensity = liveWeather ? Math.min(1, liveWeather.precipitation / 5) : (weather === 'pluie' || weather === 'orage' ? .7 : 0);
         // Le ciel suit la condition observée : pluie = gris couvert même si le cumul instantané vaut 0 mm.
         const greySky = weather === 'orage' ? 0x46515f :
           weather === 'pluie' ? 0x788692 :
@@ -5128,10 +5133,13 @@
           weather === 'vent' ? 0xb9c5cb : 0x9bd9ef;
         const skyBlend = THREE.MathUtils.clamp((cloudCover - .12) * .78 + rainIntensity * .32, 0, .88);
         const skyColor = new THREE.Color(0x9bd9ef).lerp(new THREE.Color(greySky), Math.max(skyBlend, weather === 'pluie' ? .68 : weather === 'orage' ? .88 : 0));
-        scene.fog.color.copy(skyColor);
+        // Brume atmosphérique progressive à l'horizon marin, renforcée par pluie et humidité.
+        const horizonHaze = THREE.MathUtils.clamp(.12 + cloudCover * .18 + rainIntensity * .24, .12, .48);
+        const atmosphericColor = skyColor.clone().lerp(new THREE.Color(skyMoodColorForHaze(weather)), horizonHaze);
+        scene.fog.color.copy(atmosphericColor);
         scene.background.copy(skyColor);
-        scene.fog.near = 85 - cloudCover * 22 - rainIntensity * 18;
-        scene.fog.far = 230 - cloudCover * 65 - rainIntensity * 55;
+        scene.fog.near = 92 - cloudCover * 24 - rainIntensity * 20;
+        scene.fog.far = 245 - cloudCover * 72 - rainIntensity * 62;
         weatherMaterial.opacity = weather === 'vent' ? .42 : weather === 'pluie' ? .55 + rainIntensity * .4 : .8;
       }
       const stormClouds = weather === 'orage';
