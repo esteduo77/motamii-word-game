@@ -6324,7 +6324,7 @@
     activityActions.id = 'shoreActivityActions';
     activityActions.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:5px 0 8px;padding:7px;border-radius:9px;background:#dcecf2;';
     const fishButton = document.createElement('button'); fishButton.type='button'; fishButton.textContent='🎣 Pêcher';
-    const parcelButton = document.createElement('button'); parcelButton.type='button'; parcelButton.textContent='📦 Récupérer un colis';
+    const parcelButton = document.createElement('button'); parcelButton.type='button'; parcelButton.textContent='🪵📦 Ramasser'; parcelButton.title='Ramasser le bois flotté ou récupérer un colis';
     activityActions.append(fishButton,parcelButton); interactionActions.appendChild(activityActions);
     let fishingCooldown = 0, parcelSpawnTimer = 8;
     const driftingParcels = [];
@@ -6343,13 +6343,33 @@
       island.add(crate); driftingParcels.push(crate);
     }
     parcelButton.addEventListener('click',()=>{
-      let nearest=null,nearestDistance=Infinity;
-      for(const crate of driftingParcels){const d=Math.hypot(crate.position.x-player.position.x,crate.position.z-player.position.z);if(d<nearestDistance){nearest=crate;nearestDistance=d;}}
-      if(!nearest||nearestDistance>3.2){buildStatus.textContent='Aucun colis à portée : surveille les vagues près du rivage.';return;}
+      let nearest=null,nearestKind=null,nearestDistance=Infinity;
+      for(const crate of driftingParcels){
+        const d=Math.hypot(crate.position.x-player.position.x,crate.position.z-player.position.z);
+        if(d<nearestDistance){nearest=crate;nearestKind='parcel';nearestDistance=d;}
+      }
+      for(const log of placedBlocks){
+        if(!log.userData?.driftwoodResource) continue;
+        const d=Math.hypot(log.position.x-player.position.x,log.position.z-player.position.z);
+        if(d<nearestDistance){nearest=log;nearestKind='driftwood';nearestDistance=d;}
+      }
+      if(!nearest||nearestDistance>3.2){
+        buildStatus.textContent='Rien à ramasser à proximité : cherche un bois flotté sur le rivage ou un colis sur les vagues.';
+        return;
+      }
+      if(nearestKind==='driftwood'){
+        island.remove(nearest);
+        const index=placedBlocks.indexOf(nearest); if(index>=0) placedBlocks.splice(index,1);
+        inventory.driftwood=(inventory.driftwood||0)+1;
+        updateInventory(); buildStatus.textContent='Bois flotté ramassé : +1. Il sert à fabriquer du bois ou une pousse d’arbre.';
+        saveProgress(); scheduleRoomWorldSync();
+        return;
+      }
       island.remove(nearest); driftingParcels.splice(driftingParcels.indexOf(nearest),1);
       inventory.parcel=(inventory.parcel||0)+1;
       const reward=['wood','driftwood','sand','plank'][Math.floor(Math.random()*4)]; inventory[reward]=(inventory[reward]||0)+1;
       updateInventory(); buildStatus.textContent='Colis récupéré ! +1 colis et +1 '+(cropNames[reward]||reward)+'.';
+      saveProgress();
     });
     const fishingSpecies = {
       north: [{key:'trout',name:'Truite',seasons:['printemps','automne'],weight:5},{key:'crab',name:'Crabe',seasons:['été','automne'],weight:3},{key:'sardine',name:'Sardine',seasons:['été','printemps'],weight:2}],
@@ -6639,7 +6659,7 @@
       };
       if (remotePlayer) addAction('👤 Voir la fiche du joueur', 'playerProfile');
       if (driftingParcels.includes(target)) addAction('📦 Récupérer ce colis', 'collectParcel');
-      if (data.driftwoodResource) addAction('🪵 Ramasser le bois flotté', 'collectDriftwood');
+      // Le bois flotté se ramasse avec le bouton commun du rivage.
       if (data.treeResource) addAction('🪓 Couper l’arbre · récupérer 5 bois', 'harvestTree');
       if (data.islandAnimal) addAction('🥕 Nourrir (blé, carotte ou tomate)', 'feedAnimal');
       if (data.islandAnimal && data.animalStage==='adult') addAction('🐣 Faire un bébé (avec un partenaire)', 'reproduce');
