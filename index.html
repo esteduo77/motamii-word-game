@@ -1957,7 +1957,8 @@
           zenithColor: { value: new THREE.Color(0x397da9) },
           horizonColor: { value: new THREE.Color(0xc5e2e8) },
           sunGlowColor: { value: new THREE.Color(0xffd9a1) },
-          sunDirection: { value: new THREE.Vector3(-.35,.72,-.6).normalize() }
+          sunDirection: { value: new THREE.Vector3(-.35,.72,-.6).normalize() },
+          sunVisibility: { value: 1 }
         },
         vertexShader: `
           varying vec3 vDirection;
@@ -1971,6 +1972,7 @@
           uniform vec3 horizonColor;
           uniform vec3 sunGlowColor;
           uniform vec3 sunDirection;
+          uniform float sunVisibility;
           varying vec3 vDirection;
           void main() {
             vec3 viewDirection = normalize(vDirection);
@@ -1989,8 +1991,9 @@
             float rayPattern = pow(0.5 + 0.5 * sin(sunAzimuth * 31.0 + sunAngle * 17.0), 16.0);
             float rayEnvelope = smoothstep(0.68, 0.90, sunAlignment) * (1.0 - smoothstep(0.97, 0.997, sunAlignment));
             float softRays = rayPattern * rayEnvelope * 0.035;
-            sky = mix(sky, sunGlowColor, innerHalo * 0.24 + outerHalo * 0.075 + softRays);
-            sky = mix(sky, vec3(1.0,0.97,0.88), solarDisc * 0.92);
+            float solarVisibility = clamp(sunVisibility, 0.0, 1.0);
+            sky = mix(sky, sunGlowColor, (innerHalo * 0.24 + outerHalo * 0.075 + softRays) * solarVisibility);
+            sky = mix(sky, vec3(1.0,0.97,0.88), solarDisc * 0.92 * solarVisibility);
             gl_FragColor = vec4(sky, 1.0);
           }
         `
@@ -8932,6 +8935,43 @@
           frameWeather === 'nuageux' ? 0xaebdc2 : 0xa9d0d5);
         const fogTarget = skyColor.clone().lerp(horizonHazeColor, horizonHazeAmount);
         scene.fog.color.lerp(fogTarget, skyBlendSpeed);
+
+        // Cycle photoréaliste du ciel de l'île : nuit, aube, journée et crépuscule.
+        // Cette couche ne s'exécute qu'en vue île et ne modifie aucun rendu météo planétaire.
+        const twilightAmount = 1 - THREE.MathUtils.smoothstep(Math.abs(sunHeight), .018, .27);
+        const nightZenith = new THREE.Color(0x071226);
+        const dayZenith = new THREE.Color(0x397da9);
+        const twilightZenith = new THREE.Color(0x4b587c);
+        const nightHorizon = new THREE.Color(0x17263d);
+        const dayHorizon = new THREE.Color(0xc5e2e8);
+        const twilightHorizon = new THREE.Color(0xf0a16f);
+        const nightGlow = new THREE.Color(0x65749b);
+        const dayGlow = new THREE.Color(0xffd9a1);
+        const twilightGlow = new THREE.Color(0xff9a5c);
+        const islandZenithTarget = nightZenith.clone().lerp(dayZenith, daylight)
+          .lerp(twilightZenith, twilightAmount * .82)
+          .lerp(overcastTint, overcastAmount * .64);
+        const islandHorizonTarget = nightHorizon.clone().lerp(dayHorizon, daylight)
+          .lerp(twilightHorizon, twilightAmount * .82)
+          .lerp(horizonHazeColor, overcastAmount * .72);
+        const islandGlowTarget = nightGlow.clone().lerp(dayGlow, daylight)
+          .lerp(twilightGlow, twilightAmount)
+          .lerp(overcastTint, overcastAmount * .62);
+        const islandCloudTint = new THREE.Color(0x59677f).lerp(new THREE.Color(0xf7fbff), daylight)
+          .lerp(new THREE.Color(0xe9a99a), twilightAmount * .72)
+          .lerp(overcastTint, overcastAmount * .72);
+        const islandSkyUniforms = motamiiIslandSkyDome.material.uniforms;
+        islandSkyUniforms.zenithColor.value.lerp(islandZenithTarget, skyBlendSpeed);
+        islandSkyUniforms.horizonColor.value.lerp(islandHorizonTarget, skyBlendSpeed);
+        islandSkyUniforms.sunGlowColor.value.lerp(islandGlowTarget, skyBlendSpeed);
+        islandSkyUniforms.sunDirection.value.copy(sunDirection).normalize();
+        islandSkyUniforms.sunVisibility.value = THREE.MathUtils.damp(
+          islandSkyUniforms.sunVisibility.value, daylight, 2.2, dt
+        );
+        motamiiIslandCloudLayer.material.color.lerp(islandCloudTint, skyBlendSpeed);
+        motamiiIslandHighCloudLayer.material.color.lerp(
+          islandCloudTint.clone().lerp(new THREE.Color(0xffffff), .16), skyBlendSpeed
+        );
       }
       // Heure solaire à la longitude du bateau (UTC + 1 h par 15° de longitude).
       const boatLongitudeDegrees = ((playerIslandLongitude * 180 / Math.PI + 540) % 360) - 180;
