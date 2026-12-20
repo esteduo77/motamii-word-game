@@ -5026,6 +5026,24 @@
     const weatherParticles = new THREE.Points(weatherGeometry, weatherMaterial);
     weatherParticles.visible = false;
     island.add(weatherParticles);
+
+    // Traits visibles dédiés : pluie inclinée et rafales horizontales.
+    // Les points restent pour la neige et la texture fine des précipitations.
+    const weatherStreakPositions = new Float32Array(420 * 2 * 3);
+    const weatherStreakGeometry = new THREE.BufferGeometry();
+    weatherStreakGeometry.setAttribute('position', new THREE.BufferAttribute(weatherStreakPositions, 3));
+    const rainStreakMaterial = new THREE.LineBasicMaterial({ color:0xc9eaff, transparent:true, opacity:.82, depthWrite:false });
+    const windStreakMaterial = new THREE.LineBasicMaterial({ color:0xe4f5ff, transparent:true, opacity:.5, depthWrite:false });
+    const rainStreaks = new THREE.LineSegments(weatherStreakGeometry, rainStreakMaterial);
+    rainStreaks.visible = false;
+    rainStreaks.frustumCulled = false;
+    rainStreaks.renderOrder = 8;
+    const windStreakGeometry = weatherStreakGeometry.clone();
+    const windStreaks = new THREE.LineSegments(windStreakGeometry, windStreakMaterial);
+    windStreaks.visible = false;
+    windStreaks.frustumCulled = false;
+    windStreaks.renderOrder = 8;
+    island.add(rainStreaks, windStreaks);
     const lightningGroup = new THREE.Group();
     const lightningMaterial = new THREE.LineBasicMaterial({ color:0xe8f5ff, transparent:true, opacity:.98 });
     const lightningLight = new THREE.PointLight(0xb9dcff, 0, 42, 2);
@@ -5118,7 +5136,12 @@
       weatherMaterial.color.setHex(weather === 'neige' ? 0xf2fbff : weather === 'vent' ? 0xd8c28c : 0x9bdcff);
       weatherMaterial.size = weather === 'neige' ? .11 : .075;
       weatherParticles.visible = weather === 'pluie' || weather === 'neige' || weather === 'vent' || weather === 'orage';
-      weatherMaterial.opacity = weather === 'vent' ? .42 : .8;
+      // Des traits dédiés rendent pluie et vent lisibles, même sur écran iPad.
+      rainStreaks.visible = weather === 'pluie' || weather === 'orage';
+      windStreaks.visible = weather === 'vent' || weather === 'orage';
+      rainStreakMaterial.opacity = weather === 'orage' ? .96 : .78;
+      windStreakMaterial.opacity = weather === 'orage' ? .72 : .52;
+      weatherMaterial.opacity = weather === 'vent' ? .58 : .8;
       sun.userData.weatherDimmer = weather === 'nuageux' || weather === 'pluie' || weather === 'orage' || weather === 'neige' ? .62 : 1;
       // Valeurs météo partagées entre le brouillard de l'île et les couches du ciel.
       // Elles sont calculées hors du bloc conditionnel pour éviter une erreur de portée.
@@ -8626,8 +8649,25 @@
         }
         if (y < .2 || Math.abs(x) > 15 || Math.abs(z) > 14) { x = (Math.random() - .5) * 28; y = 12 + Math.random() * 5; z = (Math.random() - .5) * 26; }
         particlePositions.setXYZ(i, x, y, z);
+        const rainIndex = i * 6;
+        const rainTail = currentWeather === 'orage' ? .95 : .72;
+        const windTail = .62 + Math.min(1.2, liveWindSpeed / 55);
+        // Pluie : segments inclinés dans le sens du vent. Vent : filaments horizontaux.
+        weatherStreakPositions[rainIndex] = x;
+        weatherStreakPositions[rainIndex + 1] = y;
+        weatherStreakPositions[rainIndex + 2] = z;
+        weatherStreakPositions[rainIndex + 3] = x + Math.sin(liveWindDirection) * rainTail * .22;
+        weatherStreakPositions[rainIndex + 4] = y + rainTail;
+        weatherStreakPositions[rainIndex + 5] = z + Math.cos(liveWindDirection) * rainTail * .22;
+        const windPositions = windStreakGeometry.attributes.position.array;
+        windPositions[rainIndex] = x; windPositions[rainIndex + 1] = y; windPositions[rainIndex + 2] = z;
+        windPositions[rainIndex + 3] = x - Math.sin(liveWindDirection) * windTail;
+        windPositions[rainIndex + 4] = y + Math.sin(clock.elapsedTime * 2 + i) * .06;
+        windPositions[rainIndex + 5] = z - Math.cos(liveWindDirection) * windTail;
       }
       particlePositions.needsUpdate = true;
+      weatherStreakGeometry.attributes.position.needsUpdate = true;
+      windStreakGeometry.attributes.position.needsUpdate = true;
 
       const playerWorldPosition = player.getWorldPosition(new THREE.Vector3());
       let target = spaceView ? planetCenter : playerWorldPosition.add(new THREE.Vector3(0,1.15,0));
