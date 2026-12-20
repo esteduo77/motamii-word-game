@@ -2547,7 +2547,7 @@
           float drop=smoothstep(.0,.04,fall)*(1.0-smoothstep(.10,.30,fall));
           float line=1.0-smoothstep(.10,.30,abs(fract(q.x)-.5));
           float streak=drop*line*step(.55,fract(h*7.31));
-          float alpha=precip*(.06+streak*.85);
+          float alpha=precip*(.20+streak*.80);
           vec3 color=mix(precipColor,vec3(.98,.98,1.0),pressureLine);
           alpha=max(alpha,pressureLine);
           gl_FragColor=vec4(color,alpha);
@@ -2558,7 +2558,7 @@
       new THREE.SphereGeometry(WORLD_SURFACE_RADIUS+.12,128,96),
       globalWeatherOverlayMaterial
     );
-    globalWeatherOverlay.renderOrder=4;
+    globalWeatherOverlay.renderOrder=9;
     currentGroup.add(globalWeatherOverlay);
 
     // Humidité relative mondiale, issue de la même grille météorologique.
@@ -2623,7 +2623,7 @@
     function windRespawn(i){
       windP.lat[i]=Math.max(-84,Math.min(84,Math.asin(Math.random()*2-1)/WIND_DEG));
       windP.lon[i]=Math.random()*360-180;
-      windP.age[i]=0; windP.life[i]=2.5+Math.random()*3.5;
+      windP.age[i]=0; windP.life[i]=4+Math.random()*4;
       for(let slot=0;slot<WIND_TRAIL;slot++) windWriteSlot(i,slot);
     }
     for(let i=0;i<WIND_PARTICLES;i++){windRespawn(i); windP.age[i]=Math.random()*windP.life[i];}
@@ -2633,11 +2633,11 @@
     windGeometry.setAttribute("position",new THREE.BufferAttribute(windPositions,3));
     windGeometry.setAttribute("color",new THREE.BufferAttribute(windColors,4));
     const globalWindLayer=new THREE.LineSegments(windGeometry,new THREE.LineBasicMaterial({
-      vertexColors:true,transparent:true,depthWrite:false,depthTest:true
+      vertexColors:true,transparent:true,opacity:.96,depthWrite:false,depthTest:true,blending:THREE.AdditiveBlending
     }));
     globalWindLayer.frustumCulled=false;
-    // Pas de voile sombre global : le vent reste lisible sans assombrir la planète.
-    globalWindLayer.renderOrder=8;
+    // Les filaments lumineux restent au-dessus des autres couches météo du globe.
+    globalWindLayer.renderOrder=10;
     currentGroup.add(globalWindLayer);
     function updateWindParticles(dt){
       if(!windField.ready||!globalWindLayer.visible) return;
@@ -2659,7 +2659,7 @@
           windP.lon[i]=lon;
           windWriteSlot(i,windHead);
         }
-        const fade=Math.min(1,windP.age[i]/.6,(windP.life[i]-windP.age[i])/.8)*Math.min(1,.4+windP.speed[i]/20);
+        const fade=Math.min(1,windP.age[i]/.6,(windP.life[i]-windP.age[i])/.8)*Math.min(1,.58+windP.speed[i]/32);
         const color=windColor(windP.speed[i]);
         for(let k=0;k<WIND_TRAIL-1;k++){
           const slotA=(windHead-k+WIND_TRAIL)%WIND_TRAIL, slotB=(windHead-k-1+WIND_TRAIL)%WIND_TRAIL;
