@@ -9361,23 +9361,33 @@
             const leader = cargoIndex > 0 ? machine.userData.cargo[cargoIndex - 1] : null;
             const safeX = leader ? Math.min(desiredX, leader.mesh.position.x - .34) : desiredX;
             cargo.mesh.position.x = Math.max(cargo.mesh.position.x, safeX);
-            if (cargo.mesh.position.x >= .48) {
+            // Le colis avance jusqu'au point de jonction : son centre arrive exactement
+            // sur l'entrée du tapis suivant avant le changement de parent (pas de saut).
+            if (cargo.mesh.position.x >= .88) {
               const exitPoint = machine.localToWorld(new THREE.Vector3(.68, .43, 0));
-              const nextBelt = placedBlocks.find(candidate => candidate !== machine && candidate.userData.conveyor &&
-                candidate.localToWorld(new THREE.Vector3(-.48, .43, 0)).distanceTo(exitPoint) < .78);
+              const machineOrigin = machine.getWorldPosition(new THREE.Vector3());
+              const machineForward = machine.localToWorld(new THREE.Vector3(1, 0, 0)).sub(machineOrigin).normalize();
+              const nextBelt = placedBlocks.find(candidate => {
+                if (candidate === machine || !candidate.userData.conveyor) return false;
+                const inputPoint = candidate.localToWorld(new THREE.Vector3(-.68, .43, 0));
+                if (inputPoint.distanceTo(exitPoint) > .55) return false;
+                if (Math.abs(inputPoint.y - exitPoint.y) > .28) return false;
+                const nextOrigin = candidate.getWorldPosition(new THREE.Vector3());
+                const nextForward = candidate.localToWorld(new THREE.Vector3(1, 0, 0)).sub(nextOrigin).normalize();
+                return machineForward.dot(nextForward) > .85;
+              });
               if (nextBelt && nextBelt.userData.cargo.length >= 6) {
-                cargo.mesh.position.x = .48;
-                buildStatus.textContent = 'Tapis suivant plein : la ressource attend à la sortie.';
+                cargo.mesh.position.x = .88;
+                buildStatus.textContent = 'Tapis suivant plein : la ressource attend à la jonction.';
                 continue;
               }
               if (nextBelt) {
-                machine.remove(cargo.mesh);
-                cargo.mesh.position.set(-.48, .43, 0);
-                nextBelt.add(cargo.mesh);
+                // attach() conserve la position et l'orientation mondiales pendant le transfert.
+                nextBelt.attach(cargo.mesh);
                 nextBelt.userData.cargo.push(cargo);
                 machine.userData.cargo.splice(cargoIndex, 1);
                 scheduleRoomWorldSync();
-                buildStatus.textContent = 'Le tapis transmet la ressource au tapis suivant !';
+                buildStatus.textContent = 'Connexion fluide : la ressource passe au tapis suivant.';
                 continue;
               }
               machine.remove(cargo.mesh);
