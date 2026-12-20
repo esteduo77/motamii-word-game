@@ -1908,6 +1908,91 @@
     scene.background = skyColor;
     scene.fog = new THREE.Fog(0xa9c8cf, 78, 215);
 
+    // Ciel dédié à la vue de l'île. Il reste masqué en vue planète :
+    // aucune modification du fond, des lumières ou du rendu spatial.
+    const motamiiIslandSkyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(460, 32, 20),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: {
+          zenithColor: { value: new THREE.Color(0x397da9) },
+          horizonColor: { value: new THREE.Color(0xc5e2e8) },
+          sunGlowColor: { value: new THREE.Color(0xffd9a1) },
+          sunDirection: { value: new THREE.Vector3(-.35,.72,-.6).normalize() }
+        },
+        vertexShader: `
+          varying vec3 vDirection;
+          void main() {
+            vDirection = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 zenithColor;
+          uniform vec3 horizonColor;
+          uniform vec3 sunGlowColor;
+          uniform vec3 sunDirection;
+          varying vec3 vDirection;
+          void main() {
+            float h = clamp(normalize(vDirection).y * .5 + .5, 0.0, 1.0);
+            float gradient = smoothstep(.12, .92, h);
+            vec3 sky = mix(horizonColor, zenithColor, gradient);
+            float sun = pow(max(dot(normalize(vDirection), normalize(sunDirection)), 0.0), 30.0);
+            float halo = pow(max(dot(normalize(vDirection), normalize(sunDirection)), 0.0), 5.0);
+            sky = mix(sky, sunGlowColor, sun * .7 + halo * .12);
+            gl_FragColor = vec4(sky, 1.0);
+          }
+        `
+      })
+    );
+    motamiiIslandSkyDome.name = 'motamiiIslandSkyDome';
+    motamiiIslandSkyDome.renderOrder = -100;
+    motamiiIslandSkyDome.frustumCulled = false;
+    scene.add(motamiiIslandSkyDome);
+
+    // Nuages légers en texture procédurale : un seul matériau et une seule sphère,
+    // pour limiter le coût sur iPad. Aucun effet sur les éclairages du monde.
+    const islandCloudCanvas = document.createElement('canvas');
+    islandCloudCanvas.width = 512;
+    islandCloudCanvas.height = 256;
+    const islandCloudCtx = islandCloudCanvas.getContext('2d');
+    islandCloudCtx.clearRect(0,0,512,256);
+    let islandCloudSeed = 19471;
+    const islandCloudRandom = () => {
+      islandCloudSeed = (islandCloudSeed * 1664525 + 1013904223) >>> 0;
+      return islandCloudSeed / 4294967296;
+    };
+    for (let cloud = 0; cloud < 95; cloud++) {
+      const x = islandCloudRandom() * 512;
+      const y = 28 + islandCloudRandom() * 190;
+      const rx = 8 + islandCloudRandom() * 24;
+      const ry = 3 + islandCloudRandom() * 9;
+      const gradient = islandCloudCtx.createRadialGradient(x,y,1,x,y,rx);
+      gradient.addColorStop(0,'rgba(255,255,255,.22)');
+      gradient.addColorStop(.55,'rgba(255,255,255,.11)');
+      gradient.addColorStop(1,'rgba(255,255,255,0)');
+      islandCloudCtx.fillStyle = gradient;
+      islandCloudCtx.beginPath();
+      islandCloudCtx.ellipse(x,y,rx,ry,islandCloudRandom()*.25,0,Math.PI*2);
+      islandCloudCtx.fill();
+    }
+    const islandCloudTexture = new THREE.CanvasTexture(islandCloudCanvas);
+    islandCloudTexture.colorSpace = THREE.SRGBColorSpace;
+    const motamiiIslandCloudLayer = new THREE.Mesh(
+      new THREE.SphereGeometry(452, 32, 20),
+      new THREE.MeshBasicMaterial({
+        map: islandCloudTexture, transparent:true, opacity:.72,
+        side:THREE.BackSide, depthWrite:false, fog:false
+      })
+    );
+    motamiiIslandCloudLayer.name = 'motamiiIslandCloudLayer';
+    motamiiIslandCloudLayer.renderOrder = -99;
+    motamiiIslandCloudLayer.frustumCulled = false;
+    scene.add(motamiiIslandCloudLayer);
+    motamiiIslandSkyDome.visible = !spaceView;
+    motamiiIslandCloudLayer.visible = !spaceView;
+
     const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 500);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -3132,6 +3217,8 @@
       spaceViewButton.textContent = spaceView ? '🏝️ Retour sur l’île' : '🌌 Vue planète entière';
       spaceZoomPanel.hidden = !spaceView;
       scene.fog = spaceView ? new THREE.Fog(0x030611, 1000, 1600) : new THREE.Fog(0x9bd9ef, 85, 230);
+      motamiiIslandSkyDome.visible = !spaceView;
+      motamiiIslandCloudLayer.visible = !spaceView;
       scene.background.setHex(spaceView ? 0x030611 : 0x9bd9ef);
       horizonSea.visible = !spaceView;
       weatherGlobeVisible = spaceView;
