@@ -5144,6 +5144,31 @@
         cloud.userData.material.color.setHex(cloudColor);
         cloud.userData.material.opacity = cloudOpacity;
       });
+
+      // Adaptation du ciel procédural de l'île à la météo locale déjà récupérée.
+      // Les uniformes du dôme ne sont utilisés qu'en vue île ; le ciel spatial reste indépendant.
+      const islandSkyWeather = {
+        clair:    { zenith:0x397da9, horizon:0xc5e2e8, glow:0xffd9a1, haze:0x9fc8d0, clouds:.24, high:.12 },
+        vent:     { zenith:0x6d91a5, horizon:0xc2d0d2, glow:0xe9dfc5, haze:0xb4c8cb, clouds:.42, high:.22 },
+        nuageux:  { zenith:0x748999, horizon:0xb3c0c5, glow:0xcbd0ce, haze:0xaebdc2, clouds:.82, high:.35 },
+        pluie:    { zenith:0x526575, horizon:0x9aa9b0, glow:0xabb7bb, haze:0x9baeb5, clouds:.96, high:.18 },
+        neige:    { zenith:0x849eae, horizon:0xd0dce0, glow:0xeaf0ed, haze:0xc4d4d9, clouds:.74, high:.28 },
+        orage:    { zenith:0x303b4b, horizon:0x707e89, glow:0x84909a, haze:0x788791, clouds:1, high:.08 }
+      };
+      const skyMood = islandSkyWeather[weather] || islandSkyWeather.clair;
+      const coverBlend = THREE.MathUtils.clamp(cloudCover * .72 + rainIntensity * .35, 0, 1);
+      const skyUniforms = motamiiIslandSkyDome.material.uniforms;
+      skyUniforms.zenithColor.value.setHex(skyMood.zenith);
+      skyUniforms.horizonColor.value.setHex(skyMood.horizon);
+      skyUniforms.sunGlowColor.value.setHex(skyMood.glow);
+      skyUniforms.horizonColor.value.lerp(new THREE.Color(skyMood.haze), rainIntensity * .28);
+      motamiiIslandCloudLayer.material.color.setHex(cloudColor);
+      motamiiIslandCloudLayer.material.opacity = skyMood.clouds;
+      motamiiIslandHighCloudLayer.material.color.setHex(weather === 'orage' ? 0x87919b : weather === 'pluie' ? 0xb0bbc1 : 0xffffff);
+      motamiiIslandHighCloudLayer.material.opacity = skyMood.high;
+      motamiiIslandCloudLayer.visible = !spaceView && skyMood.clouds > .01;
+      motamiiIslandHighCloudLayer.visible = !spaceView && skyMood.high > .01;
+      motamiiIslandSkyDome.visible = !spaceView;
     }
     regionSelect.disabled = true;
     regionSelect.setAttribute('aria-label','Région climatique déterminée automatiquement par la navigation');
