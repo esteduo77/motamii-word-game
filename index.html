@@ -4543,6 +4543,45 @@
         mesh.receiveShadow = true;
         detail.add(mesh);
       });
+      // Touffes d'oyat stylisées : transition plus naturelle entre sable et herbe.
+      // Géométrie légère, décorative et limitée à la scène de l'île.
+      const duneGrassMaterials = [
+        new THREE.MeshStandardMaterial({ color:0x557a3b, roughness:1 }),
+        new THREE.MeshStandardMaterial({ color:0x78934b, roughness:1 }),
+        new THREE.MeshStandardMaterial({ color:0x9a9b5b, roughness:1 })
+      ];
+      const duneBladeGeometry = new THREE.ConeGeometry(.018, .42, 3, 1);
+      duneBladeGeometry.translate(0, .21, 0);
+      const duneGrassMeshes = duneGrassMaterials.map(material =>
+        new THREE.InstancedMesh(duneBladeGeometry, material, 24)
+      );
+      const duneGrassCounts = [0,0,0];
+      for (let clump = 0; clump < 18; clump++) {
+        const side = clump % 4;
+        const along = (rand() - .5) * (side < 2 ? 11.2 : 9.2);
+        const edgeX = side < 2;
+        const centerX = edgeX ? (side === 0 ? -1 : 1) * (5.9 + rand() * .42) : along;
+        const centerZ = edgeX ? along * .82 : (side === 2 ? -1 : 1) * (5.0 + rand() * .38);
+        for (let blade = 0; blade < 4; blade++) {
+          const kind = (clump + blade) % 3;
+          const slot = duneGrassCounts[kind]++;
+          const angle = rand() * Math.PI * 2;
+          const spread = .06 + rand() * .17;
+          dummy.position.set(centerX + Math.cos(angle) * spread, .205, centerZ + Math.sin(angle) * spread);
+          dummy.rotation.set((rand() - .5) * .5, rand() * Math.PI * 2, (rand() - .5) * .5);
+          const height = .62 + rand() * .85;
+          dummy.scale.set(.72 + rand() * .55, height, .72 + rand() * .55);
+          dummy.updateMatrix();
+          duneGrassMeshes[kind].setMatrixAt(slot, dummy.matrix);
+        }
+      }
+      duneGrassMeshes.forEach((mesh, i) => {
+        mesh.count = duneGrassCounts[i];
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        detail.add(mesh);
+      });
       return detail;
     }
     createIslandGroundDetail();
