@@ -8075,6 +8075,10 @@
         currentWeatherForSea === 'orage' ? .9 : 0
       ), 0, 1);
       const seaState = THREE.MathUtils.clamp(windWaveStrength * .72 + stormFactor * .5, 0, 1);
+      // Houle au large : relief de surface légèrement renforcé selon l'état de mer.
+      // Cette adaptation visuelle reste limitée à l'océan de la vue île.
+      horizonSeaMaterial.bumpScale = .018 + seaState * .026;
+      horizonSeaMaterial.roughness = .19 - seaState * .045;
       const islandBob = Math.sin(clock.elapsedTime * (.55 + seaState * .42)) *
         (.12 + seaState * .2);
       // Navigation sphérique de l'île entière : cap au compas + puissance + dérive du courant.
@@ -8655,8 +8659,10 @@
         if (c.position.z > 12) c.position.z = -24;
       });
       // Les rides de l'océan glissent doucement sous la lumière du ciel.
-      horizonWaterTexture.offset.x += dt * .0035;
-      horizonWaterTexture.offset.y += dt * .0012;
+      // Défilement irrégulier des rides : vitesse un peu plus soutenue quand la houle monte.
+      const surfaceFlow = .0024 + seaState * .0028;
+      horizonWaterTexture.offset.x += dt * surfaceFlow * .82;
+      horizonWaterTexture.offset.y += dt * surfaceFlow * .31;
       weatherElapsed += dt;
       if (weatherElapsed >= nextWeatherChange) chooseNextWeather();
 
