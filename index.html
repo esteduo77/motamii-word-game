@@ -4262,7 +4262,7 @@
           geometry.computeVertexNormals();
           const crown=new THREE.Mesh(geometry,material);
           crown.position.set(cx*scale,cy*scale,cz*scale);crown.scale.set(sx*scale,sy*scale,sz*scale);
-          crown.rotation.y=index*1.71;crown.castShadow=true;crown.receiveShadow=true;g.add(crown);
+          crown.rotation.y=index*1.71;crown.castShadow=true;crown.receiveShadow=true;crown.userData.seasonalFoliage=true;crown.material=crown.material.clone();g.add(crown);
         });
         // Petits rameaux et branches visibles entre les masses de feuilles.
         for(let branchIndex=0;branchIndex<5;branchIndex++){
@@ -4279,7 +4279,7 @@
           const angle=leafIndex*2.399963, radius=(.43+(leafIndex%4)*.045)*scale;
           const leaflet=new THREE.Mesh(new THREE.TetrahedronGeometry(.105*scale,0),leafMaterials[leafIndex%2]);
           leaflet.position.set(Math.cos(angle)*radius,(1.48+(leafIndex%5)*.13)*scale,Math.sin(angle)*radius);
-          leaflet.rotation.set(angle*.7,angle,angle*.35);leaflet.castShadow=true;g.add(leaflet);
+          leaflet.rotation.set(angle*.7,angle,angle*.35);leaflet.castShadow=true;leaflet.userData.seasonalFoliage=true;leaflet.material=leaflet.material.clone();g.add(leaflet);
         }
       }
       // Contreforts racinaires évasés qui prolongent le tronc dans le sol.
@@ -7528,7 +7528,17 @@
           treeData.growth=growth;
           treeGroup.group.scale.setScalar(.35+growth*.65);
           const canopyProgress=Math.max(0,Math.min(1,(growth-.08)/.72));
+          const month=new Date().getMonth();
+          const north=typeof playerIslandLatitude==='number'?playerIslandLatitude>=0:true;
+          const season=north?(month===11||month<=1?'winter':month<=4?'spring':month<=7?'summer':'autumn'):(month===11||month<=1?'summer':month<=4?'autumn':month<=7?'winter':'spring');
+          const seasonalColor=season==='spring'?0x79ad55:season==='summer'?0x397d36:season==='autumn'?0xc77732:0x9a927c;
+          treeData.season=season;
           treeGroup.group.traverse(part=>{
+            if(part.userData.seasonalFoliage && part.material){
+              part.material.color.setHex(seasonalColor);
+              part.material.roughness=season==='winter'?.98:.88;
+              part.material.needsUpdate=true;
+            }
             if(part.userData.treeGrowthPart){
               const mature=part.userData.matureScale;
               part.visible=canopyProgress>.015;
