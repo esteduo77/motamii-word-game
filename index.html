@@ -360,6 +360,8 @@
       <button data-recipe="table" class="recipe" type="button">Table (3 bois)</button>
       <button data-recipe="chair" class="recipe" type="button">Chaise (2 bois)</button>
       <button data-recipe="bed" class="recipe" type="button">Lit (6 bois)</button>
+      <button data-recipe="wood" class="recipe" type="button">Bois (2 bois flottés)</button>
+      <button data-recipe="sapling" class="recipe" type="button">Pousse d’arbre (1 bois flotté)</button>
 
       <button data-consume="bread" class="consume" type="button">Utiliser pain</button>
       <button data-consume="sauce" class="consume" type="button">Utiliser sauce</button>
@@ -5984,8 +5986,8 @@
     const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, fertilizer: 0, wood: 0, sand: 0, glass: 0, plank: 0, brick: 0, fish: 0, sardine: 0, trout: 0, tuna: 0, crab: 0, driftwood: 0, parcel: 0 };
     const depositButton = document.getElementById('depositMode');
     const withdrawButton = document.getElementById('withdrawMode');
-    const crafted = { bread: 0, sauce: 0, soup: 0, table: 0, chair: 0, bed: 0 };
-    const recipeNames = { bread: 'Pain', sauce: 'Sauce', soup: 'Soupe', table: 'Table', chair: 'Chaise', bed: 'Lit' };
+    const crafted = { bread: 0, sauce: 0, soup: 0, table: 0, chair: 0, bed: 0, sapling: 0 };
+    const recipeNames = { bread: 'Pain', sauce: 'Sauce', soup: 'Soupe', table: 'Table', chair: 'Chaise', bed: 'Lit', sapling: 'Pousse d’arbre' };
     let energy = 50;
     let sleepHours = 0;
     let sleepDayKey = new Date().toISOString().slice(0,10);
@@ -6024,7 +6026,7 @@
     const inventoryModal = document.getElementById('inventoryModal');
     const inventoryGrid = document.getElementById('inventoryGrid');
     const inventorySummary = document.getElementById('inventorySummary');
-    const inventoryIcons = { wheat:'🌾', tomato:'🍅', pumpkin:'🎃', sugarcane:'🎋', carrot:'🥕', fish:'🐟', sardine:'🐠', trout:'🐟', tuna:'🐟', crab:'🦀', driftwood:'🪵', parcel:'📦', bread:'🍞', sauce:'🥫', soup:'🍲', table:'🪑', chair:'🪑', bed:'🛏️' };
+    const inventoryIcons = { wheat:'🌾', tomato:'🍅', pumpkin:'🎃', sugarcane:'🎋', carrot:'🥕', fish:'🐟', sardine:'🐠', trout:'🐟', tuna:'🐟', crab:'🦀', driftwood:'🪵', sapling:'🌱', parcel:'📦', bread:'🍞', sauce:'🥫', soup:'🍲', table:'🪑', chair:'🪑', bed:'🛏️' };
     const inventoryMaterialNames = Object.fromEntries(Array.from(document.querySelectorAll('#buildbar [data-material]')).map(button=>[button.dataset.material,button.textContent.trim()]));
     const hotbarSlots = ['grass', null, null, null, null];
     let activeHotbarSlot = 0;
@@ -6529,6 +6531,16 @@
       plant.userData.growthSeconds=speciesGrowthSeconds('plant',species); plant.userData.growthStartedAt=Date.now()-plant.userData.growth*plant.userData.growthSeconds*1000; plant.scale.setScalar(.45+.55*plant.userData.growth);
       island.add(plant); placedBlocks.push(plant); return plant;
     }
+    function createDriftwoodResourceNodes(){
+      if(placedBlocks.some(object=>object.userData?.driftwoodResource)) return;
+      const spots=[[-7.05,-4.8],[7.05,-4.4],[-7.05,4.7],[7.05,4.5],[-3.8,-6.05],[3.6,-6.05],[-3.4,6.05],[3.8,6.05]];
+      for(const [x,z] of spots){
+        const log=new THREE.Group(); log.position.set(x,.22,z); const length=.72+Math.random()*.42;
+        const woodLog=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,length,7),mat(0x806044)); woodLog.rotation.z=Math.PI/2; woodLog.rotation.y=Math.random()*Math.PI; woodLog.castShadow=true; log.add(woodLog);
+        const cut=new THREE.Mesh(new THREE.CircleGeometry(.052,7),mat(0xc3a17a)); cut.rotation.y=Math.PI/2; cut.position.x=length/2+.002; log.add(cut);
+        log.userData.driftwoodResource=true; log.userData.resourceKind='driftwood'; island.add(log); placedBlocks.push(log);
+      }
+    }
     function ensureStartingEcosystem(){
       let animals=placedBlocks.filter(o=>o.userData?.islandAnimal);
       // Au premier démarrage, l'île reçoit exactement deux animaux de la même espèce.
@@ -6575,7 +6587,7 @@
       showObjectControls(data);
       const title = document.createElement('strong');
       const remotePlayer = [...remotePlayers.values()].find(remote => remote.avatar === target && remote.local);
-      const objectKind = data.islandAnimal ? '🐾 ' + (animalSpeciesNames[data.animalSpecies] || 'Animal') + (data.animalStage==='baby'?' · bébé':'') : data.islandPlant ? '🌿 ' + (plantSpeciesNames[data.plantSpecies] || 'Végétal') : remotePlayer ? '👤 ' + (remotePlayer.nickname || 'Joueur Motamii') : driftingParcels.includes(target) ? '📦 Colis dérivant' : data.printer ? '🖨️ Imprimante' : data.chest ? '📦 Coffre' : data.isBed ? '🛏️ Lit' : data.crop ? '🌱 Plantation' : data.conveyor ? '➡️ Tapis roulant' : data.valve ? '🚰 Vanne' : data.electricSwitch ? '🔌 Interrupteur' : data.furnace ? '🔥 Four' : data.electricWorkshop || data.productionMachine || data.farmMachine ? '⚙️ Machine' : data.securityCamera ? '📷 Caméra' : data.electricDoor ? '🚪 Porte électrique' : data.waterPump ? '💧 Pompe' : data.waterTank ? '🛢️ Réservoir' : data.electricSprinkler ? '🚿 Arroseur' : data.electricBattery ? '🔋 Batterie' : data.electricSource ? '⚡ Source électrique' : data.electricWire ? '🔌 Câble électrique' : data.electricTransformer ? '🔧 Transformateur' : data.electricMeter ? '📟 Compteur' : data.electricLamp ? '💡 Lampe' : data.electricFan ? '🌀 Ventilateur' : data.watermill ? '🌊 Moulin à eau' : data.pipe ? '🧪 Tuyau' : '🧱 Objet';
+      const objectKind = data.islandAnimal ? '🐾 ' + (animalSpeciesNames[data.animalSpecies] || 'Animal') + (data.animalStage==='baby'?' · bébé':'') : data.islandPlant ? '🌿 ' + (plantSpeciesNames[data.plantSpecies] || 'Végétal') : data.driftwoodResource ? '🪵 Bois flotté' : data.treeSapling ? '🌱 Pousse d’arbre' : remotePlayer ? '👤 ' + (remotePlayer.nickname || 'Joueur Motamii') : driftingParcels.includes(target) ? '📦 Colis dérivant' : data.printer ? '🖨️ Imprimante' : data.chest ? '📦 Coffre' : data.isBed ? '🛏️ Lit' : data.crop ? '🌱 Plantation' : data.conveyor ? '➡️ Tapis roulant' : data.valve ? '🚰 Vanne' : data.electricSwitch ? '🔌 Interrupteur' : data.furnace ? '🔥 Four' : data.electricWorkshop || data.productionMachine || data.farmMachine ? '⚙️ Machine' : data.securityCamera ? '📷 Caméra' : data.electricDoor ? '🚪 Porte électrique' : data.waterPump ? '💧 Pompe' : data.waterTank ? '🛢️ Réservoir' : data.electricSprinkler ? '🚿 Arroseur' : data.electricBattery ? '🔋 Batterie' : data.electricSource ? '⚡ Source électrique' : data.electricWire ? '🔌 Câble électrique' : data.electricTransformer ? '🔧 Transformateur' : data.electricMeter ? '📟 Compteur' : data.electricLamp ? '💡 Lampe' : data.electricFan ? '🌀 Ventilateur' : data.watermill ? '🌊 Moulin à eau' : data.pipe ? '🧪 Tuyau' : '🧱 Objet';
       title.textContent = objectKind;
       contextualActions.appendChild(title);
       const detail = document.createElement('span');
@@ -6602,6 +6614,7 @@
       };
       if (remotePlayer) addAction('👤 Voir la fiche du joueur', 'playerProfile');
       if (driftingParcels.includes(target)) addAction('📦 Récupérer ce colis', 'collectParcel');
+      if (data.driftwoodResource) addAction('🪵 Ramasser le bois flotté', 'collectDriftwood');
       if (data.islandAnimal) addAction('🥕 Nourrir (blé, carotte ou tomate)', 'feedAnimal');
       if (data.islandAnimal && data.animalStage==='adult') addAction('🐣 Faire un bébé (avec un partenaire)', 'reproduce');
       if (data.islandPlant && data.edible) addAction('🍅 Récolter', 'harvestPlant');
@@ -6636,6 +6649,12 @@
     function performUniversalInteraction(target, action) {
       if (!placedBlocks.includes(target) && !driftingParcels.includes(target) && ![...remotePlayers.values()].some(remote => remote.local && remote.avatar === target)) { buildStatus.textContent = 'Cet élément n’existe plus.'; contextualActions.replaceChildren(); return; }
       const data = target.userData || {};
+      if (action === 'collectDriftwood' && data.driftwoodResource) {
+        if (Math.hypot(target.position.x-player.position.x,target.position.z-player.position.z)>3.2) { buildStatus.textContent='Approche-toi du bois flotté pour le ramasser.'; return; }
+        island.remove(target); placedBlocks.splice(placedBlocks.indexOf(target),1); inventory.driftwood=(inventory.driftwood||0)+1;
+        updateInventory(); buildStatus.textContent='Bois flotté ramassé : +1. Il sert à fabriquer du bois ou une pousse d’arbre.';
+        contextualActions.replaceChildren(); interactionPanel.classList.remove('open'); saveProgress(); scheduleRoomWorldSync(); return;
+      }
       if (action === 'reproduce' && data.islandAnimal) { reproduceIslandAnimal(target); return; }
       if (action === 'feedAnimal' && data.islandAnimal) {
         const food=['wheat','carrot','tomato'].find(item=>(inventory[item]||0)>0);
@@ -6954,7 +6973,7 @@
     document.querySelectorAll('.recipe').forEach(button => {
       button.addEventListener('click', () => {
         const recipe = button.dataset.recipe;
-        const costs = { bread: { wheat: 3 }, sauce: { tomato: 2 }, soup: { carrot: 1, pumpkin: 1 }, table: { wood: 3 }, chair: { wood: 2 }, bed: { wood: 6 } };
+        const costs = { bread: { wheat: 3 }, sauce: { tomato: 2 }, soup: { carrot: 1, pumpkin: 1 }, table: { wood: 3 }, chair: { wood: 2 }, bed: { wood: 6 }, sapling: { driftwood: 1 }, wood: { driftwood: 2 } };
         const cost = costs[recipe];
         const missing = Object.entries(cost).filter(([type, amount]) => inventory[type] < amount);
         if (missing.length) {
@@ -6962,9 +6981,9 @@
           return;
         }
         for (const [type, amount] of Object.entries(cost)) inventory[type] -= amount;
-        crafted[recipe] += 1;
+        if(recipe==='wood'){inventory.wood=(inventory.wood||0)+1;buildStatus.textContent='Matériau en bois fabriqué : +1 bois.';}
+        else { crafted[recipe] += 1; buildStatus.textContent = recipeNames[recipe] + ' fabriquée !'; }
         updateInventory();
-        buildStatus.textContent = recipeNames[recipe] + ' fabriqué !';
       });
     });
 
@@ -7212,7 +7231,12 @@
         const item = new THREE.Group();
         item.position.set(x, .2, z);
         island.add(item);
-        if (selectedCraftedItem === 'table') {
+        if (selectedCraftedItem === 'sapling') {
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.035,.055,.34,6), mat(0x765034)); trunk.position.y=.17; trunk.castShadow=true; item.add(trunk);
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(.012,.02,.24,5), mat(0x4f8a43)); stem.position.set(0,.43,0); item.add(stem);
+          for(const [sx,sy,sz] of [[-.12,.49,0],[.12,.52,.02],[0,.58,-.08]]) { const leaf=new THREE.Mesh(new THREE.SphereGeometry(.105,8,6),mat(0x4f9a4d)); leaf.position.set(sx,sy,sz); leaf.scale.set(1,.55,.8); leaf.castShadow=true; item.add(leaf); }
+          item.userData.treeSapling=true; item.userData.saplingGrowth=0;
+        } else if (selectedCraftedItem === 'table') {
           block(item, 0, .43, 0, .82, .12, .62, wood);
           for (const [tx,tz] of [[-.31,-.21],[.31,-.21],[-.31,.21],[.31,.21]]) block(item, tx, .19, tz, .1, .42, .1, wood);
         } else if (selectedCraftedItem === 'bed') {
@@ -9540,6 +9564,7 @@
       renderer.render(scene, camera);
     }
     const progressRestored = restoreProgress();
+    createDriftwoodResourceNodes();
     ensureStartingEcosystem();
     saveProgress();
     updateInventory();
