@@ -6033,7 +6033,7 @@
       ensureSleepDay();
       const nearbyBed = placedBlocks.some(object => object.userData.isBed && object.position.distanceTo(player.position) <= 2.8);
       if (!nearbyBed) { buildStatus.textContent = 'Il faut être près d’un lit pour dormir.'; return; }
-      if (sleepHours >= 8) { buildStatus.textContent = 'Tu as déjà dormi tes 8 h aujourd’hui.'; return; }
+      if (sleepPercent >= 100) { buildStatus.textContent = 'Ton sommeil est déjà à 100 %.'; return; }
       sleepHours = 8;
       sleepPercent = 100;
       energy = 100;
@@ -6725,8 +6725,8 @@
       if (action === 'sleep') {
         ensureSleepDay();
         if (target.position.distanceTo(player.position) > 2.8) { buildStatus.textContent = 'Approche-toi du lit pour dormir.'; return; }
-        if (sleepHours >= 8) { buildStatus.textContent = 'Tu as déjà dormi tes 8 h aujourd’hui.'; return; }
-        sleepHours = 8; energy = 100; updateEnergy();
+        if (sleepPercent >= 100) { buildStatus.textContent = 'Ton sommeil est déjà à 100 %.'; return; }
+        sleepHours = 8; sleepPercent = 100; energy = 100; updateEnergy();
         buildStatus.textContent = 'Bonne nuit ! 8 h de sommeil : énergie restaurée.';
       } else if (action === 'water' && data.crop) {
         data.watered = true; if(!Number.isFinite(data.growthStartedAt))data.growthStartedAt=Date.now()-Math.max(0,Math.min(1,data.growth||0))*(data.growthSeconds||speciesGrowthSeconds('crop',data.cropType))*1000; scheduleRoomWorldSync(); buildStatus.textContent = 'Plantation arrosée ! Sa croissance réelle commence.';
