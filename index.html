@@ -2235,95 +2235,27 @@
     horizonWaterTexture.wrapS = THREE.RepeatWrapping;
     horizonWaterTexture.wrapT = THREE.RepeatWrapping;
     horizonWaterTexture.repeat.set(3.2,3.2);
-    // Grille radiale dense : la surface peut onduler réellement sans facettes visibles.
-    const horizonWaveGeometry = new THREE.BufferGeometry();
-    const horizonRadialSegments = 176, horizonAngularSegments = 256, horizonWaveRadius = 520;
-    const horizonWavePositions = [], horizonWaveUvs = [], horizonWaveIndices = [];
-    for (let ring = 0; ring <= horizonRadialSegments; ring++) {
-      const radius = horizonWaveRadius * ring / horizonRadialSegments;
-      for (let segment = 0; segment <= horizonAngularSegments; segment++) {
-        const angle = segment / horizonAngularSegments * Math.PI * 2;
-        const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
-        horizonWavePositions.push(x, 0, z);
-        horizonWaveUvs.push(x / 180 + .5, z / 180 + .5);
-        if (ring < horizonRadialSegments && segment < horizonAngularSegments) {
-          const a = ring * (horizonAngularSegments + 1) + segment;
-          const b = a + horizonAngularSegments + 1;
-          horizonWaveIndices.push(a, b, a + 1, b, b + 1, a + 1);
-        }
-      }
-    }
-    horizonWaveGeometry.setAttribute('position', new THREE.Float32BufferAttribute(horizonWavePositions, 3));
-    horizonWaveGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(horizonWaveUvs, 2));
-    horizonWaveGeometry.setIndex(horizonWaveIndices);
-    horizonWaveGeometry.computeVertexNormals();
+    // Surface océanique stable : une grande nappe plane couvre tout le champ de la caméra.
+    // On privilégie ici un matériau Three.js standard, sans shader personnalisé fragile.
+    const horizonWaveGeometry = new THREE.PlaneGeometry(1200, 1200, 160, 160);
     const horizonSeaMaterial = new THREE.MeshPhysicalMaterial({
-      color:0xffffff,
+      color:0x78b9c9,
       map:horizonWaterTexture,
       bumpMap:horizonWaterTexture,
-      bumpScale:.012,
-      roughness:.17,
-      metalness:.025,
-      clearcoat:1,
-      clearcoatRoughness:.075,
-      reflectivity:.9,
+      bumpScale:.018,
+      roughness:.28,
+      metalness:.015,
+      clearcoat:.55,
+      clearcoatRoughness:.2,
+      reflectivity:.58,
       side:THREE.DoubleSide
     });
-    // Vagues croisées multi-échelles, normales animées, Fresnel et crêtes lumineuses.
-    horizonSeaMaterial.onBeforeCompile = (shader) => {
-      shader.uniforms.uOceanTime = { value:0 };
-      shader.vertexShader = shader.vertexShader.replace(
-        '#include <common>',
-        `#include <common>
-        uniform float uOceanTime;
-        varying vec3 vOceanWorldPosition;
-        varying float vOceanCrest;
-        `
-      ).replace(
-        '#include <beginnormal_vertex>',
-        `float oceanP1 = dot(position.xz, vec2(.018,.011)) + uOceanTime*.48;
-        float oceanP2 = dot(position.xz, vec2(-.012,.021)) - uOceanTime*.34;
-        float oceanP3 = dot(position.xz, vec2(.043,-.027)) + uOceanTime*.82;
-        float oceanP4 = dot(position.xz, vec2(.071,.052)) - uOceanTime*1.12;
-        float oceanDx = cos(oceanP1)*.34*.018 + cos(oceanP2)*.19*(-.012) + cos(oceanP3)*.075*.043 + cos(oceanP4)*.025*.071;
-        float oceanDz = cos(oceanP1)*.34*.011 + cos(oceanP2)*.19*.021 + cos(oceanP3)*.075*(-.027) + cos(oceanP4)*.025*.052;
-        vec3 objectNormal = normalize(vec3(-oceanDx, 1.0, -oceanDz));
-        `
-      ).replace(
-        '#include <begin_vertex>',
-        `vec3 transformed = vec3(position);
-        float oceanWave = sin(oceanP1)*.34 + sin(oceanP2)*.19 + sin(oceanP3)*.075 + sin(oceanP4)*.025;
-        transformed.y += oceanWave;
-        vOceanCrest = oceanWave;
-        vOceanWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;
-        `
-      );
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <common>',
-        `#include <common>
-        varying vec3 vOceanWorldPosition;
-        varying float vOceanCrest;
-        `
-      ).replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-        float oceanViewFresnel = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 3.2);
-        float oceanFine = sin(vOceanWorldPosition.x*1.7 + sin(vOceanWorldPosition.z*.8)*2.0) * sin(vOceanWorldPosition.z*1.35 - vOceanWorldPosition.x*.42);
-        float oceanFoam = smoothstep(.34,.54,vOceanCrest + oceanFine*.055) * .10;
-        vec3 oceanDeep = vec3(.006,.075,.13);
-        vec3 oceanGlance = vec3(.16,.42,.52);
-        diffuseColor.rgb = mix(diffuseColor.rgb, oceanDeep, oceanViewFresnel*.42);
-        diffuseColor.rgb = mix(diffuseColor.rgb, oceanGlance, oceanViewFresnel*.22);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.72,.88,.88), oceanFoam);
-        `
-      );
-      horizonSeaMaterial.userData.oceanShader = shader;
-    };
     const horizonSea = new THREE.Mesh(horizonWaveGeometry, horizonSeaMaterial);
     horizonSea.rotation.x = -Math.PI / 2;
     horizonSea.position.y = -1.48;
     horizonSea.renderOrder = 1;
     horizonSea.receiveShadow = true;
+    horizonSea.frustumCulled = false;
     scene.add(horizonSea);
 
     // Reflets doux et mouvants réservés à l'océan de la vue île.
