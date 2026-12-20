@@ -1958,7 +1958,9 @@
           horizonColor: { value: new THREE.Color(0xc5e2e8) },
           sunGlowColor: { value: new THREE.Color(0xffd9a1) },
           sunDirection: { value: new THREE.Vector3(-.35,.72,-.6).normalize() },
-          sunVisibility: { value: 1 }
+          sunVisibility: { value: 1 },
+          starVisibility: { value: 0 },
+          uTime: { value: 0 }
         },
         vertexShader: `
           varying vec3 vDirection;
@@ -1973,6 +1975,8 @@
           uniform vec3 sunGlowColor;
           uniform vec3 sunDirection;
           uniform float sunVisibility;
+          uniform float starVisibility;
+          uniform float uTime;
           varying vec3 vDirection;
           void main() {
             vec3 viewDirection = normalize(vDirection);
@@ -1994,6 +1998,17 @@
             float solarVisibility = clamp(sunVisibility, 0.0, 1.0);
             sky = mix(sky, sunGlowColor, (innerHalo * 0.24 + outerHalo * 0.075 + softRays) * solarVisibility);
             sky = mix(sky, vec3(1.0,0.97,0.88), solarDisc * 0.92 * solarVisibility);
+            // Étoiles fines visibles uniquement dans le ciel nocturne dégagé de l'île.
+            vec2 starUv = vec2(atan(viewDirection.z, viewDirection.x), asin(clamp(viewDirection.y, -1.0, 1.0)));
+            vec2 starGrid = starUv * vec2(310.0, 155.0);
+            vec2 starCell = floor(starGrid);
+            vec2 starLocal = fract(starGrid);
+            float starRandom = fract(sin(dot(starCell, vec2(127.1, 311.7))) * 43758.5453);
+            float starRadius = mix(0.012, 0.034, fract(starRandom * 91.7));
+            float starShape = 1.0 - smoothstep(starRadius * 0.35, starRadius, length(starLocal - 0.5));
+            float starTwinkle = 0.78 + 0.22 * sin(uTime * (1.1 + starRandom * 2.2) + starRandom * 31.0);
+            float star = step(0.9975, starRandom) * starShape * starTwinkle * starVisibility;
+            sky += vec3(0.62, 0.76, 1.0) * star;
             gl_FragColor = vec4(sky, 1.0);
           }
         `
@@ -8968,6 +8983,15 @@
         islandSkyUniforms.sunVisibility.value = THREE.MathUtils.damp(
           islandSkyUniforms.sunVisibility.value, daylight, 2.2, dt
         );
+        islandSkyUniforms.starVisibility.value = THREE.MathUtils.damp(
+          islandSkyUniforms.starVisibility.value,
+          (1 - daylight) * (1 - overcastAmount * .94), 1.35, dt
+        );
+        islandSkyUniforms.uTime.value = clock.elapsedTime;
+        // Déplacement lent de deux couches nuageuses à vitesses différentes.
+        // Mouvement décoratif limité à la vue île, sans toucher aux données météo.
+        motamiiIslandCloudLayer.rotation.y += dt * .0012;
+        motamiiIslandHighCloudLayer.rotation.y -= dt * .00055;
         motamiiIslandCloudLayer.material.color.lerp(islandCloudTint, skyBlendSpeed);
         motamiiIslandHighCloudLayer.material.color.lerp(
           islandCloudTint.clone().lerp(new THREE.Color(0xffffff), .16), skyBlendSpeed
