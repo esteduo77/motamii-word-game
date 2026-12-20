@@ -7094,6 +7094,18 @@
       if (!tapStart || Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 9) { tapStart = null; return; }
       tapStart = null;
       const rect = renderer.domElement.getBoundingClientRect();
+      // Un clic direct sur un arbre ouvre toujours son action, même lorsque le mode construction est actif.
+      pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(pointerNdc, camera);
+      const treeHits = raycaster.intersectObjects(placedBlocks.filter(object => object.userData?.treeResource), true);
+      if (treeHits.length) {
+        let treeTarget = treeHits[0].object;
+        while (treeTarget.parent && treeTarget.parent !== island) treeTarget = treeTarget.parent;
+        if (treeTarget.userData?.treeResource) {
+          openUniversalInteraction(treeTarget);
+          return;
+        }
+      }
       if (!buildMode) {
         pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
         raycaster.setFromCamera(pointerNdc, camera);
