@@ -1938,9 +1938,17 @@
             float h = clamp(normalize(vDirection).y * .5 + .5, 0.0, 1.0);
             float gradient = smoothstep(.12, .92, h);
             vec3 sky = mix(horizonColor, zenithColor, gradient);
-            float sun = pow(max(dot(normalize(vDirection), normalize(sunDirection)), 0.0), 30.0);
-            float halo = pow(max(dot(normalize(vDirection), normalize(sunDirection)), 0.0), 5.0);
-            sky = mix(sky, sunGlowColor, sun * .7 + halo * .12);
+            vec3 viewDirection = normalize(vDirection);
+            float sunAlignment = max(dot(viewDirection, normalize(sunDirection)), 0.0);
+            float sun = pow(sunAlignment, 30.0);
+            float halo = pow(sunAlignment, 5.0);
+            // Rayons très doux, calculés uniquement dans le dôme réservé à la vue de l'île.
+            float sunAngle = acos(clamp(sunAlignment, 0.0, 1.0));
+            float sunAzimuth = atan(viewDirection.z, viewDirection.x);
+            float rayPattern = pow(0.5 + 0.5 * sin(sunAzimuth * 34.0 + sunAngle * 19.0), 13.0);
+            float rayEnvelope = smoothstep(.72, .90, sunAlignment) * (1.0 - smoothstep(.965, .995, sunAlignment));
+            float softRays = rayPattern * rayEnvelope * .055;
+            sky = mix(sky, sunGlowColor, sun * .7 + halo * .12 + softRays);
             gl_FragColor = vec4(sky, 1.0);
           }
         `
