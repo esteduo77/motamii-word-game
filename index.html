@@ -6158,7 +6158,7 @@
               tip.scale.set(.12,.009,.018);tip.position.set(leaf.position.x+side*.13,leaf.position.y+.035,leaf.position.z);
               tip.rotation.y=angle+side*.18;crop.add(tip);
             }
-            const ear=new THREE.Group();ear.position.set(bx+leanX,height,bz+leanZ);ear.rotation.z=-leanX*.7;crop.add(ear);
+            const ear=new THREE.Group();ear.userData.cropMaturityPart=true;ear.position.set(bx+leanX,height,bz+leanZ);ear.rotation.z=-leanX*.7;crop.add(ear);
             for(let grain=0;grain<7;grain++){
               const gy=(grain-3)*.047;
               const kernel=new THREE.Mesh(new THREE.SphereGeometry(.027,10,8),grainMat);
@@ -6213,6 +6213,7 @@
           const fruits=[[-.27,.53,.14,.085],[.30,.64,.16,.092],[-.42,.77,-.10,.078],[.43,.82,-.14,.082]];
           for(const [fx,fy,fz,radius] of fruits){
             const fruit=new THREE.Mesh(new THREE.SphereGeometry(radius,20,16),fruitMat);
+            fruit.userData.cropMaturityPart=true;
             fruit.position.set(fx,fy,fz);fruit.scale.set(1,1.04,.96);fruit.castShadow=true;crop.add(fruit);
             const calyx=new THREE.Group();calyx.position.set(fx,fy+radius*.82,fz);crop.add(calyx);
             const center=new THREE.Mesh(new THREE.ConeGeometry(.025,.035,6),greenMat);
@@ -6239,6 +6240,7 @@
           }
           fruitGeo.computeVertexNormals();
           const fruit=new THREE.Mesh(fruitGeo,pumpkinMat);
+          fruit.userData.cropMaturityPart=true;
           fruit.position.y=.30;fruit.castShadow=true;fruit.receiveShadow=true;crop.add(fruit);
           // Huit nervures bombées suivent les côtes du fruit.
           for(let rib=0;rib<8;rib++){
@@ -6380,6 +6382,7 @@
         crop.userData.growth = 0; crop.userData.growthSeconds=speciesGrowthSeconds('crop',selectedMaterial); crop.userData.growthStartedAt=null;
         crop.userData.watered = false;
         crop.scale.y = .35;
+        crop.traverse(part=>{if(part.userData.cropMaturityPart){part.userData.matureScale=part.scale.clone();part.visible=false;}});
         placedBlocks.push(crop);
         buildStatus.textContent = 'Plantation ajoutée : ' + selectedMaterial;
       } else if (selectedMaterial === 'furnace') {
@@ -8131,6 +8134,16 @@
           if(!Number.isFinite(crop.userData.growthStartedAt))crop.userData.growthStartedAt=Date.now()-Math.max(0,Math.min(1,crop.userData.growth||0))*crop.userData.growthSeconds*1000;
           crop.userData.growth=Math.min(1,Math.max(0,(Date.now()-crop.userData.growthStartedAt)/(crop.userData.growthSeconds*1000)));
           crop.scale.y = .35 + .65 * crop.userData.growth;
+          // Les fruits et épis émergent progressivement pendant la maturation.
+          const fruitProgress=Math.max(0,Math.min(1,(crop.userData.growth-.62)/.30));
+          crop.traverse(part=>{
+            if(part.userData.cropMaturityPart){
+              if(!part.userData.matureScale)part.userData.matureScale=part.scale.clone();
+              part.visible=fruitProgress>0;
+              const k=Math.max(.02,fruitProgress);
+              part.scale.set(part.userData.matureScale.x*k,part.userData.matureScale.y*k,part.userData.matureScale.z*k);
+            }
+          });
           if (crop.userData.growth >= 1) buildStatus.textContent = 'Une plantation est mûre : tu peux la récolter !';
         }
       }
