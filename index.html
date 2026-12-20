@@ -4582,6 +4582,81 @@
         mesh.receiveShadow = true;
         detail.add(mesh);
       });
+      // Petites touffes de fleurs maritimes inspirées de l'armérie côtière.
+      // Instanciées et purement décoratives : aucun impact sur la grille ou les collisions.
+      const seaPinkLeafMaterials = [
+        new THREE.MeshStandardMaterial({ color:0x426b3b, roughness:.96 }),
+        new THREE.MeshStandardMaterial({ color:0x66834a, roughness:.96 })
+      ];
+      const seaPinkLeafGeometry = new THREE.SphereGeometry(.105, 7, 5);
+      const seaPinkLeaves = seaPinkLeafMaterials.map(material =>
+        new THREE.InstancedMesh(seaPinkLeafGeometry, material, 25)
+      );
+      const seaPinkLeafCounts = [0,0];
+      const seaPinkStemGeometry = new THREE.CylinderGeometry(.009,.013,.23,5,1);
+      const seaPinkStemMaterial = new THREE.MeshStandardMaterial({ color:0x587743, roughness:1 });
+      const seaPinkStems = new THREE.InstancedMesh(seaPinkStemGeometry, seaPinkStemMaterial, 30);
+      const seaPinkFlowerGeometry = new THREE.SphereGeometry(.065, 7, 5);
+      const seaPinkFlowerMaterials = [
+        new THREE.MeshStandardMaterial({ color:0xd98cae, roughness:.82 }),
+        new THREE.MeshStandardMaterial({ color:0xe8b4c8, roughness:.82 })
+      ];
+      const seaPinkFlowers = seaPinkFlowerMaterials.map(material =>
+        new THREE.InstancedMesh(seaPinkFlowerGeometry, material, 15)
+      );
+      const seaPinkFlowerCounts = [0,0];
+      let seaPinkStemCount = 0;
+      for (let clump = 0; clump < 10; clump++) {
+        const side = clump % 4;
+        const along = (rand() - .5) * (side < 2 ? 10.4 : 8.6);
+        const centerX = side < 2 ? (side === 0 ? -1 : 1) * (5.45 + rand() * .42) : along;
+        const centerZ = side >= 2 ? (side === 2 ? -1 : 1) * (4.65 + rand() * .38) : along * .82;
+        for (let leaf = 0; leaf < 5; leaf++) {
+          const kind = leaf % 2;
+          const slot = seaPinkLeafCounts[kind]++;
+          const angle = leaf * Math.PI * 2 / 5 + rand() * .35;
+          const reach = .11 + rand() * .07;
+          dummy.position.set(centerX + Math.cos(angle) * reach, .245, centerZ + Math.sin(angle) * reach);
+          dummy.rotation.set(.12 + rand() * .18, -angle, (rand() - .5) * .16);
+          dummy.scale.set(.62 + rand() * .3, .28 + rand() * .12, 1.15 + rand() * .5);
+          dummy.updateMatrix();
+          seaPinkLeaves[kind].setMatrixAt(slot, dummy.matrix);
+        }
+        for (let bloom = 0; bloom < 3; bloom++) {
+          const angle = bloom * Math.PI * 2 / 3 + rand() * .45;
+          const offset = .07 + rand() * .09;
+          const bx = centerX + Math.cos(angle) * offset;
+          const bz = centerZ + Math.sin(angle) * offset;
+          dummy.position.set(bx, .36 + rand() * .035, bz);
+          dummy.rotation.set((rand() - .5) * .12, rand() * Math.PI * 2, (rand() - .5) * .12);
+          dummy.scale.set(1, .9 + rand() * .25, 1);
+          dummy.updateMatrix();
+          seaPinkStems.setMatrixAt(seaPinkStemCount++, dummy.matrix);
+          const flowerKind = (clump + bloom) % 2;
+          const flowerSlot = seaPinkFlowerCounts[flowerKind]++;
+          dummy.position.set(bx, .485 + rand() * .035, bz);
+          dummy.scale.set(.82 + rand() * .25, .78 + rand() * .22, .82 + rand() * .25);
+          dummy.updateMatrix();
+          seaPinkFlowers[flowerKind].setMatrixAt(flowerSlot, dummy.matrix);
+        }
+      }
+      seaPinkLeaves.forEach((mesh, i) => {
+        mesh.count = seaPinkLeafCounts[i];
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        detail.add(mesh);
+      });
+      seaPinkStems.count = seaPinkStemCount;
+      seaPinkStems.instanceMatrix.needsUpdate = true;
+      seaPinkStems.castShadow = false;
+      detail.add(seaPinkStems);
+      seaPinkFlowers.forEach((mesh, i) => {
+        mesh.count = seaPinkFlowerCounts[i];
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.castShadow = false;
+        detail.add(mesh);
+      });
       return detail;
     }
     createIslandGroundDetail();
