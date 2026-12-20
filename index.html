@@ -414,6 +414,21 @@
           <button type="button" data-avatar-part="pants" data-avatar-color="0x333333"><span class="swatch" style="background:#333333"></span>Noir</button>
           <button type="button" data-avatar-part="pants" data-avatar-color="0x63814d"><span class="swatch" style="background:#63814d"></span>Kaki</button>
         </div></div>
+        <div class="wardrobeGroup"><strong>Coiffure</strong><div class="wardrobeChoices">
+          <button type="button" data-avatar-option="hairStyle" data-avatar-value="short">Courte</button><button type="button" data-avatar-option="hairStyle" data-avatar-value="long">Longue</button><button type="button" data-avatar-option="hairStyle" data-avatar-value="curly">Bouclée</button><button type="button" data-avatar-option="hairStyle" data-avatar-value="bun">Chignon</button><button type="button" data-avatar-option="hairStyle" data-avatar-value="braids">Tresses</button>
+        </div></div>
+        <div class="wardrobeGroup"><strong>Couleur des cheveux</strong><div class="wardrobeChoices">
+          <button type="button" data-avatar-part="hairColor" data-avatar-color="0x3a2a20"><span class="swatch" style="background:#3a2a20"></span>Brun</button><button type="button" data-avatar-part="hairColor" data-avatar-color="0x171717"><span class="swatch" style="background:#171717"></span>Noir</button><button type="button" data-avatar-part="hairColor" data-avatar-color="0x9a6335"><span class="swatch" style="background:#9a6335"></span>Châtain</button><button type="button" data-avatar-part="hairColor" data-avatar-color="0xe2c06b"><span class="swatch" style="background:#e2c06b"></span>Blond</button><button type="button" data-avatar-part="hairColor" data-avatar-color="0xb84d83"><span class="swatch" style="background:#b84d83"></span>Rose</button><button type="button" data-avatar-part="hairColor" data-avatar-color="0x477ac2"><span class="swatch" style="background:#477ac2"></span>Bleu</button>
+        </div></div>
+        <div class="wardrobeGroup"><strong>Yeux</strong><div class="wardrobeChoices">
+          <button type="button" data-avatar-part="eyeColor" data-avatar-color="0x263f75"><span class="swatch" style="background:#263f75"></span>Bleus</button><button type="button" data-avatar-part="eyeColor" data-avatar-color="0x39734b"><span class="swatch" style="background:#39734b"></span>Verts</button><button type="button" data-avatar-part="eyeColor" data-avatar-color="0x79502e"><span class="swatch" style="background:#79502e"></span>Marron</button><button type="button" data-avatar-part="eyeColor" data-avatar-color="0x252525"><span class="swatch" style="background:#252525"></span>Noirs</button><button type="button" data-avatar-part="eyeColor" data-avatar-color="0x7d55a8"><span class="swatch" style="background:#7d55a8"></span>Violets</button>
+        </div></div>
+        <div class="wardrobeGroup"><strong>Lunettes</strong><div class="wardrobeChoices">
+          <button type="button" data-avatar-option="glasses" data-avatar-value="none">Aucune</button><button type="button" data-avatar-option="glasses" data-avatar-value="square">Carrées</button><button type="button" data-avatar-option="glasses" data-avatar-value="round">Rondes</button>
+        </div></div>
+        <div class="wardrobeGroup"><strong>Barbe</strong><div class="wardrobeChoices">
+          <button type="button" data-avatar-option="beard" data-avatar-value="none">Aucune</button><button type="button" data-avatar-option="beard" data-avatar-value="stubble">Courte</button><button type="button" data-avatar-option="beard" data-avatar-value="full">Complète</button>
+        </div></div>
         <div class="wardrobeGroup"><strong>Accessoire</strong><div class="wardrobeChoices">
           <button type="button" data-avatar-hat="none">Sans chapeau</button>
           <button type="button" data-avatar-hat="cap">🧢 Casquette</button>
@@ -596,7 +611,7 @@
     // Constante partagée définie avant la création des arbres et de l'écosystème.
     const REAL_DAY_SECONDS = 24 * 60 * 60;
     // Style avatar disponible dès le démarrage, y compris pendant le chargement du compte.
-    const avatarStyleDefaults = { skin:0xf0bd91, shirt:0x5c75d6, pants:0x34445e, hat:'none' };
+    const avatarStyleDefaults = { skin:0xf0bd91, shirt:0x5c75d6, pants:0x34445e, hat:'none', hairStyle:'short', hairColor:0x3a2a20, eyeColor:0x263f75, glasses:'none', beard:'none' };
     let avatarStyle = { ...avatarStyleDefaults };
     try { const savedAvatarStyle = JSON.parse(localStorage.getItem('motamii-avatar-style-v1') || 'null'); if (savedAvatarStyle) avatarStyle = { ...avatarStyle, ...savedAvatarStyle }; } catch {}
     // Diagnostic de démarrage indépendant du moteur 3D (utile si l'import Three.js échoue).
@@ -1275,9 +1290,11 @@
     wardrobeModal.addEventListener('click', event => {
       const color = event.target.closest('[data-avatar-part]');
       const hat = event.target.closest('[data-avatar-hat]');
+      const option = event.target.closest('[data-avatar-option]');
       if (color) avatarStyle[color.dataset.avatarPart] = Number(color.dataset.avatarColor);
       if (hat) avatarStyle.hat = hat.dataset.avatarHat;
-      if (color || hat) {
+      if (option) avatarStyle[option.dataset.avatarOption] = option.dataset.avatarValue;
+      if (color || hat || option) {
         applyAvatarAppearance(player, avatarStyle);
         refreshAvatarStyleButtons();
         wardrobeStatus.textContent = 'Aperçu modifié. Enregistre pour conserver ta tenue.';
@@ -3978,6 +3995,33 @@
       parent.add(mesh); return mesh;
     }
 
+    function createAvatarDetailParts(avatar, headY, frontZ) {
+      const parts=avatar.userData.avatarParts;
+      const hairMat=new THREE.MeshStandardMaterial({color:avatarStyleDefaults.hairColor,roughness:.92});
+      const makeHair=(name,boxes)=>{const group=new THREE.Group();for(const b of boxes)block(group,...b,hairMat);avatar.add(group);parts.hairStyles[name]=group;};
+      parts.hairStyles={};
+      makeHair('short',[[0,headY+.235,0,.56,.15,.51],[0,headY+.15,.205,.52,.13,.12],[-.245,headY+.06,0,.09,.28,.48],[.245,headY+.06,0,.09,.28,.48]]);
+      makeHair('long',[[0,headY+.235,0,.57,.15,.53],[0,headY+.15,.205,.52,.13,.12],[-.25,headY-.06,-.015,.11,.58,.49],[.25,headY-.06,-.015,.11,.58,.49],[0,headY-.12,-.22,.5,.48,.1]]);
+      makeHair('curly',[[0,headY+.24,0,.58,.16,.53],[-.2,headY+.27,.12,.19,.17,.2],[0,headY+.3,.1,.2,.17,.2],[.2,headY+.27,.12,.19,.17,.2],[-.25,headY+.12,.12,.14,.18,.17],[.25,headY+.12,.12,.14,.18,.17]]);
+      makeHair('bun',[[0,headY+.235,0,.56,.15,.52],[0,headY+.15,.205,.52,.13,.12],[0,headY+.31,-.27,.23,.22,.23],[-.24,headY+.05,0,.1,.25,.48],[.24,headY+.05,0,.1,.25,.48]]);
+      makeHair('braids',[[0,headY+.235,0,.56,.15,.52],[0,headY+.15,.205,.52,.13,.12],[-.25,headY+.02,.02,.1,.31,.25],[.25,headY+.02,.02,.1,.31,.25],[-.25,headY-.19,.06,.12,.19,.14],[.25,headY-.19,.06,.12,.19,.14]]);
+      parts.glassesStyles={};
+      const makeGlasses=(name,boxes)=>{const g=new THREE.Group();const frame=new THREE.MeshStandardMaterial({color:0x20252d,roughness:.48,metalness:.18});for(const b of boxes)block(g,...b,frame,false);avatar.add(g);parts.glassesStyles[name]=g;};
+      makeGlasses('square',[[-.105,headY+.015,frontZ+.035,.19,.15,.035],[.105,headY+.015,frontZ+.035,.19,.15,.035],[0,headY+.015,frontZ+.035,.055,.035,.035],[-.27,headY+.025,frontZ,.08,.035,.035],[.27,headY+.025,frontZ,.08,.035,.035]]);
+      makeGlasses('round',[[-.105,headY+.015,frontZ+.035,.19,.15,.035],[.105,headY+.015,frontZ+.035,.19,.15,.035],[0,headY+.015,frontZ+.035,.055,.035,.035],[-.27,headY+.025,frontZ,.08,.035,.035],[.27,headY+.025,frontZ,.08,.035,.035]]);
+      parts.beardStyles={};
+      const beardMat=new THREE.MeshStandardMaterial({color:0x493326,roughness:.95});
+      for(const [name,boxes] of Object.entries({stubble:[[0,headY-.16,frontZ+.012,.29,.07,.035]],full:[[0,headY-.19,frontZ+.015,.34,.17,.08],[-.13,headY-.105,frontZ+.01,.09,.13,.07],[.13,headY-.105,frontZ+.01,.09,.13,.07]]})){
+        const g=new THREE.Group();for(const b of boxes)block(g,...b,beardMat,false);avatar.add(g);parts.beardStyles[name]=g;
+      }
+      parts.eyeDetails=[];
+      const white=new THREE.MeshStandardMaterial({color:0xf8f5e9,roughness:.8});
+      const iris=new THREE.MeshStandardMaterial({color:avatarStyleDefaults.eyeColor,roughness:.65});
+      for(const x of [-.105,.105]){
+        parts.eyeDetails.push(block(avatar,x,headY+.01,frontZ+.025,.105,.09,.025,white,false));
+        parts.eyeDetails.push(block(avatar,x,headY+.01,frontZ+.043,.045,.065,.018,iris,false));
+      }
+    }
     function applyAvatarAppearance(avatar, style = avatarStyleDefaults) {
       const parts = avatar?.userData?.avatarParts;
       if (!parts) return;
@@ -3989,10 +4033,15 @@
       parts.hat.visible = hat !== 'none';
       parts.hat.material.color.setHex(hat === 'crown' ? 0xf0c43c : 0x263344);
       parts.hat.scale.set(hat === 'crown' ? .82 : 1, hat === 'crown' ? 1.3 : 1, hat === 'crown' ? .82 : 1);
+      if(parts.hairStyles){for(const [name,group] of Object.entries(parts.hairStyles))group.visible=(style.hairStyle||'short')===name;for(const mesh of parts.hairStyles[style.hairStyle||'short']?.children||[])mesh.material.color.setHex(Number(style.hairColor)||avatarStyleDefaults.hairColor);}
+      if(parts.eyeDetails)for(const mesh of parts.eyeDetails)if(mesh.material.color.getHex()!==0xf8f5e9)mesh.material.color.setHex(Number(style.eyeColor)||avatarStyleDefaults.eyeColor);
+      if(parts.glassesStyles)for(const [name,group] of Object.entries(parts.glassesStyles))group.visible=(style.glasses||'none')===name;
+      if(parts.beardStyles)for(const [name,group] of Object.entries(parts.beardStyles))group.visible=(style.beard||'none')===name;
     }
     function refreshAvatarStyleButtons() {
       document.querySelectorAll('[data-avatar-part]').forEach(button => button.classList.toggle('selected', Number(button.dataset.avatarColor) === Number(avatarStyle[button.dataset.avatarPart])));
       document.querySelectorAll('[data-avatar-hat]').forEach(button => button.classList.toggle('selected', button.dataset.avatarHat === avatarStyle.hat));
+      document.querySelectorAll('[data-avatar-option]').forEach(button => button.classList.toggle('selected',button.dataset.avatarValue===String(avatarStyle[button.dataset.avatarOption])));
     }
     applyAvatarAppearance(player, avatarStyle);
     function createRemoteAvatar(userId, style = null) {
@@ -4019,6 +4068,7 @@
         block(avatar, x, 1.185, .232, .085, .025, .025, darkMaterial, false);
       }
       block(avatar, 0, .945, .236, .13, .035, .025, mouthMaterial, false);
+      createAvatarDetailParts(avatar,1.04,.232);
       applyAvatarAppearance(avatar, style || avatarStyleDefaults);
       return avatar;
     }
@@ -5077,6 +5127,8 @@
     }
     block(player, 0, 1.385, .236, .13, .035, .025, mouthMaterial, false);
     player.userData.avatarParts = avatarParts;
+    createAvatarDetailParts(player,1.48,.232);
+    applyAvatarAppearance(player,avatarStyle);
     player.position.set(0, .2, 2);
 
     // Nuages locaux volumétriques : amas de coussinets arrondis, sans géométrie cubique.
