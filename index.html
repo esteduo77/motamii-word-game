@@ -101,6 +101,12 @@
     #inventoryTabs { display:flex; gap:5px; padding:8px; background:#a88760; overflow-x:auto; }
     #inventoryTabs button { flex:1; min-width:70px; padding:8px; border:2px solid #8a6c4a; border-radius:6px; background:#ddc39d; color:#3e3022; font-weight:800; }
     #inventoryTabs button.active { background:#456c4b; color:#fff; border-color:#31543a; }
+    #craftingRecipes { margin-top:10px; padding:10px; border:1px solid #a9c2c9; border-radius:11px; background:#edf6f1; color:#244c3a; }
+    #craftingRecipes[hidden] { display:none; }
+    #craftingRecipes p { margin:5px 0 9px; font-size:11px; line-height:1.4; }
+    #craftingRecipes > strong { display:block; margin:5px 0; }
+    .recipeGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:7px 0 12px; }
+    .recipeGrid button { min-height:38px; border:1px solid #9db9a5; border-radius:8px; padding:7px; background:#fff; color:#244c3a; font:700 11px system-ui,sans-serif; touch-action:manipulation; }
     #inventoryGrid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px; padding:12px; overflow:auto; min-height:180px; }
     button.inventorySlot { width:100%; cursor:pointer; color:#2c241b; font-family:inherit; }
     button.inventorySlot:active { transform:scale(.97); }
@@ -385,8 +391,9 @@
     <div id="inventory"><button id="openInventory" type="button">🎒 Inventaire · Tout voir</button><div id="energyTrack"><div id="energyFill"></div></div><span id="energyLabel">Énergie : 100 / 100</span><div id="sleepTrack"><div id="sleepFill"></div></div><span id="sleepLabel">Sommeil : 100 %</span><button id="saveProgress" type="button">Sauvegarder</button><button id="expandIslandButton" type="button">🏝️ Agrandir mon île</button><span id="expandIslandInfo">Surface : niveau 1 / 4</span></div>
     <div id="inventoryModal" aria-hidden="true"><section id="inventoryWindow" role="dialog" aria-modal="true" aria-labelledby="inventoryTitle">
       <header><div><strong id="inventoryTitle">🎒 Inventaire</strong><span>Objets, ressources et fabrications</span></div><button id="closeInventory" type="button" aria-label="Fermer">✕</button></header>
-      <nav id="inventoryTabs" aria-label="Catégories de l’inventaire"><button type="button" class="active" data-inventory-tab="all">Tout</button><button type="button" data-inventory-tab="resources">Ressources</button><button type="button" data-inventory-tab="crafted">Fabriqués</button><button type="button" data-inventory-tab="blocks">Blocs</button></nav>
-      <div id="inventoryGrid" aria-live="polite"></div><footer><span id="inventorySummary">Ton sac Motamii</span><button id="saveInventory" type="button">Sauvegarder</button></footer>
+      <nav id="inventoryTabs" aria-label="Catégories de l’inventaire"><button type="button" class="active" data-inventory-tab="all">Tout</button><button type="button" data-inventory-tab="resources">Ressources</button><button type="button" data-inventory-tab="crafted">Fabriqués</button><button type="button" data-inventory-tab="blocks">Blocs</button><button type="button" data-inventory-tab="recipes">Fabriquer</button></nav>
+      <div id="inventoryGrid" aria-live="polite"></div>
+      <section id="craftingRecipes" hidden aria-label="Recettes de fabrication"><strong>🛠️ Recettes</strong><p>La table de fabrication se construit avec 3 bois. Les autres objets se fabriquent à côté de cette table.</p><div class="recipeGrid"><button data-recipe="table" class="recipe" type="button">🪚 Table de fabrication · 3 bois</button><button data-recipe="bed" class="recipe" type="button">🛏️ Lit · 3 laine + 3 bois</button><button data-recipe="chair" class="recipe" type="button">🪑 Chaise · 2 bois</button><button data-recipe="bread" class="recipe" type="button">🍞 Pain · 3 blés</button><button data-recipe="sauce" class="recipe" type="button">🥫 Sauce · 2 tomates</button><button data-recipe="soup" class="recipe" type="button">🍲 Soupe · 1 carotte + 1 citrouille</button><button data-recipe="wood" class="recipe" type="button">🪵 Bois · 2 bois flottés</button><button data-recipe="sapling" class="recipe" type="button">🌱 Pousse · 1 bois flotté</button></div><strong>Placer les objets fabriqués</strong><div class="recipeGrid"><button data-place="table" class="placeItem" type="button">Placer la table</button><button data-place="bed" class="placeItem" type="button">Placer le lit</button><button data-place="chair" class="placeItem" type="button">Placer la chaise</button></div></section><footer><span id="inventorySummary">Ton sac Motamii</span><button id="saveInventory" type="button">Sauvegarder</button></footer>
     </section></div>
     <div id="joystick"><div id="stick"></div></div>
     <button id="jump" aria-label="Sauter">SAUT</button>
@@ -5998,6 +6005,7 @@
     let energy = 100;
     let sleepHours = 8;
     let sleepPercent = 100;
+    let survivalUiRefresh = 0;
     let sleepDayKey = new Date().toISOString().slice(0,10);
     const sleepFill = document.getElementById('sleepFill');
     const sleepLabel = document.getElementById('sleepLabel');
@@ -6062,7 +6070,11 @@
     function openInventory(){ inventoryModal.classList.add('open'); inventoryModal.setAttribute('aria-hidden','false'); renderInventory(); }
     function closeInventory(){ inventoryModal.classList.remove('open'); inventoryModal.setAttribute('aria-hidden','true'); }
     function renderInventory(){
-      inventoryGrid.replaceChildren(); const items=[];
+      inventoryGrid.replaceChildren();
+      const craftingRecipesPanel = document.getElementById('craftingRecipes');
+      craftingRecipesPanel.hidden = inventoryTab !== 'recipes';
+      inventoryGrid.hidden = inventoryTab === 'recipes';
+      const items=[];
       if(inventoryTab==='all'||inventoryTab==='resources') Object.keys(inventory).forEach(key=>items.push({name:cropNames[key]||key,icon:inventoryIcons[key]||'📦',count:inventory[key],kind:'resources'}));
       if(inventoryTab==='all'||inventoryTab==='crafted') Object.keys(crafted).forEach(key=>items.push({name:recipeNames[key]||key,icon:inventoryIcons[key]||'🧰',count:crafted[key],kind:'crafted'}));
       if(inventoryTab==='all'||inventoryTab==='blocks') Object.entries(inventoryMaterialNames).forEach(([key,name])=>items.push({key:key,name:name,icon:'🧱',count:'∞',kind:'blocks'}));
@@ -6086,7 +6098,7 @@
         inventoryGrid.appendChild(slot);
       });
       const total=Object.values(inventory).reduce((a,b)=>a+Number(b||0),0)+Object.values(crafted).reduce((a,b)=>a+Number(b||0),0);
-      inventorySummary.textContent=total+' objets récoltés ou fabriqués';
+      inventorySummary.textContent=inventoryTab==='recipes'?'Fabrique avec tes ressources':total+' objets récoltés ou fabriqués';
     }
     document.getElementById('openInventory').addEventListener('click',openInventory);
     document.getElementById('closeInventory').addEventListener('click',closeInventory);
@@ -8841,6 +8853,12 @@
         if (!isVisitingWorldIsland) {
           if (energy <= 0) { player.position.x -= dx; player.position.z -= dz; }
           else { energy = Math.max(0, energy - dt * 1.2); sleepPercent = Math.max(0, sleepPercent - dt * .012); }
+          survivalUiRefresh += dt;
+          if (survivalUiRefresh >= .25) {
+            energyFill.style.width = energy + '%'; energyLabel.textContent = `Énergie : ${Math.round(energy)} / 100`;
+            sleepFill.style.width = sleepPercent + '%'; sleepLabel.textContent = `Sommeil : ${Math.round(sleepPercent)} %`;
+            survivalUiRefresh = 0;
+          }
         }
       }
       vertical -= 12 * dt; player.position.y = Math.max(.2, player.position.y + vertical * dt);
