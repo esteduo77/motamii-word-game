@@ -6363,29 +6363,26 @@
       if(species==='chicken'||species==='duck'){
         addEcosystemVoxel(animal,0,1.04,.28,.13,.16,.13,species==='duck'?0xe7a12d:0xd94a3d);
         addEcosystemVoxel(animal,0,.72,.54,.16,.08,.2,0xe5a52f);
-        for(const lx of [-.2,.2]) addEcosystemVoxel(animal,lx,.18,0,.09,.32,.1,0xd99a32);
         if(species==='duck') addEcosystemVoxel(animal,0,.72,.68,.22,.07,.2,0xe99a28);
       }else if(species==='rabbit'){
         addEcosystemVoxel(animal,-.12,1.13,.23,.12,.48,.13,bodyColor);
         addEcosystemVoxel(animal,.12,1.13,.23,.12,.48,.13,bodyColor);
         addEcosystemVoxel(animal,0,.42,-.45,.22,.22,.22,0xf4eee5);
-        for(const lx of [-.2,.2]) addEcosystemVoxel(animal,lx,.18,0,.12,.3,.13,0x806044);
       }else if(species==='sheep'){
         for(const [sx,sz] of [[-.25,-.2],[.25,-.2],[-.25,.2],[.25,.2],[0,0]]) addEcosystemVoxel(animal,sx,.78,sz,.34,.34,.34,0xf7f3e9);
-        addEcosystemVoxel(animal,0,.18,0,.13,.3,.13,0x51483e);
-        for(const lx of [-.2,.2]) addEcosystemVoxel(animal,lx,.18,.2,.1,.3,.1,0x51483e);
       }else{
         addEcosystemVoxel(animal,-.12,1.13,.23,.1,.48,.1,bodyColor);
         addEcosystemVoxel(animal,.12,1.13,.23,.1,.48,.1,bodyColor);
         addEcosystemVoxel(animal,-.12,1.4,.23,.07,.28,.07,0x806044);
         addEcosystemVoxel(animal,.12,1.4,.23,.07,.28,.07,0x806044);
-        for(const lx of [-.2,.2]) addEcosystemVoxel(animal,lx,.18,0,.12,.38,.13,0x51483e);
       }
       // Finition voxel détaillée : pattes articulées, pieds, marques de pelage et petits détails.
       const legPivots=[];
       const legColor=species==='deer'?0x765638:species==='rabbit'?0x896849:species==='sheep'?0x554d43:species==='duck'?0xd89a2d:species==='chicken'?0xc99a50:0x70543a;
       const legWidth=(species==='chicken'||species==='duck')?.085:species==='deer'?.115:.13;
-      for(const sx of [-1,1]) for(const sz of [-1,1]){
+      const birdSpecies=species==='chicken'||species==='duck';
+      const legPositions=birdSpecies?[[-1,0],[1,0]]:[[-1,-1],[1,-1],[-1,1],[1,1]];
+      for(const [sx,sz] of legPositions){
         const pivot=new THREE.Group();
         pivot.position.set(sx*.22,.31,sz*(bodyLength*.29));
         animal.add(pivot);
@@ -6423,12 +6420,16 @@
       animal.userData.legPivots=legPivots;
       animal.userData.walkPhase=Math.random()*Math.PI*2;
       animal.userData.wanderTarget={x:x+(Math.random()-.5)*3,z:z+(Math.random()-.5)*3};
-      animal.userData.wanderWait=1+Math.random()*3;
+      animal.userData.wanderWait=2+Math.random()*6;
+      animal.userData.behavior='wander'; animal.userData.behaviorTimer=2+Math.random()*5;
+      animal.userData.hunger=72+Math.random()*28; animal.userData.lastFedAt=Date.now();
+      animal.userData.grazePhase=Math.random()*Math.PI*2;
       animal.scale.setScalar(scale);
       animal.userData.islandAnimal=true; animal.userData.animalSpecies=species;
       animal.userData.animalStage=stage; animal.userData.growth=baby?growth:1;
       animal.userData.growthSeconds=speciesGrowthSeconds('animal',species); animal.userData.growthStartedAt=baby ? Date.now()-Math.max(0,Math.min(1,growth))*animal.userData.growthSeconds*1000 : 0; animal.userData.reproductionCooldown=0;
       animal.userData.bob=Math.random()*Math.PI*2;
+      animal.userData.bodyBaseY=.2;
       island.add(animal); placedBlocks.push(animal); return animal;
     }
     function createIslandPlant(species,x,z,growth=0){
@@ -6552,7 +6553,7 @@
       const detail = document.createElement('span');
       if (remotePlayer) detail.textContent = 'Joueur présent sur cette île · ' + (remotePlayer.nickname || 'Joueur Motamii');
       else if (driftingParcels.includes(target)) detail.textContent = 'Colis flottant récupérable à proximité.';
-      else if (data.islandAnimal) detail.textContent = data.animalStage==='baby' ? 'Bébé · croissance : '+Math.round(data.growth*100)+' % · adulte dans '+Math.max(0,Math.ceil((1-data.growth)*data.growthSeconds))+' s' : 'Animal adulte · espèce : '+(animalSpeciesNames[data.animalSpecies]||data.animalSpecies);
+      else if (data.islandAnimal) detail.textContent = (data.animalStage==='baby' ? 'Bébé · croissance : '+Math.round(data.growth*100)+' %' : 'Animal adulte · espèce : '+(animalSpeciesNames[data.animalSpecies]||data.animalSpecies))+' · nutrition : '+Math.round(data.hunger??100)+' %';
       else if (data.islandPlant) detail.textContent = (data.edible?'Plante comestible':'Plante décorative')+' · croissance : '+Math.round(data.growth*100)+' % · '+(data.growth>=1?'prête':'en pousse');
       else if (data.crop) detail.textContent = 'Croissance : ' + Math.round((data.growth || 0) * 100) + ' % · ' + (data.watered ? 'Arrosée' : 'Pas encore arrosée');
       else if (data.chest) detail.textContent = 'Contenu : ' + Object.values(data.storage || {}).reduce((sum,value)=>sum+(Number(value)||0),0) + ' objet(s)';
@@ -6573,6 +6574,7 @@
       };
       if (remotePlayer) addAction('👤 Voir la fiche du joueur', 'playerProfile');
       if (driftingParcels.includes(target)) addAction('📦 Récupérer ce colis', 'collectParcel');
+      if (data.islandAnimal) addAction('🥕 Nourrir (blé, carotte ou tomate)', 'feedAnimal');
       if (data.islandAnimal && data.animalStage==='adult') addAction('🐣 Faire un bébé (avec un partenaire)', 'reproduce');
       if (data.islandPlant && data.edible) addAction('🍅 Récolter', 'harvestPlant');
       if (data.isBed) addAction('🛏️ Dormir 8 h', 'sleep');
@@ -6607,6 +6609,12 @@
       if (!placedBlocks.includes(target) && !driftingParcels.includes(target) && ![...remotePlayers.values()].some(remote => remote.local && remote.avatar === target)) { buildStatus.textContent = 'Cet élément n’existe plus.'; contextualActions.replaceChildren(); return; }
       const data = target.userData || {};
       if (action === 'reproduce' && data.islandAnimal) { reproduceIslandAnimal(target); return; }
+      if (action === 'feedAnimal' && data.islandAnimal) {
+        const food=['wheat','carrot','tomato'].find(item=>(inventory[item]||0)>0);
+        if(!food){buildStatus.textContent='Il te faut du blé, une carotte ou une tomate pour nourrir cet animal.';return;}
+        inventory[food]--; data.hunger=Math.min(100,(data.hunger??65)+38); data.lastFedAt=Date.now(); data.behavior='graze'; data.behaviorTimer=4+Math.random()*4;
+        updateInventory(); buildStatus.textContent=(animalSpeciesNames[data.animalSpecies]||'Animal')+' nourri avec '+(cropNames[food]||food)+'. Nutrition : '+Math.round(data.hunger)+' %.'; saveProgress(); openUniversalInteraction(target); return;
+      }
       if (action === 'harvestPlant' && data.islandPlant && data.edible) {
         if (data.growth<1) { buildStatus.textContent='La tomate doit encore pousser avant la récolte.'; return; }
         inventory.tomato=(inventory.tomato||0)+1; updateInventory(); island.remove(target); placedBlocks.splice(placedBlocks.indexOf(target),1);
@@ -8661,24 +8669,36 @@
           });
         }
       }
-      // Déplacements autonomes : chaque animal choisit une destination, se promène et évite les bords.
+      // Comportements plus organiques : alternance promenade, pause, broutage et repos.
       for(const animal of placedBlocks){
         const a=animal.userData;if(!a?.islandAnimal)continue;
+        a.hunger=Math.max(0,(a.hunger??100)-dt*.012);
+        a.behaviorTimer=Math.max(0,(a.behaviorTimer??2)-dt);
         if(!a.wanderTarget)a.wanderTarget={x:animal.position.x,z:animal.position.z};
-        a.wanderWait=Math.max(0,(a.wanderWait||0)-dt);
-        const dx=a.wanderTarget.x-animal.position.x,dz=a.wanderTarget.z-animal.position.z,dist=Math.hypot(dx,dz);
-        if(dist<.22||a.wanderWait<=0&&dist<.6){
-          a.wanderTarget={x:(Math.random()-.5)*10,z:(Math.random()-.5)*10};
-          a.wanderWait=2+Math.random()*5;
-        }else if(dist>.12){
-          const speed=a.animalSpecies==='deer'?1.05:a.animalSpecies==='rabbit'?.82:.48;
-          const step=Math.min(dist,speed*dt);
-          animal.position.x+=dx/dist*step;animal.position.z+=dz/dist*step;
-          const heading=Math.atan2(dx,dz);let turn=heading-animal.rotation.y;turn=Math.atan2(Math.sin(turn),Math.cos(turn));animal.rotation.y+=turn*Math.min(1,dt*5);
-          a.walkPhase=(a.walkPhase||0)+dt*speed*9;
-          if(a.legPivots){const swing=Math.sin(a.walkPhase)*.48;a.legPivots.forEach((leg,index)=>{leg.rotation.x=swing*((index===0||index===3)?1:-1);});}
-          animal.position.y=.2+Math.abs(Math.sin(a.walkPhase))*.025;
-        }else animal.position.y=.2;
+        let dx=a.wanderTarget.x-animal.position.x,dz=a.wanderTarget.z-animal.position.z,dist=Math.hypot(dx,dz);
+        if(a.behaviorTimer<=0||dist<.2){
+          const roll=Math.random();
+          a.behavior=a.hunger<38?'graze':roll<.2?'rest':roll<.48?'look':'wander';
+          a.behaviorTimer=a.behavior==='rest'?3+Math.random()*7:a.behavior==='look'?1.5+Math.random()*3:a.behavior==='graze'?3+Math.random()*6:2+Math.random()*5;
+          const radius=a.animalSpecies==='deer'?6:a.animalSpecies==='rabbit'?4:3.5;
+          a.wanderTarget={x:THREE.MathUtils.clamp(animal.position.x+(Math.random()-.5)*radius*2,-11,11),z:THREE.MathUtils.clamp(animal.position.z+(Math.random()-.5)*radius*2,-11,11)};
+        }
+        a.grazePhase=(a.grazePhase||0)+dt;
+        if(a.behavior==='wander'&&dist>.18){
+          const speed=a.animalSpecies==='deer'?1.0:a.animalSpecies==='rabbit'? .72:a.animalSpecies==='chicken'? .34:a.animalSpecies==='duck'? .3:.38;
+          const step=Math.min(dist,speed*dt);animal.position.x+=dx/dist*step;animal.position.z+=dz/dist*step;
+          const heading=Math.atan2(dx,dz);let turn=heading-animal.rotation.y;turn=Math.atan2(Math.sin(turn),Math.cos(turn));animal.rotation.y+=turn*Math.min(1,dt*2.8);
+          a.walkPhase=(a.walkPhase||0)+dt*speed*7;
+          if(a.legPivots){const swing=Math.sin(a.walkPhase)*(a.animalSpecies==='deer'?.38:.29);a.legPivots.forEach((leg,index)=>{leg.rotation.x=swing*(index%2===0?1:-1);});}
+          animal.position.y=.2+Math.abs(Math.sin(a.walkPhase))*.018;
+          animal.rotation.x+=(0-animal.rotation.x)*Math.min(1,dt*4);
+        }else{
+          if(a.legPivots)a.legPivots.forEach(leg=>{leg.rotation.x*=Math.max(0,1-dt*5);});
+          animal.position.y=.2+Math.sin(a.grazePhase*2)*.008;
+          const targetTilt=a.behavior==='graze'?.18:a.behavior==='rest'?.07:0;
+          animal.rotation.x+=(targetTilt-animal.rotation.x)*Math.min(1,dt*1.8);
+          if(a.behavior==='look')animal.rotation.y+=Math.sin(a.grazePhase*1.7)*dt*.12;
+        }
       }
       if (roomChannelSubscribed) {
         networkPresenceTimer += dt;
