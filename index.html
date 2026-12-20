@@ -4511,6 +4511,38 @@
         mesh.receiveShadow = true;
         detail.add(mesh);
       });
+
+      // Coquillages bas et discrets, répartis en petits groupes sur le sable côtier.
+      const shellMaterials = [
+        new THREE.MeshStandardMaterial({ color:0xe8ddc6, roughness:.52, metalness:0, side:THREE.DoubleSide }),
+        new THREE.MeshStandardMaterial({ color:0xc9b9a1, roughness:.58, metalness:0, side:THREE.DoubleSide }),
+        new THREE.MeshStandardMaterial({ color:0xeee7d9, roughness:.46, metalness:0, side:THREE.DoubleSide })
+      ];
+      const shellGeometry = new THREE.SphereGeometry(.105, 9, 5, 0, Math.PI * 2, 0, Math.PI * .52);
+      const shells = shellMaterials.map(material => new THREE.InstancedMesh(shellGeometry, material, 8));
+      const shellCounts = [0,0,0];
+      for (let i = 0; i < 24; i++) {
+        const side = i % 4;
+        const along = (rand() - .5) * (side < 2 ? 12.8 : 10.8);
+        const inward = .32 + rand() * .82;
+        const x = side < 2 ? (side === 0 ? -1 : 1) * (7.38 - inward) : along;
+        const z = side >= 2 ? (side === 2 ? -1 : 1) * (6.28 - inward) : along * .82;
+        const kind = i % 3;
+        const slot = shellCounts[kind]++;
+        dummy.position.set(x, .222, z);
+        dummy.rotation.set((rand() - .5) * .22, rand() * Math.PI * 2, (rand() - .5) * .22);
+        const size = .48 + rand() * .72;
+        dummy.scale.set(size, .42 + rand() * .2, .68 + rand() * .45);
+        dummy.updateMatrix();
+        shells[kind].setMatrixAt(slot, dummy.matrix);
+      }
+      shells.forEach((mesh, i) => {
+        mesh.count = shellCounts[i];
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        detail.add(mesh);
+      });
       return detail;
     }
     createIslandGroundDetail();
