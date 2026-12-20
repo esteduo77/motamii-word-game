@@ -2237,17 +2237,19 @@
     horizonWaterTexture.repeat.set(3.2,3.2);
     // Surface océanique stable : une grande nappe plane couvre tout le champ de la caméra.
     // On privilégie ici un matériau Three.js standard, sans shader personnalisé fragile.
-    const horizonWaveGeometry = new THREE.PlaneGeometry(1200, 1200, 160, 160);
+    const horizonWaveGeometry = new THREE.PlaneGeometry(1200, 1200, 128, 128);
+    const horizonWaveBase = new Float32Array(horizonWaveGeometry.attributes.position.array);
+    let horizonWaveUpdateElapsed = 0;
     const horizonSeaMaterial = new THREE.MeshPhysicalMaterial({
-      color:0x78b9c9,
+      color:0x4c9eb5,
       map:horizonWaterTexture,
       bumpMap:horizonWaterTexture,
-      bumpScale:.018,
-      roughness:.28,
-      metalness:.015,
-      clearcoat:.55,
-      clearcoatRoughness:.2,
-      reflectivity:.58,
+      bumpScale:.032,
+      roughness:.22,
+      metalness:.008,
+      clearcoat:.88,
+      clearcoatRoughness:.12,
+      reflectivity:.82,
       side:THREE.DoubleSide
     });
     const horizonSea = new THREE.Mesh(horizonWaveGeometry, horizonSeaMaterial);
@@ -2257,6 +2259,32 @@
     horizonSea.receiveShadow = true;
     horizonSea.frustumCulled = false;
     scene.add(horizonSea);
+    // Houle géométrique multi-échelle : le relief est réellement animé,
+    // tandis que les micro-rides restent portées par la texture pour préserver l'iPad.
+    function updateHorizonOcean(time, delta, seaState) {
+      horizonWaveUpdateElapsed += Math.min(delta, .05);
+      if (horizonWaveUpdateElapsed < 1 / 24) return;
+      horizonWaveUpdateElapsed = 0;
+      const positions = horizonWaveGeometry.attributes.position.array;
+      const strength = 1 + seaState * 1.35;
+      for (let i = 0; i < positions.length; i += 3) {
+        const x = horizonWaveBase[i], y = horizonWaveBase[i + 1];
+        const p1 = x * .027 + y * .016 + time * .72;
+        const p2 = x * -.018 + y * .024 - time * .53;
+        const p3 = x * .071 - y * .052 + time * 1.08;
+        const p4 = x * .13 + y * .095 - time * 1.42;
+        positions[i] = x;
+        positions[i + 1] = y;
+        positions[i + 2] = strength * (
+          Math.sin(p1) * .105 +
+          Math.sin(p2) * .062 +
+          Math.sin(p3) * .021 +
+          Math.sin(p4) * .008
+        );
+      }
+      horizonWaveGeometry.attributes.position.needsUpdate = true;
+      horizonWaveGeometry.computeVertexNormals();
+    }
 
     // Reflets doux et mouvants réservés à l'océan de la vue île.
     // Ce calque est indépendant de la météo et masqué avec l'océan en vue planète.
@@ -8740,11 +8768,9 @@
       }
       updatePlayerIslandSurface(islandBob);
       }
-      // Animation du scintillement de surface, sans lecture ni écriture des données météo.
+      // Animation locale de la houle et des reflets de l'océan de l'île uniquement.
+      updateHorizonOcean(clock.elapsedTime, dt, seaState);
       islandWaterReflectionMaterial.uniforms.uTime.value = clock.elapsedTime;
-      if (horizonSeaMaterial.userData.oceanShader) {
-        horizonSeaMaterial.userData.oceanShader.uniforms.uOceanTime.value = clock.elapsedTime;
-      }
       // Les vagues du rivage réagissent à la force et à la direction du vent local.
       const windWaveSpeed = .9 + seaState * 2.2;
       const windWaveAmplitude = .07 + seaState * .23;
