@@ -6119,6 +6119,46 @@
         addEcosystemVoxel(animal,.12,1.4,.23,.07,.28,.07,0x806044);
         for(const lx of [-.2,.2]) addEcosystemVoxel(animal,lx,.18,0,.12,.38,.13,0x51483e);
       }
+      // Finition voxel détaillée : pattes articulées, pieds, marques de pelage et petits détails.
+      const legPivots=[];
+      const legColor=species==='deer'?0x765638:species==='rabbit'?0x896849:species==='sheep'?0x554d43:species==='duck'?0xd89a2d:species==='chicken'?0xc99a50:0x70543a;
+      const legWidth=(species==='chicken'||species==='duck')?.085:species==='deer'?.115:.13;
+      for(const sx of [-1,1]) for(const sz of [-1,1]){
+        const pivot=new THREE.Group();
+        pivot.position.set(sx*.22,.31,sz*(bodyLength*.29));
+        animal.add(pivot);
+        addEcosystemVoxel(pivot,0,-.105,0,legWidth,.23,legWidth,legColor);
+        addEcosystemVoxel(pivot,0,-.22,.035,legWidth*1.35,.07,legWidth*1.8,species==='chicken'||species==='duck'?0xe5a52f:legColor);
+        if(species==='deer') addEcosystemVoxel(pivot,0,-.19,0,legWidth*.72,.12,legWidth*.72,0x9a7951);
+        legPivots.push(pivot);
+      }
+      // Marques en cubes de teintes naturelles, sans lisser ni arrondir la silhouette.
+      if(species==='rabbit'){
+        addEcosystemVoxel(animal,-.315,.58,.13,.025,.17,.23,0xd7b08d);
+        addEcosystemVoxel(animal,.315,.58,.13,.025,.17,.23,0xd7b08d);
+        addEcosystemVoxel(animal,0,.79,.505,.11,.07,.025,0xf5eee4);
+        addEcosystemVoxel(animal,-.205,.9,.42,.045,.045,.025,0xffffff);
+        addEcosystemVoxel(animal,.205,.9,.42,.045,.045,.025,0xffffff);
+      }else if(species==='chicken'){
+        for(const [px,pz] of [[-.24,-.12],[.24,-.12],[-.24,.12],[.24,.12]]){
+          addEcosystemVoxel(animal,px,.53,pz,.07,.12,.045,0xfff8e9);
+        }
+        addEcosystemVoxel(animal,0,.99,.43,.09,.09,.045,0xe4b5a2);
+      }else if(species==='duck'){
+        addEcosystemVoxel(animal,-.22,.53,-.16,.09,.1,.07,0xf2d66d);
+        addEcosystemVoxel(animal,.22,.53,-.16,.09,.1,.07,0xf2d66d);
+      }else if(species==='sheep'){
+        for(const [px,py,pz] of [[-.31,.72,-.25],[.31,.72,-.25],[-.31,.72,.25],[.31,.72,.25],[0,.91,-.28],[0,.91,.28]]){
+          addEcosystemVoxel(animal,px,py,pz,.2,.2,.2,0xfaf7ef);
+        }
+        addEcosystemVoxel(animal,-.24,.82,.39,.09,.11,.08,0x34302e);
+        addEcosystemVoxel(animal,.24,.82,.39,.09,.11,.08,0x34302e);
+      }else if(species==='deer'){
+        addEcosystemVoxel(animal,-.23,.56,-.22,.11,.1,.09,0xd8bd91);
+        addEcosystemVoxel(animal,.23,.56,-.22,.11,.1,.09,0xd8bd91);
+        addEcosystemVoxel(animal,0,.36,-.51,.1,.1,.18,0x5c4531);
+      }
+      animal.userData.legPivots=legPivots;
       animal.userData.walkPhase=Math.random()*Math.PI*2;
       animal.userData.wanderTarget={x:x+(Math.random()-.5)*3,z:z+(Math.random()-.5)*3};
       animal.userData.wanderWait=1+Math.random()*3;
@@ -8349,6 +8389,7 @@
           animal.position.x+=dx/dist*step;animal.position.z+=dz/dist*step;
           const heading=Math.atan2(dx,dz);let turn=heading-animal.rotation.y;turn=Math.atan2(Math.sin(turn),Math.cos(turn));animal.rotation.y+=turn*Math.min(1,dt*5);
           a.walkPhase=(a.walkPhase||0)+dt*speed*9;
+          if(a.legPivots){const swing=Math.sin(a.walkPhase)*.48;a.legPivots.forEach((leg,index)=>{leg.rotation.x=swing*((index===0||index===3)?1:-1);});}
           animal.position.y=.2+Math.abs(Math.sin(a.walkPhase))*.025;
         }else animal.position.y=.2;
       }
