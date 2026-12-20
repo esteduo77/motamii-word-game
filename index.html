@@ -8185,7 +8185,15 @@
         // Transitions progressives entre nuit, aube, beau temps et ciel couvert.
         const skyBlendSpeed = 1 - Math.exp(-dt * 1.15);
         scene.background.lerp(skyColor, skyBlendSpeed);
-        scene.fog.color.lerp(skyColor, skyBlendSpeed);
+        // La brume de distance garde une légère teinte marine distincte du ciel.
+        // Elle se renforce avec les nuages et les précipitations, uniquement sur l'île.
+        const horizonHazeAmount = THREE.MathUtils.clamp(.10 + frameCloudCover * .16 + frameRain * .22, .10, .42);
+        const horizonHazeColor = new THREE.Color(frameWeather === 'orage' ? 0x788791 :
+          frameWeather === 'pluie' ? 0x9baeb5 :
+          frameWeather === 'neige' ? 0xc4d4d9 :
+          frameWeather === 'nuageux' ? 0xaebdc2 : 0xa9d0d5);
+        const fogTarget = skyColor.clone().lerp(horizonHazeColor, horizonHazeAmount);
+        scene.fog.color.lerp(fogTarget, skyBlendSpeed);
       }
       // Heure solaire à la longitude du bateau (UTC + 1 h par 15° de longitude).
       const boatLongitudeDegrees = ((playerIslandLongitude * 180 / Math.PI + 540) % 360) - 180;
