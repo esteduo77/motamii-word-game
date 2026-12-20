@@ -423,6 +423,15 @@
         <div class="wardrobeGroup"><strong>Chaussures</strong><div class="wardrobeChoices">
           <button type="button" data-avatar-option="shoeStyle" data-avatar-value="sneakers">Baskets</button><button type="button" data-avatar-option="shoeStyle" data-avatar-value="highTop">Montantes</button><button type="button" data-avatar-option="shoeStyle" data-avatar-value="boots">Bottes</button><button type="button" data-avatar-option="shoeStyle" data-avatar-value="sandals">Sandales</button>
         </div></div>
+        <div class="wardrobeGroup"><strong>Sac à dos</strong><div class="wardrobeChoices">
+          <button type="button" data-avatar-option="backpack" data-avatar-value="none">Aucun</button><button type="button" data-avatar-option="backpack" data-avatar-value="daypack">Sac classique</button><button type="button" data-avatar-option="backpack" data-avatar-value="satchel">Sacoche</button>
+        </div></div>
+        <div class="wardrobeGroup"><strong>Tour de cou</strong><div class="wardrobeChoices">
+          <button type="button" data-avatar-option="neckwear" data-avatar-value="none">Aucun</button><button type="button" data-avatar-option="neckwear" data-avatar-value="scarf">Écharpe</button><button type="button" data-avatar-option="neckwear" data-avatar-value="bowtie">Nœud papillon</button>
+        </div></div>
+        <div class="wardrobeGroup"><strong>Gants</strong><div class="wardrobeChoices">
+          <button type="button" data-avatar-option="gloves" data-avatar-value="none">Aucun</button><button type="button" data-avatar-option="gloves" data-avatar-value="gloves">Gants</button>
+        </div></div>
         <div class="wardrobeGroup"><strong>Coiffure</strong><div class="wardrobeChoices">
           <button type="button" data-avatar-option="hairStyle" data-avatar-value="short">Courte</button><button type="button" data-avatar-option="hairStyle" data-avatar-value="long">Longue</button><button type="button" data-avatar-option="hairStyle" data-avatar-value="curly">Bouclée</button><button type="button" data-avatar-option="hairStyle" data-avatar-value="bun">Chignon</button><button type="button" data-avatar-option="hairStyle" data-avatar-value="braids">Tresses</button>
         </div></div>
@@ -620,7 +629,7 @@
     // Constante partagée définie avant la création des arbres et de l'écosystème.
     const REAL_DAY_SECONDS = 24 * 60 * 60;
     // Style avatar disponible dès le démarrage, y compris pendant le chargement du compte.
-    const avatarStyleDefaults = { skin:0xf0bd91, shirt:0x5c75d6, pants:0x34445e, hat:'none', hairStyle:'short', hairColor:0x3a2a20, eyeColor:0x263f75, glasses:'none', beard:'none', topStyle:'hoodie', bottomStyle:'cargo', shoeStyle:'sneakers' };
+    const avatarStyleDefaults = { skin:0xf0bd91, shirt:0x5c75d6, pants:0x34445e, hat:'none', hairStyle:'short', hairColor:0x3a2a20, eyeColor:0x263f75, glasses:'none', beard:'none', topStyle:'hoodie', bottomStyle:'cargo', shoeStyle:'sneakers', backpack:'none', neckwear:'none', gloves:'none' };
     let avatarStyle = { ...avatarStyleDefaults };
     try { const savedAvatarStyle = JSON.parse(localStorage.getItem('motamii-avatar-style-v1') || 'null'); if (savedAvatarStyle) avatarStyle = { ...avatarStyle, ...savedAvatarStyle }; } catch {}
     // Diagnostic de démarrage indépendant du moteur 3D (utile si l'import Three.js échoue).
@@ -4066,6 +4075,30 @@
       makeOutfitGroup('shoes','sandals',[
         [-.16,shoeY+.075,.12,.25,.045,.09],[.16,shoeY+.075,.12,.25,.045,.09],[-.16,shoeY+.075,-.04,.25,.045,.09],[.16,shoeY+.075,-.04,.25,.045,.09]
       ],0xc9a66b);
+      // Accessoires cubiques portés, visibles de face et de dos.
+      parts.wearableStyles = { backpacks:{}, neckwear:{}, gloves:{} };
+      const makeWearable = (section,name,boxes,color) => {
+        const group = new THREE.Group();
+        const material = new THREE.MeshStandardMaterial({color,roughness:.88});
+        for (const box of boxes) block(group,...box,material,false);
+        avatar.add(group); parts.wearableStyles[section][name] = group;
+      };
+      makeWearable('backpacks','daypack',[
+        [0,shirtY+.02,-.245,.36,.43,.16],[0,shirtY+.25,-.245,.28,.08,.17],[-.205,shirtY+.02,-.245,.045,.34,.06],[.205,shirtY+.02,-.245,.045,.34,.06],
+        [0,shirtY-.08,-.335,.22,.16,.035],[0,shirtY-.08,-.355,.09,.045,.025]
+      ],0x8b6545);
+      makeWearable('backpacks','satchel',[
+        [0,shirtY-.06,-.245,.34,.24,.13],[0,shirtY+.09,-.245,.34,.07,.15],[0,shirtY-.09,-.325,.2,.08,.035],[-.22,shirtY+.12,-.19,.045,.34,.045],[.22,shirtY+.12,-.19,.045,.34,.045]
+      ],0x9a744e);
+      makeWearable('neckwear','scarf',[
+        [0,shirtY+.34,frontZ+.025,.48,.12,.08],[.16,shirtY+.19,frontZ+.035,.12,.25,.07],[.16,shirtY+.015,frontZ+.035,.12,.12,.07]
+      ],0x3c9b82);
+      makeWearable('neckwear','bowtie',[
+        [-.09,shirtY+.31,frontZ+.06,.16,.12,.07],[.09,shirtY+.31,frontZ+.06,.16,.12,.07],[0,shirtY+.31,frontZ+.095,.08,.08,.04]
+      ],0xb94f55);
+      makeWearable('gloves','gloves',[
+        [-.39,shirtY-.18,0,.22,.2,.25],[.39,shirtY-.18,0,.22,.2,.25],[-.39,shirtY-.28,.035,.2,.08,.27],[.39,shirtY-.28,.035,.2,.08,.27]
+      ],0x4b5360);
       parts.eyeDetails=[];
       const white=new THREE.MeshStandardMaterial({color:0xf8f5e9,roughness:.8});
       const iris=new THREE.MeshStandardMaterial({color:avatarStyleDefaults.eyeColor,roughness:.65});
@@ -4093,6 +4126,11 @@
         for(const [name,group] of Object.entries(parts.outfitStyles.tops||{})){group.visible=(style.topStyle||'hoodie')===name;for(const mesh of group.children)mesh.material.color.setHex(name==='jacket'?0x263344:Number(style.shirt)||avatarStyleDefaults.shirt);}
         for(const [name,group] of Object.entries(parts.outfitStyles.bottoms||{})){group.visible=(style.bottomStyle||'cargo')===name;for(const mesh of group.children)mesh.material.color.setHex(name==='sport'?0xe5b83f:name==='jeans'?0x6d8fb5:Number(style.pants)||avatarStyleDefaults.pants);}
         for(const [name,group] of Object.entries(parts.outfitStyles.shoes||{}))group.visible=(style.shoeStyle||'sneakers')===name;
+      }
+      if(parts.wearableStyles){
+        for(const [name,group] of Object.entries(parts.wearableStyles.backpacks||{}))group.visible=(style.backpack||'none')===name;
+        for(const [name,group] of Object.entries(parts.wearableStyles.neckwear||{}))group.visible=(style.neckwear||'none')===name;
+        for(const [name,group] of Object.entries(parts.wearableStyles.gloves||{}))group.visible=(style.gloves||'none')===name;
       }
     }
     function refreshAvatarStyleButtons() {
