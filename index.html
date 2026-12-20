@@ -8489,6 +8489,29 @@
       return true;
     }
 
+    function updateAvatarBlink(avatar, dt) {
+      const eyes = avatar?.userData?.avatarParts?.eyeDetails;
+      if (!eyes || !eyes.length) return;
+      const parts = avatar.userData.avatarParts;
+      const neutralEyes = !parts.expressionStyles || Object.values(parts.expressionStyles).every(group => !group.visible);
+      if (!neutralEyes || eyes.some(mesh => !mesh.visible)) return;
+      let blink = avatar.userData.blinkAnimation;
+      if (!blink) blink = avatar.userData.blinkAnimation = { timer: 1.8 + Math.random() * 3.2, progress: -1 };
+      if (blink.progress < 0) {
+        blink.timer -= dt;
+        if (blink.timer <= 0) blink.progress = 0;
+      } else {
+        blink.progress += dt / .14;
+        if (blink.progress >= 1) {
+          blink.progress = -1;
+          blink.timer = 2.4 + Math.random() * 3.8;
+        }
+      }
+      const squeeze = blink.progress < 0 ? 0 : Math.sin(Math.min(1, blink.progress) * Math.PI) * .92;
+      const scaleY = 1 - squeeze;
+      for (const eye of eyes) eye.scale.y = scaleY;
+    }
+
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), .04);
@@ -8498,6 +8521,8 @@
         motamiiIslandHighCloudLayer.rotation.x = Math.sin(performance.now() * .000012) * .0018;
       }
       ensureSleepDay();
+      updateAvatarBlink(player,dt);
+      for (const remote of remotePlayers.values()) updateAvatarBlink(remote.avatar,dt);
       fishingCooldown=Math.max(0,fishingCooldown-dt);
       for(const animal of placedBlocks){
         const a=animal.userData||{};
