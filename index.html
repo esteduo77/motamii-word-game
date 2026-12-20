@@ -357,9 +357,9 @@
       <button data-recipe="bread" class="recipe" type="button">Pain (3 blés)</button>
       <button data-recipe="sauce" class="recipe" type="button">Sauce (2 tomates)</button>
       <button data-recipe="soup" class="recipe" type="button">Soupe (1 carotte + 1 citrouille)</button>
-      <button data-recipe="table" class="recipe" type="button">Table (3 bois)</button>
+      <button data-recipe="table" class="recipe" type="button">Table de fabrication (3 bois)</button>
       <button data-recipe="chair" class="recipe" type="button">Chaise (2 bois)</button>
-      <button data-recipe="bed" class="recipe" type="button">Lit (6 bois)</button>
+      <button data-recipe="bed" class="recipe" type="button">Lit (3 blocs de laine + 3 bois)</button>
       <button data-recipe="wood" class="recipe" type="button">Bois (2 bois flottés)</button>
       <button data-recipe="sapling" class="recipe" type="button">Pousse d’arbre (1 bois flotté)</button>
 
@@ -369,7 +369,7 @@
       <button data-place="bread" class="placeItem" type="button">Placer pain</button>
       <button data-place="sauce" class="placeItem" type="button">Placer sauce</button>
       <button data-place="soup" class="placeItem" type="button">Placer soupe</button>
-      <button data-place="table" class="placeItem" type="button">Placer table</button>
+      <button data-place="table" class="placeItem" type="button">Placer table de fabrication</button>
       <button data-place="chair" class="placeItem" type="button">Placer chaise</button>
       <button data-place="bed" class="placeItem" type="button">Placer lit</button>
 
@@ -382,7 +382,7 @@
       <strong>Actions disponibles</strong>
       <div id="interactionActions"><button id="sleepButton" type="button">🛏 Dormir 8 h</button></div>
     </section>
-    <div id="inventory"><button id="openInventory" type="button">🎒 Inventaire · Tout voir</button><div id="energyTrack"><div id="energyFill"></div></div><span id="energyLabel">Énergie : 50 / 100</span><div id="sleepTrack"><div id="sleepFill"></div></div><span id="sleepLabel">Sommeil : 0 / 8 h aujourd’hui</span><button id="saveProgress" type="button">Sauvegarder</button><button id="expandIslandButton" type="button">🏝️ Agrandir mon île</button><span id="expandIslandInfo">Surface : niveau 1 / 4</span></div>
+    <div id="inventory"><button id="openInventory" type="button">🎒 Inventaire · Tout voir</button><div id="energyTrack"><div id="energyFill"></div></div><span id="energyLabel">Énergie : 100 / 100</span><div id="sleepTrack"><div id="sleepFill"></div></div><span id="sleepLabel">Sommeil : 100 %</span><button id="saveProgress" type="button">Sauvegarder</button><button id="expandIslandButton" type="button">🏝️ Agrandir mon île</button><span id="expandIslandInfo">Surface : niveau 1 / 4</span></div>
     <div id="inventoryModal" aria-hidden="true"><section id="inventoryWindow" role="dialog" aria-modal="true" aria-labelledby="inventoryTitle">
       <header><div><strong id="inventoryTitle">🎒 Inventaire</strong><span>Objets, ressources et fabrications</span></div><button id="closeInventory" type="button" aria-label="Fermer">✕</button></header>
       <nav id="inventoryTabs" aria-label="Catégories de l’inventaire"><button type="button" class="active" data-inventory-tab="all">Tout</button><button type="button" data-inventory-tab="resources">Ressources</button><button type="button" data-inventory-tab="crafted">Fabriqués</button><button type="button" data-inventory-tab="blocks">Blocs</button></nav>
@@ -4388,7 +4388,7 @@
       return roomChannel.track({ user_id: motamiiUser.id, nickname: motamiiUser.user_metadata?.nickname || 'Joueur Motamii', island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, avatar_style:avatarStyle, online_at: new Date().toISOString() });
     }
     function makePersistentIslandSnapshot() {
-      return { version: 1, world: makeRoomWorldSnapshot(), inventory: { ...inventory }, crafted: { ...crafted }, energy, sleepHours, sleepDayKey, player: { x: player.position.x, y: player.position.y, z: player.position.z }, savedAt: new Date().toISOString() };
+      return { version: 1, world: makeRoomWorldSnapshot(), inventory: { ...inventory }, crafted: { ...crafted }, energy, sleepHours, sleepPercent, sleepDayKey, player: { x: player.position.x, y: player.position.y, z: player.position.z }, savedAt: new Date().toISOString() };
     }
     async function loadPersistentPlayerIsland() {
       if (!activeRoom || !motamiiUser) return;
@@ -4404,7 +4404,9 @@
         if (Number.isFinite(snapshot.energy)) energy = THREE.MathUtils.clamp(snapshot.energy, 0, 100);
         // Restore sleep data from the cloud snapshot as well as local storage.
         // Older snapshots safely start a fresh sleep day instead of inheriting another session's state.
-        sleepHours = Number.isFinite(snapshot.sleepHours) ? THREE.MathUtils.clamp(snapshot.sleepHours, 0, 8) : 0;
+        sleepHours = Number.isFinite(snapshot.sleepHours) ? THREE.MathUtils.clamp(snapshot.sleepHours, 0, 8) : 8;
+        sleepPercent = Number.isFinite(snapshot.sleepPercent) ? THREE.MathUtils.clamp(snapshot.sleepPercent, 0, 100) : 100;
+        if (!Object.prototype.hasOwnProperty.call(snapshot.inventory || {}, 'wool')) inventory.wool = 3;
         sleepDayKey = typeof snapshot.sleepDayKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(snapshot.sleepDayKey) ? snapshot.sleepDayKey : new Date().toISOString().slice(0,10);
         if (snapshot.player && [snapshot.player.x,snapshot.player.y,snapshot.player.z].every(Number.isFinite)) player.position.set(THREE.MathUtils.clamp(snapshot.player.x,-6.7,6.7),THREE.MathUtils.clamp(snapshot.player.y,.2,4),THREE.MathUtils.clamp(snapshot.player.z,-5.7,5.7));
         updateInventory(); updateEnergy();
@@ -5987,14 +5989,15 @@
       const reader=new FileReader(); reader.onload=()=>{const img=new Image();img.onload=()=>{const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,256,256);const scale=Math.min(256/img.width,256/img.height),w=img.width*scale,h=img.height*scale;ctx.drawImage(img,(256-w)/2,(256-h)/2,w,h);uploadedPrinterImage=canvas;buildStatus.textContent='Image prête pour impression.';};img.src=reader.result;};reader.readAsDataURL(file);
     });
     let buildMode = true, removeMode = false, waterMode = false, harvestMode = false, depositMode = false, withdrawMode = false, smeltMode = false, placeMode = false, valveMode = false, electricMode = false, conveyorSelectMode = false, selectedMaterial = 'grass', selectedCraftedItem = null;
-    const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes', fertilizer: 'Engrais', wood: 'Bois', sand: 'Sable', glass: 'Verre', plank: 'Planches', brick: 'Briques', fish: 'Poissons', sardine: 'Sardines', trout: 'Truites', tuna: 'Thons', crab: 'Crabes', driftwood: 'Bois flotté', parcel: 'Colis récupérés' };
-    const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, fertilizer: 0, wood: 0, sand: 0, glass: 0, plank: 0, brick: 0, fish: 0, sardine: 0, trout: 0, tuna: 0, crab: 0, driftwood: 0, parcel: 0 };
+    const cropNames = { wheat: 'Blé', tomato: 'Tomates', pumpkin: 'Citrouilles', sugarcane: 'Canne', carrot: 'Carottes', fertilizer: 'Engrais', wood: 'Bois', wool: 'Blocs de laine', sand: 'Sable', glass: 'Verre', plank: 'Planches', brick: 'Briques', fish: 'Poissons', sardine: 'Sardines', trout: 'Truites', tuna: 'Thons', crab: 'Crabes', driftwood: 'Bois flotté', parcel: 'Colis récupérés' };
+    const inventory = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, fertilizer: 0, wood: 0, wool: 3, sand: 0, glass: 0, plank: 0, brick: 0, fish: 0, sardine: 0, trout: 0, tuna: 0, crab: 0, driftwood: 0, parcel: 0 };
     const depositButton = document.getElementById('depositMode');
     const withdrawButton = document.getElementById('withdrawMode');
     const crafted = { bread: 0, sauce: 0, soup: 0, table: 0, chair: 0, bed: 0, sapling: 0 };
-    const recipeNames = { bread: 'Pain', sauce: 'Sauce', soup: 'Soupe', table: 'Table', chair: 'Chaise', bed: 'Lit', sapling: 'Pousse d’arbre' };
-    let energy = 50;
-    let sleepHours = 0;
+    const recipeNames = { bread: 'Pain', sauce: 'Sauce', soup: 'Soupe', table: 'Table de fabrication', chair: 'Chaise', bed: 'Lit', sapling: 'Pousse d’arbre' };
+    let energy = 100;
+    let sleepHours = 8;
+    let sleepPercent = 100;
     let sleepDayKey = new Date().toISOString().slice(0,10);
     const sleepFill = document.getElementById('sleepFill');
     const sleepLabel = document.getElementById('sleepLabel');
@@ -6005,14 +6008,14 @@
       energy = THREE.MathUtils.clamp(energy, 0, 100);
       energyFill.style.width = energy + '%';
       energyLabel.textContent = `Énergie : ${Math.round(energy)} / 100`;
-      sleepFill.style.width = (sleepHours / 8 * 100) + '%';
-      sleepLabel.textContent = `Sommeil : ${sleepHours} / 8 h aujourd’hui`;
+      sleepFill.style.width = sleepPercent + '%';
+      sleepLabel.textContent = `Sommeil : ${Math.round(sleepPercent)} %`;
       saveProgress();
     }
     function ensureSleepDay() {
       const today = new Date().toISOString().slice(0,10);
       if (today === sleepDayKey) return;
-      if (sleepHours < 8) energy = Math.max(0, energy - 20);
+      if (sleepPercent < 100) energy = Math.max(0, energy - 20);
       sleepDayKey = today;
       sleepHours = 0;
       updateEnergy();
@@ -6024,6 +6027,7 @@
       if (!nearbyBed) { buildStatus.textContent = 'Il faut être près d’un lit pour dormir.'; return; }
       if (sleepHours >= 8) { buildStatus.textContent = 'Tu as déjà dormi tes 8 h aujourd’hui.'; return; }
       sleepHours = 8;
+      sleepPercent = 100;
       energy = 100;
       updateEnergy();
       buildStatus.textContent = 'Bonne nuit ! 8 h de sommeil : énergie restaurée.';
@@ -6031,7 +6035,7 @@
     const inventoryModal = document.getElementById('inventoryModal');
     const inventoryGrid = document.getElementById('inventoryGrid');
     const inventorySummary = document.getElementById('inventorySummary');
-    const inventoryIcons = { wheat:'🌾', tomato:'🍅', pumpkin:'🎃', sugarcane:'🎋', carrot:'🥕', fish:'🐟', sardine:'🐠', trout:'🐟', tuna:'🐟', crab:'🦀', driftwood:'🪵', sapling:'🌱', parcel:'📦', bread:'🍞', sauce:'🥫', soup:'🍲', table:'🪑', chair:'🪑', bed:'🛏️' };
+    const inventoryIcons = { wheat:'🌾', tomato:'🍅', pumpkin:'🎃', sugarcane:'🎋', carrot:'🥕', wool:'🧶', fish:'🐟', sardine:'🐠', trout:'🐟', tuna:'🐟', crab:'🦀', driftwood:'🪵', sapling:'🌱', parcel:'📦', bread:'🍞', sauce:'🥫', soup:'🍲', table:'🪑', chair:'🪑', bed:'🛏️' };
     const inventoryMaterialNames = Object.fromEntries(Array.from(document.querySelectorAll('#buildbar [data-material]')).map(button=>[button.dataset.material,button.textContent.trim()]));
     const hotbarSlots = ['grass', null, null, null, null];
     let activeHotbarSlot = 0;
@@ -6114,7 +6118,7 @@
           inventory: { ...inventory },
           crafted: { ...crafted },
           energy,
-          sleepHours, sleepDayKey,
+          sleepHours, sleepPercent, sleepDayKey,
           player: { x: player.position.x, y: player.position.y, z: player.position.z },
           region: regionSelect.value,
           islandExpansionLevel,
@@ -6140,7 +6144,9 @@
         const todaySleepKey = new Date().toISOString().slice(0,10);
         const validSleepDayKey = typeof snapshot.sleepDayKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(snapshot.sleepDayKey);
         sleepDayKey = validSleepDayKey ? snapshot.sleepDayKey : todaySleepKey;
-        sleepHours = validSleepDayKey && sleepDayKey === todaySleepKey ? THREE.MathUtils.clamp(Number(snapshot.sleepHours) || 0, 0, 8) : 0;
+        sleepHours = validSleepDayKey && sleepDayKey === todaySleepKey ? THREE.MathUtils.clamp(Number(snapshot.sleepHours) ?? 8, 0, 8) : 8;
+        sleepPercent = Number.isFinite(snapshot.sleepPercent) ? THREE.MathUtils.clamp(snapshot.sleepPercent, 0, 100) : 100;
+        if (!Object.prototype.hasOwnProperty.call(snapshot.inventory || {}, 'wool')) inventory.wool = 3;
         updateEnergy();
         setIslandExpansionLevel(snapshot.islandExpansionLevel || 0);
         if (snapshot.player && [snapshot.player.x, snapshot.player.y, snapshot.player.z].every(Number.isFinite)) {
@@ -6992,8 +6998,12 @@
     document.querySelectorAll('.recipe').forEach(button => {
       button.addEventListener('click', () => {
         const recipe = button.dataset.recipe;
-        const costs = { bread: { wheat: 3 }, sauce: { tomato: 2 }, soup: { carrot: 1, pumpkin: 1 }, table: { wood: 3 }, chair: { wood: 2 }, bed: { wood: 6 }, sapling: { driftwood: 1 }, wood: { driftwood: 2 } };
+        const costs = { bread: { wheat: 3 }, sauce: { tomato: 2 }, soup: { carrot: 1, pumpkin: 1 }, table: { wood: 3 }, chair: { wood: 2 }, bed: { wool: 3, wood: 3 }, sapling: { driftwood: 1 }, wood: { driftwood: 2 } };
         const cost = costs[recipe];
+        if (recipe !== 'table' && recipe !== 'wood' && recipe !== 'sapling') {
+          const nearCraftingTable = placedBlocks.some(object => object.userData?.isCraftingTable && Math.hypot(object.position.x-player.position.x, object.position.z-player.position.z) <= 4.5);
+          if (!nearCraftingTable) { buildStatus.textContent = 'Installe d’abord ta table de fabrication et place-toi à côté pour utiliser les recettes.'; return; }
+        }
         const missing = Object.entries(cost).filter(([type, amount]) => inventory[type] < amount);
         if (missing.length) {
           buildStatus.textContent = 'Ressources insuffisantes pour fabriquer : ' + recipeNames[recipe];
@@ -7256,8 +7266,12 @@
           for(const [sx,sy,sz] of [[-.12,.49,0],[.12,.52,.02],[0,.58,-.08]]) { const leaf=new THREE.Mesh(new THREE.SphereGeometry(.105,8,6),mat(0x4f9a4d)); leaf.position.set(sx,sy,sz); leaf.scale.set(1,.55,.8); leaf.castShadow=true; item.add(leaf); }
           item.userData.treeSapling=true; item.userData.saplingGrowth=0;
         } else if (selectedCraftedItem === 'table') {
-          block(item, 0, .43, 0, .82, .12, .62, wood);
-          for (const [tx,tz] of [[-.31,-.21],[.31,-.21],[-.31,.21],[.31,.21]]) block(item, tx, .19, tz, .1, .42, .1, wood);
+          block(item, 0, .43, 0, .92, .14, .72, wood);
+          block(item, 0, .53, 0, .72, .08, .52, mat(0x9a7048));
+          for (const [tx,tz] of [[-.34,-.24],[.34,-.24],[-.34,.24],[.34,.24]]) block(item, tx, .19, tz, .11, .42, .11, wood);
+          block(item, -.24, .62, -.12, .12, .08, .12, mat(0xc9a66b));
+          block(item, .24, .62, .12, .12, .08, .12, mat(0x6f8b56));
+          item.userData.isCraftingTable = true;
         } else if (selectedCraftedItem === 'bed') {
           block(item, 0, .25, 0, 1.05, .28, 1.85, wood);
           block(item, 0, .47, -.48, .98, .18, .82, mat(0xe9e5d8));
@@ -8824,7 +8838,10 @@
       if (canPlayerOccupyPosition(player.position.x, nextZ)) player.position.z = nextZ;
       if (Math.abs(forward) + Math.abs(side) > .08) {
         player.rotation.y = Math.atan2(dx, dz);
-        if (!isVisitingWorldIsland) energy = Math.max(0, energy - dt * 1.2);
+        if (!isVisitingWorldIsland) {
+          if (energy <= 0) { player.position.x -= dx; player.position.z -= dz; }
+          else { energy = Math.max(0, energy - dt * 1.2); sleepPercent = Math.max(0, sleepPercent - dt * .012); }
+        }
       }
       vertical -= 12 * dt; player.position.y = Math.max(.2, player.position.y + vertical * dt);
       if (player.position.y <= .201) vertical = 0;
