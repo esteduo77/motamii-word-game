@@ -4196,6 +4196,46 @@
         mesh.receiveShadow = true;
         detail.add(mesh);
       });
+
+      // Transitions organiques herbe/sable/mousse près des bords,
+      // sous forme de fines décorations de surface, jamais de blocs de construction.
+      const patchMaterials = [
+        new THREE.MeshStandardMaterial({ color: 0xb99a68, roughness: 1 }),
+        new THREE.MeshStandardMaterial({ color: 0x536d3d, roughness: 1 }),
+        new THREE.MeshStandardMaterial({ color: 0x8c8066, roughness: 1 })
+      ];
+      const patchGeometry = new THREE.CircleGeometry(1, 9);
+      const patchPos = patchGeometry.attributes.position;
+      for (let i = 0; i < patchPos.count; i++) {
+        const variation = .82 + rand() * .28;
+        patchPos.setX(i, patchPos.getX(i) * variation);
+        patchPos.setY(i, patchPos.getY(i) * variation);
+      }
+      patchGeometry.rotateX(-Math.PI / 2);
+      patchGeometry.computeVertexNormals();
+      const patchMeshes = patchMaterials.map(material => new THREE.InstancedMesh(patchGeometry, material, 18));
+      const patchCounts = [0, 0, 0];
+      for (let i = 0; i < 18; i++) {
+        const side = i % 4;
+        const x = side < 2 ? (rand() > .5 ? 6.35 : -6.35) : (rand() - .5) * 12.2;
+        const z = side >= 2 ? (rand() > .5 ? 5.45 : -5.45) : (rand() - .5) * 10.2;
+        const kind = i % 3;
+        dummy.position.set(x, .198, z);
+        dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+        const sx = .22 + rand() * .42;
+        const sz = .18 + rand() * .38;
+        dummy.scale.set(sx, 1, sz);
+        dummy.updateMatrix();
+        patchMeshes[kind].setMatrixAt(patchCounts[kind]++, dummy.matrix);
+      }
+      patchMeshes.forEach((mesh, i) => {
+        mesh.count = patchCounts[i];
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        mesh.material.side = THREE.DoubleSide;
+        detail.add(mesh);
+      });
       return detail;
     }
     createIslandGroundDetail();
