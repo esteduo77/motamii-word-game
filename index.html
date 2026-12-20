@@ -7536,6 +7536,9 @@
           treeGroup.group.traverse(part=>{
             if(part.userData.seasonalFoliage && part.material){
               part.material.color.setHex(seasonalColor);
+              part.material.transparent=true;
+              part.material.opacity=season==='winter'?.42:season==='autumn'?.88:season==='spring'?.94:1;
+              part.material.depthWrite=season!=='winter';
               part.material.roughness=season==='winter'?.98:.88;
               part.material.needsUpdate=true;
             }
