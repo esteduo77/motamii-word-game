@@ -4476,6 +4476,41 @@
         mesh.receiveShadow = true;
         detail.add(mesh);
       });
+
+      // Bois flotté discret sur le rivage : décoration basse, sans collision
+      // ni interaction, limitée à la scène de l'île.
+      const driftwoodMaterials = [
+        new THREE.MeshStandardMaterial({ color:0x73543a, roughness:.98 }),
+        new THREE.MeshStandardMaterial({ color:0x9a7954, roughness:.96 })
+      ];
+      const driftwoodGeometry = new THREE.CylinderGeometry(.035,.055,.72,5,1);
+      driftwoodGeometry.rotateZ(Math.PI / 2);
+      const driftwood = driftwoodMaterials.map(material =>
+        new THREE.InstancedMesh(driftwoodGeometry, material, 8)
+      );
+      const driftwoodCounts = [0,0];
+      for (let i = 0; i < 8; i++) {
+        const side = i % 4;
+        const along = (rand() - .5) * (side < 2 ? 11.8 : 9.8);
+        const inward = .28 + rand() * .52;
+        const x = side < 2 ? (side === 0 ? -1 : 1) * (7.42 - inward) : along;
+        const z = side >= 2 ? (side === 2 ? -1 : 1) * (6.38 - inward) : along * .82;
+        const kind = i % 2;
+        const slot = driftwoodCounts[kind]++;
+        dummy.position.set(x, .225, z);
+        dummy.rotation.set((rand() - .5) * .18, rand() * Math.PI * 2, (rand() - .5) * .18);
+        const length = .62 + rand() * .72;
+        dummy.scale.set(length, .72 + rand() * .35, .72 + rand() * .35);
+        dummy.updateMatrix();
+        driftwood[kind].setMatrixAt(slot, dummy.matrix);
+      }
+      driftwood.forEach((mesh, i) => {
+        mesh.count = driftwoodCounts[i];
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        detail.add(mesh);
+      });
       return detail;
     }
     createIslandGroundDetail();
