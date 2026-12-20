@@ -4318,22 +4318,39 @@
       block(island, Math.cos(a) * 5.2, -1.35 - Math.random() * .5, Math.sin(a) * 4.4, .8, .7, .8, stone);
     }
 
-    // Écume et petites vagues au contact de la ligne de flottaison.
+    // Écume fragmentée et petites vagues animées au contact des quatre côtés.
     const shoreWaves = [];
-    const foamMaterial = new THREE.MeshBasicMaterial({ color:0xd9fbff, transparent:true, opacity:.58 });
-    const foamGeometry = new THREE.TorusGeometry(.58,.035,5,20);
-    for (const [x,z] of [[-7.5,-5.8],[-4,-6.5],[0,-6.7],[4,-6.5],[7.5,-5.8],[7.8,-2.5],[7.8,2.5],[7.5,5.8],[4,6.5],[0,6.7],[-4,6.5],[-7.5,5.8],[-7.8,2.5],[-7.8,-2.5]]) {
-      const wave = new THREE.Mesh(foamGeometry, foamMaterial);
-      const surfaceY = .08;
-      const normal = new THREE.Vector3(x,surfaceY+38,z).normalize();
-      wave.position.set(x,surfaceY+.035,z);
-      wave.userData.baseX = x;
-      wave.userData.baseZ = z;
-      wave.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
-      wave.rotateZ(Math.PI/2);
-      island.add(wave);
-      shoreWaves.push(wave);
-    }
+    const foamMaterial = new THREE.MeshPhysicalMaterial({
+      color:0xe9fdff, transparent:true, opacity:.56, roughness:.28,
+      metalness:0, clearcoat:.65, clearcoatRoughness:.2,
+      side:THREE.DoubleSide, depthWrite:false
+    });
+    const foamArcs = [
+      new THREE.TorusGeometry(.62,.026,5,24,Math.PI*1.28),
+      new THREE.TorusGeometry(.42,.018,4,18,Math.PI*.92)
+    ];
+    const shorelinePoints = [
+      [-7.5,-5.8],[-4,-6.5],[0,-6.7],[4,-6.5],[7.5,-5.8],
+      [7.8,-2.5],[7.8,2.5],[7.5,5.8],[4,6.5],[0,6.7],
+      [-4,6.5],[-7.5,5.8],[-7.8,2.5],[-7.8,-2.5]
+    ];
+    shorelinePoints.forEach(([x,z],index) => {
+      for (let band = 0; band < 2; band++) {
+        const wave = new THREE.Mesh(foamArcs[band], foamMaterial);
+        const surfaceY = .08;
+        const normal = new THREE.Vector3(x,surfaceY+38,z).normalize();
+        const offset = band === 0 ? 0 : .24;
+        wave.position.set(x + Math.sign(x || 1)*offset, surfaceY + .035 + band*.008, z + Math.sign(z || 1)*offset);
+        wave.userData.baseX = wave.position.x;
+        wave.userData.baseZ = wave.position.z;
+        wave.userData.band = band;
+        wave.userData.phaseOffset = index*.43 + band*1.7;
+        wave.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+        wave.rotateZ((index%2 ? 1 : -1) * (.25 + band*.3));
+        island.add(wave);
+        shoreWaves.push(wave);
+      }
+    });
 
     // Objets végétaux animés par le vent réel.
     const windAffectedObjects = [];
@@ -7879,15 +7896,17 @@
       const windWaveDirection = liveIslandWind ? liveIslandWind.directionDegrees * Math.PI / 180 : 0;
       shoreWaves.forEach((wave,index) => {
         const directionalPhase = Math.cos(windWaveDirection + index * .8) * seaState;
-        const phase = clock.elapsedTime * windWaveSpeed + index * .65 + directionalPhase;
+        const phase = clock.elapsedTime * windWaveSpeed + wave.userData.phaseOffset + directionalPhase;
         const pulse = .9 + Math.sin(phase) * windWaveAmplitude;
         const swell = Math.max(0, Math.sin(phase + .45));
-        wave.scale.set(1 + pulse * .12 + swell * seaState * .28, 1, 1 + pulse * .12 + swell * seaState * .38);
-        const drift = Math.sin(phase * .45 + index) * seaState * .12;
+        const band = wave.userData.band || 0;
+        const spread = band ? .16 : .1;
+        wave.scale.set(1 + pulse * spread + swell * seaState * .2, 1, 1 + pulse * spread + swell * seaState * .26);
+        const drift = Math.sin(phase * .45 + index) * seaState * (.1 + band*.05);
         wave.position.x = wave.userData.baseX + Math.sin(windWaveDirection) * drift;
         wave.position.z = wave.userData.baseZ + Math.cos(windWaveDirection) * drift;
-        wave.position.y = .115 + swell * seaState * .13;
-        wave.material.opacity = .38 + (Math.sin(phase)+1) * (.08 + seaState * .13);
+        wave.position.y = .115 + swell * seaState * (.1 + band*.035);
+        wave.material.opacity = .27 + (Math.sin(phase)+1) * (.07 + seaState * .12);
       });
       // Les arbres et les cultures se courbent doucement dans le sens du vent.
       const windSway = windWaveStrength * (.035 + windWaveStrength * .055);
