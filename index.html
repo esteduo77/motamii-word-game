@@ -1990,8 +1990,26 @@
     motamiiIslandCloudLayer.renderOrder = -99;
     motamiiIslandCloudLayer.frustumCulled = false;
     scene.add(motamiiIslandCloudLayer);
+
+    // Deuxième altitude nuageuse, plus diffuse et décalée pour casser l'effet de motif.
+    const islandHighCloudTexture = islandCloudTexture.clone();
+    islandHighCloudTexture.needsUpdate = true;
+    islandHighCloudTexture.offset.set(.37,.19);
+    islandHighCloudTexture.repeat.set(1,1);
+    const motamiiIslandHighCloudLayer = new THREE.Mesh(
+      new THREE.SphereGeometry(447, 32, 20),
+      new THREE.MeshBasicMaterial({
+        map:islandHighCloudTexture, transparent:true, opacity:.34,
+        side:THREE.BackSide, depthWrite:false, fog:false
+      })
+    );
+    motamiiIslandHighCloudLayer.name = 'motamiiIslandHighCloudLayer';
+    motamiiIslandHighCloudLayer.renderOrder = -98;
+    motamiiIslandHighCloudLayer.frustumCulled = false;
+    scene.add(motamiiIslandHighCloudLayer);
     motamiiIslandSkyDome.visible = !spaceView;
     motamiiIslandCloudLayer.visible = !spaceView;
+    motamiiIslandHighCloudLayer.visible = !spaceView;
 
     const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 500);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -3219,6 +3237,7 @@
       scene.fog = spaceView ? new THREE.Fog(0x030611, 1000, 1600) : new THREE.Fog(0x9bd9ef, 85, 230);
       motamiiIslandSkyDome.visible = !spaceView;
       motamiiIslandCloudLayer.visible = !spaceView;
+      motamiiIslandHighCloudLayer.visible = !spaceView;
       scene.background.setHex(spaceView ? 0x030611 : 0x9bd9ef);
       horizonSea.visible = !spaceView;
       weatherGlobeVisible = spaceView;
@@ -7815,6 +7834,11 @@
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), .04);
+      if (!spaceView) {
+        motamiiIslandCloudLayer.rotation.y += dt * .00072;
+        motamiiIslandHighCloudLayer.rotation.y -= dt * .00031;
+        motamiiIslandHighCloudLayer.rotation.x = Math.sin(performance.now() * .000012) * .0018;
+      }
       ensureSleepDay();
       fishingCooldown=Math.max(0,fishingCooldown-dt);
       for(const animal of placedBlocks){
