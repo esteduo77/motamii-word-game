@@ -5143,8 +5143,12 @@
     // Objets végétaux animés par le vent réel.
     const windAffectedObjects = [];
     // Arbres cubiques différenciés : chêne, pin et palmier.
-    function tree(x, z, scale = 1, species = 'oak') {
+    function tree(x, z, scale = 1, species = 'oak', matureAtStart = false) {
+      const treeId = x + ',' + z;
+      let cutTrees = []; try { cutTrees = JSON.parse(localStorage.getItem('motamii-cut-trees') || '[]'); } catch {}
+      if (cutTrees.includes(treeId)) return;
       const g = new THREE.Group(); g.position.set(x, .2, z); island.add(g);
+      g.userData.treeResource = true; g.userData.treeId = treeId;
       const trunkHeight = species === 'palm' ? 1.65 : species === 'pine' ? 1.75 : 1.35;
       // Tronc organique : base évasée, sommet plus fin et silhouette cylindrique facettée.
       const trunkRadius = species === 'palm' ? .105 : species === 'pine' ? .145 : .17;
@@ -5314,8 +5318,13 @@
         }
       });
       g.userData.treeSpecies=species;
-      g.userData.growingTree = true; g.userData.growth = .35; const treeGrowthKey='motamii-tree-growth-'+x+'-'+z; let savedTreeStart=0; try{savedTreeStart=Number(localStorage.getItem(treeGrowthKey))||0;}catch{} g.userData.growthStartedAt=savedTreeStart>0?savedTreeStart:Date.now()-.35*5*365*REAL_DAY_SECONDS*1000; if(!savedTreeStart){try{localStorage.setItem(treeGrowthKey,String(g.userData.growthStartedAt));}catch{}}
-      g.scale.setScalar(.35);
+      g.userData.growingTree = !matureAtStart; g.userData.growth = matureAtStart ? 1 : .35;
+      const treeGrowthKey='motamii-tree-growth-'+x+'-'+z; let savedTreeStart=0; try{savedTreeStart=Number(localStorage.getItem(treeGrowthKey))||0;}catch{}
+      g.userData.growthStartedAt=matureAtStart ? Date.now()-5*365*REAL_DAY_SECONDS*1000 : (savedTreeStart>0?savedTreeStart:Date.now()-.35*5*365*REAL_DAY_SECONDS*1000);
+      if(!savedTreeStart && !matureAtStart){try{localStorage.setItem(treeGrowthKey,String(g.userData.growthStartedAt));}catch{}}
+      g.scale.setScalar(matureAtStart ? 1 : .35);
+      g.traverse(part=>{if(part.userData.treeGrowthPart)part.visible=!!matureAtStart;});
+      placedBlocks.push(g);
       windAffectedObjects.push({ group:g, strength:species==='palm'?.75:1.0, phase:x * .7 + z * .4 });
     }
     // Affleurements rocheux naturels, indépendants de la grille de construction.
@@ -5342,7 +5351,7 @@
       for(let chip=0;chip<4;chip++){const angle=chip*Math.PI*.5+seed*.3,radius=(.48+fract(chip+12)*.18)*scale;const shard=new THREE.Mesh(new THREE.TetrahedronGeometry(.12*scale),chip%2?rockMaterial:darkMaterial);shard.position.set(Math.cos(angle)*radius,.09*scale,Math.sin(angle)*radius);shard.rotation.set(fract(chip+20),angle,fract(chip+24));shard.castShadow=true;outcrop.add(shard);}
       outcrop.userData.naturalRockOutcrop=true;return outcrop;
     }
-    tree(-4.8, -3.4, .9, 'oak'); tree(4.7, 3.4, 1.05, 'pine'); tree(5.1, -3.7, .75, 'palm');
+    tree(-4.8, -3.4, .9, 'oak', true); tree(4.7, 3.4, 1.05, 'pine', true); tree(5.1, -3.7, .75, 'palm');
     // Les anciennes fleurs jaunes décoratives ont été retirées de l'île.
 
     // Un petit personnage voxel.
@@ -6612,6 +6621,7 @@
       if (remotePlayer) addAction('👤 Voir la fiche du joueur', 'playerProfile');
       if (driftingParcels.includes(target)) addAction('📦 Récupérer ce colis', 'collectParcel');
       if (data.driftwoodResource) addAction('🪵 Ramasser le bois flotté', 'collectDriftwood');
+      if (data.treeResource) addAction('🪓 Couper l’arbre · récupérer 5 bois', 'harvestTree');
       if (data.islandAnimal) addAction('🥕 Nourrir (blé, carotte ou tomate)', 'feedAnimal');
       if (data.islandAnimal && data.animalStage==='adult') addAction('🐣 Faire un bébé (avec un partenaire)', 'reproduce');
       if (data.islandPlant && data.edible) addAction('🍅 Récolter', 'harvestPlant');
@@ -6646,6 +6656,17 @@
     function performUniversalInteraction(target, action) {
       if (!placedBlocks.includes(target) && !driftingParcels.includes(target) && ![...remotePlayers.values()].some(remote => remote.local && remote.avatar === target)) { buildStatus.textContent = 'Cet élément n’existe plus.'; contextualActions.replaceChildren(); return; }
       const data = target.userData || {};
+      if (action === 'harvestTree' && data.treeResource) {
+        if (Math.hypot(target.position.x-player.position.x,target.position.z-player.position.z)>3.6) { buildStatus.textContent='Approche-toi de l’arbre pour le couper.'; return; }
+        if ((data.growth || 0) < 1) { buildStatus.textContent='Cet arbre doit devenir adulte avant de pouvoir être coupé.'; return; }
+        island.remove(target); placedBlocks.splice(placedBlocks.indexOf(target),1);
+        windAffectedObjects.splice(0,windAffectedObjects.length,...windAffectedObjects.filter(item=>item.group!==target));
+        let cutTrees=[];try{cutTrees=JSON.parse(localStorage.getItem('motamii-cut-trees')||'[]');}catch{}
+        if(!cutTrees.includes(data.treeId))cutTrees.push(data.treeId);
+        try{localStorage.setItem('motamii-cut-trees',JSON.stringify(cutTrees));}catch{}
+        inventory.wood=(inventory.wood||0)+5; updateInventory(); buildStatus.textContent='Arbre coupé : +5 bois dans ton inventaire.';
+        contextualActions.replaceChildren(); interactionPanel.classList.remove('open'); saveProgress(); return;
+      }
       if (action === 'collectDriftwood' && data.driftwoodResource) {
         if (Math.hypot(target.position.x-player.position.x,target.position.z-player.position.z)>3.2) { buildStatus.textContent='Approche-toi du bois flotté pour le ramasser.'; return; }
         island.remove(target); placedBlocks.splice(placedBlocks.indexOf(target),1); inventory.driftwood=(inventory.driftwood||0)+1;
