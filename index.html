@@ -6168,8 +6168,62 @@
             }
           }
         } else if (selectedMaterial === 'tomato') {
-          block(crop, 0, .43, 0, .42, .48, .42, cropGreen);
-          for (const [tx,tz] of [[-.12,-.12],[.12,.1],[-.08,.14]]) block(crop, tx, .48, tz, .13, .13, .13, tomatoRed);
+          // Plant touffu à tiges ramifiées, feuilles composées et grappes de tomates.
+          const stemMat=new THREE.MeshStandardMaterial({color:0x47743b,roughness:.92});
+          const leafMat=new THREE.MeshStandardMaterial({color:0x477d3c,roughness:.9,side:THREE.DoubleSide});
+          const leafLight=new THREE.MeshStandardMaterial({color:0x6f9848,roughness:.9,side:THREE.DoubleSide});
+          const fruitMat=new THREE.MeshPhysicalMaterial({color:0xc92e25,roughness:.36,clearcoat:.32,clearcoatRoughness:.28});
+          const greenMat=new THREE.MeshStandardMaterial({color:0x47723a,roughness:.86});
+          const branches=[
+            [[0,.02,0],[-.08,.36,0],[-.16,.72,.03],[-.25,1.02,.08]],
+            [[0,.12,0],[.12,.40,.02],[.24,.70,.08],[.34,.94,.10]],
+            [[-.05,.30,0],[-.30,.53,-.08],[-.43,.78,-.13]],
+            [[.10,.42,.02],[.32,.62,-.08],[.45,.82,-.12]]
+          ];
+          const branchCurves=[];
+          for(const points of branches){
+            const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+            branchCurves.push(curve);
+            const branch=new THREE.Mesh(new THREE.TubeGeometry(curve,22,.018,7,false),stemMat);
+            branch.castShadow=true;crop.add(branch);
+          }
+          // Feuilles composées : pétiole central et folioles dentelées stylisées.
+          const leafSets=[[-.20,.42,.04,-1.0], [.17,.52,.06,.65],[-.34,.68,-.10,-.8],[.34,.70,-.08,.7],[-.10,.90,.05,-.4]];
+          for(let index=0;index<leafSets.length;index++){
+            const [lx,ly,lz,angle]=leafSets[index];
+            const base=new THREE.Vector3(lx,ly,lz);
+            const tip=new THREE.Vector3(lx+Math.cos(angle)*.34,ly+.12,lz+Math.sin(angle)*.34);
+            const mid=base.clone().lerp(tip,.52);mid.y+=.045;
+            const petiole=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([base,mid,tip]),12,.008,5,false),stemMat);
+            crop.add(petiole);
+            for(let leaflet=0;leaflet<5;leaflet++){
+              const t=.18+leaflet*.15;
+              const center=base.clone().lerp(tip,t);
+              for(const side of [-1,1]){
+                const blade=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),leaflet%2?leafMat:leafLight);
+                blade.scale.set(.105-(leaflet%2)*.012,.012,.038);
+                blade.position.set(center.x-Math.sin(angle)*side*.075,center.y+.025,center.z+Math.cos(angle)*side*.075);
+                blade.rotation.y=angle+side*.8;blade.rotation.z=side*.16;blade.castShadow=true;crop.add(blade);
+              }
+            }
+            const terminal=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),leafMat);
+            terminal.scale.set(.14,.012,.035);terminal.position.copy(tip);terminal.rotation.y=angle;crop.add(terminal);
+          }
+          // Quatre fruits ronds en grappes, chacun avec son calice étoilé.
+          const fruits=[[-.27,.53,.14,.085],[.30,.64,.16,.092],[-.42,.77,-.10,.078],[.43,.82,-.14,.082]];
+          for(const [fx,fy,fz,radius] of fruits){
+            const fruit=new THREE.Mesh(new THREE.SphereGeometry(radius,20,16),fruitMat);
+            fruit.position.set(fx,fy,fz);fruit.scale.set(1,1.04,.96);fruit.castShadow=true;crop.add(fruit);
+            const calyx=new THREE.Group();calyx.position.set(fx,fy+radius*.82,fz);crop.add(calyx);
+            const center=new THREE.Mesh(new THREE.ConeGeometry(.025,.035,6),greenMat);
+            center.rotation.x=Math.PI;center.position.y=.008;calyx.add(center);
+            for(let sepal=0;sepal<5;sepal++){
+              const a=sepal*Math.PI*2/5;
+              const point=new THREE.Mesh(new THREE.ConeGeometry(.012,.065,5),greenMat);
+              point.position.set(Math.cos(a)*.035,.018,Math.sin(a)*.035);
+              point.rotation.z=-Math.cos(a)*.55;point.rotation.x=Math.sin(a)*.55;calyx.add(point);
+            }
+          }
         } else if (selectedMaterial === 'pumpkin') {
           // Fruit côtelé : sphère déformée en lobes, sillons et pédoncule ligneux.
           const pumpkinMat=new THREE.MeshStandardMaterial({color:0xe87920,roughness:.82});
