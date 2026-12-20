@@ -4413,6 +4413,33 @@
         mesh.material.side = THREE.DoubleSide;
         detail.add(mesh);
       });
+      // Liseré de sable humide sur le pourtour : détail décoratif posé
+      // sur la surface existante, sans toucher au plateau rectangulaire ni à la grille.
+      const wetSandMaterial = new THREE.MeshStandardMaterial({
+        color:0x887653, roughness:.94, metalness:0, side:THREE.DoubleSide
+      });
+      const wetSandGeometry = new THREE.CircleGeometry(1, 10);
+      wetSandGeometry.rotateX(-Math.PI / 2);
+      const wetSand = new THREE.InstancedMesh(wetSandGeometry, wetSandMaterial, 36);
+      let wetSandCount = 0;
+      for (let i = 0; i < 36; i++) {
+        const side = i % 4;
+        const t = (Math.floor(i / 4) + rand() * .8) / 9;
+        const along = (t - .5) * (side < 2 ? 12.6 : 14.6);
+        const inward = .18 + rand() * .42;
+        const x = side < 2 ? (side === 0 ? -1 : 1) * (7.48 - inward) : along;
+        const z = side >= 2 ? (side === 2 ? -1 : 1) * (6.48 - inward) : along * .82;
+        dummy.position.set(x, .203, z);
+        dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+        dummy.scale.set(.34 + rand() * .42, 1, .16 + rand() * .18);
+        dummy.updateMatrix();
+        wetSand.setMatrixAt(wetSandCount++, dummy.matrix);
+      }
+      wetSand.count = wetSandCount;
+      wetSand.instanceMatrix.needsUpdate = true;
+      wetSand.castShadow = false;
+      wetSand.receiveShadow = true;
+      detail.add(wetSand);
       return detail;
     }
     createIslandGroundDetail();
