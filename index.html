@@ -400,6 +400,9 @@
           <button type="button" data-avatar-part="skin" data-avatar-color="0x8e573d"><span class="swatch" style="background:#8e573d"></span>Brun</button>
           <button type="button" data-avatar-part="skin" data-avatar-color="0x593b30"><span class="swatch" style="background:#593b30"></span>Foncé</button>
         </div></div>
+        <div class="wardrobeGroup"><strong>Style du haut</strong><div class="wardrobeChoices">
+          <button type="button" data-avatar-option="topStyle" data-avatar-value="tshirt">T-shirt</button><button type="button" data-avatar-option="topStyle" data-avatar-value="hoodie">Sweat à capuche</button><button type="button" data-avatar-option="topStyle" data-avatar-value="jacket">Veste</button><button type="button" data-avatar-option="topStyle" data-avatar-value="sweater">Pull</button>
+        </div></div>
         <div class="wardrobeGroup"><strong>Haut</strong><div class="wardrobeChoices">
           <button type="button" data-avatar-part="shirt" data-avatar-color="0x5c75d6"><span class="swatch" style="background:#5c75d6"></span>Bleu</button>
           <button type="button" data-avatar-part="shirt" data-avatar-color="0xd94b4b"><span class="swatch" style="background:#d94b4b"></span>Rouge</button>
@@ -413,6 +416,12 @@
           <button type="button" data-avatar-part="pants" data-avatar-color="0x49352c"><span class="swatch" style="background:#49352c"></span>Brun</button>
           <button type="button" data-avatar-part="pants" data-avatar-color="0x333333"><span class="swatch" style="background:#333333"></span>Noir</button>
           <button type="button" data-avatar-part="pants" data-avatar-color="0x63814d"><span class="swatch" style="background:#63814d"></span>Kaki</button>
+        </div></div>
+        <div class="wardrobeGroup"><strong>Style du pantalon</strong><div class="wardrobeChoices">
+          <button type="button" data-avatar-option="bottomStyle" data-avatar-value="classic">Classique</button><button type="button" data-avatar-option="bottomStyle" data-avatar-value="cargo">Cargo</button><button type="button" data-avatar-option="bottomStyle" data-avatar-value="sport">Sport</button><button type="button" data-avatar-option="bottomStyle" data-avatar-value="jeans">Jean</button>
+        </div></div>
+        <div class="wardrobeGroup"><strong>Chaussures</strong><div class="wardrobeChoices">
+          <button type="button" data-avatar-option="shoeStyle" data-avatar-value="sneakers">Baskets</button><button type="button" data-avatar-option="shoeStyle" data-avatar-value="highTop">Montantes</button><button type="button" data-avatar-option="shoeStyle" data-avatar-value="boots">Bottes</button><button type="button" data-avatar-option="shoeStyle" data-avatar-value="sandals">Sandales</button>
         </div></div>
         <div class="wardrobeGroup"><strong>Coiffure</strong><div class="wardrobeChoices">
           <button type="button" data-avatar-option="hairStyle" data-avatar-value="short">Courte</button><button type="button" data-avatar-option="hairStyle" data-avatar-value="long">Longue</button><button type="button" data-avatar-option="hairStyle" data-avatar-value="curly">Bouclée</button><button type="button" data-avatar-option="hairStyle" data-avatar-value="bun">Chignon</button><button type="button" data-avatar-option="hairStyle" data-avatar-value="braids">Tresses</button>
@@ -611,7 +620,7 @@
     // Constante partagée définie avant la création des arbres et de l'écosystème.
     const REAL_DAY_SECONDS = 24 * 60 * 60;
     // Style avatar disponible dès le démarrage, y compris pendant le chargement du compte.
-    const avatarStyleDefaults = { skin:0xf0bd91, shirt:0x5c75d6, pants:0x34445e, hat:'none', hairStyle:'short', hairColor:0x3a2a20, eyeColor:0x263f75, glasses:'none', beard:'none' };
+    const avatarStyleDefaults = { skin:0xf0bd91, shirt:0x5c75d6, pants:0x34445e, hat:'none', hairStyle:'short', hairColor:0x3a2a20, eyeColor:0x263f75, glasses:'none', beard:'none', topStyle:'hoodie', bottomStyle:'cargo', shoeStyle:'sneakers' };
     let avatarStyle = { ...avatarStyleDefaults };
     try { const savedAvatarStyle = JSON.parse(localStorage.getItem('motamii-avatar-style-v1') || 'null'); if (savedAvatarStyle) avatarStyle = { ...avatarStyle, ...savedAvatarStyle }; } catch {}
     // Diagnostic de démarrage indépendant du moteur 3D (utile si l'import Three.js échoue).
@@ -4014,6 +4023,49 @@
       for(const [name,boxes] of Object.entries({stubble:[[0,headY-.16,frontZ+.012,.29,.07,.035]],full:[[0,headY-.19,frontZ+.015,.34,.17,.08],[-.13,headY-.105,frontZ+.01,.09,.13,.07],[.13,headY-.105,frontZ+.01,.09,.13,.07]]})){
         const g=new THREE.Group();for(const b of boxes)block(g,...b,beardMat,false);avatar.add(g);parts.beardStyles[name]=g;
       }
+      // Vêtements modulaires en petits volumes cubiques, ajustés aux avatars locaux et distants.
+      const offset = headY - 1.48;
+      const shirtY = .92 + offset, pantsY = .43 + offset, shoeY = .13 + offset;
+      parts.outfitStyles = { tops:{}, bottoms:{}, shoes:{} };
+      const makeOutfitGroup = (section,name,boxes,color) => {
+        const group = new THREE.Group();
+        const material = new THREE.MeshStandardMaterial({color,roughness:.9});
+        for (const box of boxes) block(group,...box,material,false);
+        avatar.add(group); parts.outfitStyles[section][name] = group;
+      };
+      makeOutfitGroup('tops','tshirt',[],0x5c75d6);
+      makeOutfitGroup('tops','hoodie',[
+        [0,shirtY+.19,-.235,.43,.34,.15],[-.075,shirtY+.035,frontZ+.025,.025,.22,.025],[.075,shirtY+.035,frontZ+.025,.025,.22,.025],
+        [0,shirtY-.17,frontZ+.025,.29,.13,.045],[-.18,shirtY-.17,frontZ+.025,.055,.13,.045],[.18,shirtY-.17,frontZ+.025,.055,.13,.045]
+      ],0x5c75d6);
+      makeOutfitGroup('tops','jacket',[
+        [-.205,shirtY,.205,.16,.68,.055],[.205,shirtY,.205,.16,.68,.055],[0,shirtY,.225,.025,.57,.025],
+        [-.12,shirtY+.34,.19,.19,.09,.08],[.12,shirtY+.34,.19,.19,.09,.08],[-.205,shirtY-.23,.205,.17,.055,.06],[.205,shirtY-.23,.205,.17,.055,.06]
+      ],0x263344);
+      makeOutfitGroup('tops','sweater',[
+        [0,shirtY+.29,.205,.34,.09,.045],[-.245,shirtY-.25,.02,.13,.09,.39],[.245,shirtY-.25,.02,.13,.09,.39],
+        [-.08,shirtY+.04,.205,.035,.035,.025],[.08,shirtY+.04,.205,.035,.035,.025]
+      ],0x5c75d6);
+      makeOutfitGroup('bottoms','classic',[],0x34445e);
+      makeOutfitGroup('bottoms','cargo',[
+        [-.17,pantsY+.02,.145,.16,.2,.055],[.17,pantsY+.02,.145,.16,.2,.055],[-.17,pantsY+.02,.18,.11,.025,.018],[.17,pantsY+.02,.18,.11,.025,.018]
+      ],0x34445e);
+      makeOutfitGroup('bottoms','sport',[
+        [-.16,pantsY,.135,.035,.43,.025],[.16,pantsY,.135,.035,.43,.025],[-.16,pantsY-.255,.13,.22,.045,.045],[.16,pantsY-.255,.13,.22,.045,.045]
+      ],0xe5b83f);
+      makeOutfitGroup('bottoms','jeans',[
+        [0,pantsY+.12,.132,.018,.27,.018],[-.16,pantsY-.02,.135,.025,.025,.02],[.16,pantsY-.02,.135,.025,.025,.02]
+      ],0x6d8fb5);
+      makeOutfitGroup('shoes','sneakers',[],0xeeeeee);
+      makeOutfitGroup('shoes','highTop',[
+        [-.16,shoeY+.105,-.005,.24,.13,.32],[.16,shoeY+.105,-.005,.24,.13,.32],[-.16,shoeY+.17,.16,.16,.025,.025],[.16,shoeY+.17,.16,.16,.025,.025]
+      ],0xeeeeee);
+      makeOutfitGroup('shoes','boots',[
+        [-.16,shoeY+.13,-.005,.25,.23,.33],[.16,shoeY+.13,-.005,.25,.23,.33],[-.16,shoeY+.015,.045,.29,.045,.39],[.16,shoeY+.015,.045,.29,.045,.39]
+      ],0x49352c);
+      makeOutfitGroup('shoes','sandals',[
+        [-.16,shoeY+.075,.12,.25,.045,.09],[.16,shoeY+.075,.12,.25,.045,.09],[-.16,shoeY+.075,-.04,.25,.045,.09],[.16,shoeY+.075,-.04,.25,.045,.09]
+      ],0xc9a66b);
       parts.eyeDetails=[];
       const white=new THREE.MeshStandardMaterial({color:0xf8f5e9,roughness:.8});
       const iris=new THREE.MeshStandardMaterial({color:avatarStyleDefaults.eyeColor,roughness:.65});
@@ -4037,6 +4089,11 @@
       if(parts.eyeDetails)for(const mesh of parts.eyeDetails)if(mesh.material.color.getHex()!==0xf8f5e9)mesh.material.color.setHex(Number(style.eyeColor)||avatarStyleDefaults.eyeColor);
       if(parts.glassesStyles)for(const [name,group] of Object.entries(parts.glassesStyles))group.visible=(style.glasses||'none')===name;
       if(parts.beardStyles)for(const [name,group] of Object.entries(parts.beardStyles))group.visible=(style.beard||'none')===name;
+      if(parts.outfitStyles){
+        for(const [name,group] of Object.entries(parts.outfitStyles.tops||{})){group.visible=(style.topStyle||'hoodie')===name;for(const mesh of group.children)mesh.material.color.setHex(name==='jacket'?0x263344:Number(style.shirt)||avatarStyleDefaults.shirt);}
+        for(const [name,group] of Object.entries(parts.outfitStyles.bottoms||{})){group.visible=(style.bottomStyle||'cargo')===name;for(const mesh of group.children)mesh.material.color.setHex(name==='sport'?0xe5b83f:name==='jeans'?0x6d8fb5:Number(style.pants)||avatarStyleDefaults.pants);}
+        for(const [name,group] of Object.entries(parts.outfitStyles.shoes||{}))group.visible=(style.shoeStyle||'sneakers')===name;
+      }
     }
     function refreshAvatarStyleButtons() {
       document.querySelectorAll('[data-avatar-part]').forEach(button => button.classList.toggle('selected', Number(button.dataset.avatarColor) === Number(avatarStyle[button.dataset.avatarPart])));
