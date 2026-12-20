@@ -4290,6 +4290,14 @@
         root.rotation.z=Math.cos(angle)*.72; root.rotation.x=-Math.sin(angle)*.72;
         root.rotation.y=-angle; root.castShadow=true; root.receiveShadow=true; g.add(root);
       }
+      // Les branches hautes et le houppier se développent avec l'âge de l'arbre.
+      g.traverse(part=>{
+        if(part.isMesh && part!==trunkMesh && part.position.y>trunkHeight*.62*scale){
+          part.userData.treeGrowthPart=true;
+          part.userData.matureScale=part.scale.clone();
+          part.visible=false;
+        }
+      });
       g.userData.treeSpecies=species;
       g.userData.growingTree = true; g.userData.growth = .35; const treeGrowthKey='motamii-tree-growth-'+x+'-'+z; let savedTreeStart=0; try{savedTreeStart=Number(localStorage.getItem(treeGrowthKey))||0;}catch{} g.userData.growthStartedAt=savedTreeStart>0?savedTreeStart:Date.now()-.35*5*365*REAL_DAY_SECONDS*1000; if(!savedTreeStart){try{localStorage.setItem(treeGrowthKey,String(g.userData.growthStartedAt));}catch{}}
       g.scale.setScalar(.35);
@@ -7513,7 +7521,22 @@
         if(Math.abs(crate.position.z)>13)crate.userData.driftZ*=-1;
       }
       for(const treeGroup of windAffectedObjects){
-        if(treeGroup.group?.userData.growingTree){const treeData=treeGroup.group.userData;if(!Number.isFinite(treeData.growthStartedAt))treeData.growthStartedAt=Date.now()-Math.max(0,Math.min(1,treeData.growth||0))*5*365*REAL_DAY_SECONDS*1000;const growth=Math.min(1,Math.max(0,(Date.now()-treeData.growthStartedAt)/(5*365*REAL_DAY_SECONDS*1000)));treeData.growth=growth;treeGroup.group.scale.setScalar(.35+growth*.65);}
+        if(treeGroup.group?.userData.growingTree){
+          const treeData=treeGroup.group.userData;
+          if(!Number.isFinite(treeData.growthStartedAt))treeData.growthStartedAt=Date.now()-Math.max(0,Math.min(1,treeData.growth||0))*5*365*REAL_DAY_SECONDS*1000;
+          const growth=Math.min(1,Math.max(0,(Date.now()-treeData.growthStartedAt)/(5*365*REAL_DAY_SECONDS*1000)));
+          treeData.growth=growth;
+          treeGroup.group.scale.setScalar(.35+growth*.65);
+          const canopyProgress=Math.max(0,Math.min(1,(growth-.08)/.72));
+          treeGroup.group.traverse(part=>{
+            if(part.userData.treeGrowthPart){
+              const mature=part.userData.matureScale;
+              part.visible=canopyProgress>.015;
+              const k=Math.max(.015,canopyProgress);
+              part.scale.set(mature.x*k,mature.y*k,mature.z*k);
+            }
+          });
+        }
       }
       // Déplacements autonomes : chaque animal choisit une destination, se promène et évite les bords.
       for(const animal of placedBlocks){
