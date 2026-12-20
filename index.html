@@ -2182,17 +2182,17 @@
     horizonWaterCanvas.width = 512; horizonWaterCanvas.height = 512;
     const horizonWaterContext = horizonWaterCanvas.getContext('2d');
     const horizonWaterGradient = horizonWaterContext.createLinearGradient(0,0,0,512);
-    horizonWaterGradient.addColorStop(0,'#76c5d2');
-    horizonWaterGradient.addColorStop(.12,'#278fac');
-    horizonWaterGradient.addColorStop(.42,'#086987');
+    horizonWaterGradient.addColorStop(0,'#9bd8df');
+    horizonWaterGradient.addColorStop(.12,'#398fa9');
+    horizonWaterGradient.addColorStop(.42,'#075d7c');
     horizonWaterGradient.addColorStop(1,'#022b49');
     horizonWaterContext.fillStyle = horizonWaterGradient;
     horizonWaterContext.fillRect(0,0,512,512);
     // Micro-ondulations fines : elles donnent une lecture de surface sans bruit excessif.
-    for (let row = 0; row < 1500; row++) {
+    for (let row = 0; row < 1050; row++) {
       const y = Math.random() * 512;
       const x = Math.random() * 512;
-      const length = 5 + Math.random() * 68;
+      const length = 3 + Math.random() * 30;
       const depth = Math.random();
       horizonWaterContext.beginPath();
       horizonWaterContext.moveTo(x,y);
@@ -2208,21 +2208,21 @@
       horizonWaterContext.stroke();
     }
     // Rides longues et souples, de tailles différentes, comme une houle réelle.
-    for (let row = 0; row < 190; row++) {
+    for (let row = 0; row < 82; row++) {
       const y = Math.random() * 512;
       const x = Math.random() * 512;
-      const length = 28 + Math.random() * 190;
+      const length = 14 + Math.random() * 82;
       horizonWaterContext.beginPath();
       horizonWaterContext.moveTo(x,y);
       horizonWaterContext.bezierCurveTo(x+length*.22,y-5+Math.random()*10,x+length*.72,y-4+Math.random()*8,x+length,y+1);
       horizonWaterContext.strokeStyle = Math.random() > .5 ? 'rgba(174,229,238,.18)' : 'rgba(3,53,78,.20)';
-      horizonWaterContext.lineWidth = 1.1 + Math.random()*4.2;
+      horizonWaterContext.lineWidth = .7 + Math.random()*2.2;
       horizonWaterContext.stroke();
     }
     // Reflets cassés du ciel, en petites touches non uniformes.
-    for (let glint = 0; glint < 175; glint++) {
+    for (let glint = 0; glint < 115; glint++) {
       const x = Math.random()*512, y = Math.random()*512;
-      const length = 3 + Math.random()*30;
+      const length = 2 + Math.random()*13;
       horizonWaterContext.strokeStyle = 'rgba(226,249,250,' + (0.08+Math.random()*.23).toFixed(3) + ')';
       horizonWaterContext.lineWidth = .5 + Math.random()*1.3;
       horizonWaterContext.beginPath();
@@ -2234,17 +2234,17 @@
     horizonWaterTexture.colorSpace = THREE.SRGBColorSpace;
     horizonWaterTexture.wrapS = THREE.RepeatWrapping;
     horizonWaterTexture.wrapT = THREE.RepeatWrapping;
-    horizonWaterTexture.repeat.set(9,9);
+    horizonWaterTexture.repeat.set(3.2,3.2);
     const horizonSeaMaterial = new THREE.MeshPhysicalMaterial({
       color:0xffffff,
       map:horizonWaterTexture,
       bumpMap:horizonWaterTexture,
-      bumpScale:.052,
-      roughness:.20,
+      bumpScale:.026,
+      roughness:.29,
       metalness:.018,
       clearcoat:1,
       clearcoatRoughness:.12,
-      reflectivity:.82,
+      reflectivity:.68,
       side:THREE.DoubleSide
     });
     const horizonSea = new THREE.Mesh(new THREE.CircleGeometry(520, 128), horizonSeaMaterial);
