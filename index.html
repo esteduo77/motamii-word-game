@@ -2169,6 +2169,42 @@
     horizonSea.receiveShadow = true;
     scene.add(horizonSea);
 
+    // Reflets doux et mouvants réservés à l'océan de la vue île.
+    // Ce calque est indépendant de la météo et masqué avec l'océan en vue planète.
+    const islandWaterReflectionMaterial = new THREE.ShaderMaterial({
+      transparent:true,
+      depthWrite:false,
+      side:THREE.DoubleSide,
+      uniforms:{ uTime:{value:0} },
+      vertexShader:`
+        varying vec2 vUv;
+        void main(){
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+        }
+      `,
+      fragmentShader:`
+        varying vec2 vUv;
+        uniform float uTime;
+        void main(){
+          vec2 uv = vUv;
+          float bandsA = sin((uv.y * 190.0) + sin(uv.x * 17.0 + uTime * .22) * 2.2 + uTime * .32);
+          float bandsB = sin((uv.y * 83.0) - uv.x * 21.0 + uTime * .19);
+          float broken = smoothstep(.72,.98,bandsA) * smoothstep(.1,.8,sin(uv.x * 29.0 + uTime * .12) * .5 + .5);
+          float soft = smoothstep(.78,.99,bandsB) * .24;
+          float edgeFade = smoothstep(0.0,.13,min(min(uv.x,1.0-uv.x),min(uv.y,1.0-uv.y)));
+          float shimmer = (broken * .12 + soft * .055) * edgeFade;
+          gl_FragColor = vec4(.72,.91,.96,shimmer);
+        }
+      `
+    });
+    const islandWaterReflection = new THREE.Mesh(new THREE.CircleGeometry(519.8,128),islandWaterReflectionMaterial);
+    islandWaterReflection.rotation.x = -Math.PI / 2;
+    islandWaterReflection.position.y = -1.466;
+    islandWaterReflection.renderOrder = 2;
+    islandWaterReflection.frustumCulled = false;
+    scene.add(islandWaterReflection);
+
     // Trois grands courants marins suivent la courbure de l'océan.
     // Les rubans et leurs marqueurs restent à la surface, jamais en orbite.
     const currentGroup = new THREE.Group();
@@ -3247,6 +3283,7 @@
       motamiiIslandHighCloudLayer.visible = !spaceView;
       scene.background.setHex(spaceView ? 0x030611 : 0x9bd9ef);
       horizonSea.visible = !spaceView;
+      islandWaterReflection.visible = !spaceView;
       weatherGlobeVisible = spaceView;
       // Vue île : masquer le globe et sa sphère courbe ; l'horizon marin plat
       // donne une mer visuellement infinie. Vue espace : révéler la planète.
@@ -8065,6 +8102,8 @@
       }
       updatePlayerIslandSurface(islandBob);
       }
+      // Animation du scintillement de surface, sans lecture ni écriture des données météo.
+      islandWaterReflectionMaterial.uniforms.uTime.value = clock.elapsedTime;
       // Les vagues du rivage réagissent à la force et à la direction du vent local.
       const windWaveSpeed = .9 + seaState * 2.2;
       const windWaveAmplitude = .07 + seaState * .23;
