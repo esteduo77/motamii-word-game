@@ -2259,6 +2259,59 @@
     horizonSea.receiveShadow = true;
     horizonSea.frustumCulled = false;
     scene.add(horizonSea);
+
+    // Texture vidéo réelle de houle (Wikimedia Commons, CC0).
+    // La texture procédurale reste le secours si la vidéo est indisponible.
+    const horizonOceanVideo = document.createElement('video');
+    horizonOceanVideo.crossOrigin = 'anonymous';
+    horizonOceanVideo.muted = true;
+    horizonOceanVideo.loop = true;
+    horizonOceanVideo.playsInline = true;
+    horizonOceanVideo.setAttribute('playsinline', '');
+    horizonOceanVideo.preload = 'none';
+    horizonOceanVideo.src = 'https://upload.wikimedia.org/wikipedia/commons/transcoded/8/8a/Ocean_surface_waves.ogv/Ocean_surface_waves.ogv.360p.mp4';
+    let horizonOceanVideoTexture = null;
+    let horizonOceanVideoFailed = false;
+    let horizonOceanVideoActive = false;
+    horizonOceanVideo.addEventListener('canplay', () => {
+      if (!horizonOceanVideoTexture) {
+        horizonOceanVideoTexture = new THREE.VideoTexture(horizonOceanVideo);
+        horizonOceanVideoTexture.colorSpace = THREE.SRGBColorSpace;
+        horizonOceanVideoTexture.minFilter = THREE.LinearFilter;
+        horizonOceanVideoTexture.magFilter = THREE.LinearFilter;
+        horizonOceanVideoTexture.generateMipmaps = false;
+        horizonOceanVideoTexture.wrapS = THREE.RepeatWrapping;
+        horizonOceanVideoTexture.wrapT = THREE.RepeatWrapping;
+        // La vidéo apporte le détail photographique ; la bump map garde le relief 3D.
+        horizonSeaMaterial.map = horizonOceanVideoTexture;
+        horizonSeaMaterial.needsUpdate = true;
+      }
+    });
+    horizonOceanVideo.addEventListener('error', () => {
+      horizonOceanVideoFailed = true;
+      if (horizonOceanVideoTexture) {
+        horizonOceanVideoTexture.dispose();
+        horizonOceanVideoTexture = null;
+      }
+      horizonSeaMaterial.map = horizonWaterTexture;
+      horizonSeaMaterial.needsUpdate = true;
+    });
+    function setIslandOceanVideoActive(active) {
+      if (horizonOceanVideoFailed || horizonOceanVideoActive === active) return;
+      horizonOceanVideoActive = active;
+      if (active) {
+        if (horizonOceanVideo.readyState === 0) horizonOceanVideo.load();
+        const playback = horizonOceanVideo.play();
+        if (playback && typeof playback.catch === 'function') {
+          playback.catch(() => {
+            // Le rendu procédural reste visible si Safari refuse la lecture vidéo.
+            horizonOceanVideo.pause();
+          });
+        }
+      } else {
+        horizonOceanVideo.pause();
+      }
+    }
     // Houle géométrique multi-échelle : le relief est réellement animé,
     // tandis que les micro-rides restent portées par la texture pour préserver l'iPad.
     function updateHorizonOcean(time, delta, seaState) {
@@ -3386,6 +3439,7 @@
     spaceViewButton.addEventListener('click', () => {
       if (isVisitingWorldIsland || visitIslandBuildGroup) stopVisitingWorldIsland();
       spaceView = !spaceView;
+      setIslandOceanVideoActive(!spaceView);
       if (!spaceView) {
         if (visitIslandMarker) visitIslandMarker.scale.setScalar(1);
         visitIslandMarker = null;
