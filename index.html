@@ -4704,6 +4704,59 @@
       sandRipples.castShadow = false;
       sandRipples.receiveShadow = true;
       detail.add(sandRipples);
+      // Fragments de varech échoués : rubans plats, souples et mats posés sur le sable.
+      // Décor instancié, limité à l'île : aucun lien avec l'océan animé ou la météo.
+      const kelpMaterials = [
+        new THREE.MeshStandardMaterial({ color:0x594b2d, roughness:.88, side:THREE.DoubleSide }),
+        new THREE.MeshStandardMaterial({ color:0x75633a, roughness:.84, side:THREE.DoubleSide }),
+        new THREE.MeshStandardMaterial({ color:0x3f5838, roughness:.9, side:THREE.DoubleSide })
+      ];
+      const kelpPositions = [];
+      const kelpVertices = [];
+      const kelpIndices = [];
+      const kelpRows = 8;
+      for (let row = 0; row <= kelpRows; row++) {
+        const t = row / kelpRows;
+        const width = Math.sin(t * Math.PI) * .105 + .006;
+        const wave = Math.sin(t * Math.PI * 2.2) * .045;
+        kelpVertices.push(wave - width, 0, t, wave + width, 0, t);
+        if (row < kelpRows) {
+          const v = row * 2;
+          kelpIndices.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
+        }
+      }
+      const kelpGeometry = new THREE.BufferGeometry();
+      kelpGeometry.setAttribute('position', new THREE.Float32BufferAttribute(kelpVertices, 3));
+      kelpGeometry.setIndex(kelpIndices);
+      kelpGeometry.computeVertexNormals();
+      const kelpMeshes = kelpMaterials.map(material => new THREE.InstancedMesh(kelpGeometry, material, 8));
+      const kelpCounts = [0,0,0];
+      for (let clump = 0; clump < 8; clump++) {
+        const side = clump % 4;
+        const along = (rand() - .5) * (side < 2 ? 11.4 : 9.4);
+        const inward = .42 + rand() * .42;
+        const centerX = side < 2 ? (side === 0 ? -1 : 1) * (7.38 - inward) : along;
+        const centerZ = side >= 2 ? (side === 2 ? -1 : 1) * (6.28 - inward) : along * .82;
+        for (let frond = 0; frond < 3; frond++) {
+          const kind = (clump + frond) % 3;
+          const slot = kelpCounts[kind]++;
+          const angle = rand() * Math.PI * 2;
+          const spread = .07 + rand() * .12;
+          dummy.position.set(centerX + Math.cos(angle) * spread, .224, centerZ + Math.sin(angle) * spread);
+          dummy.rotation.set(0, angle + (rand() - .5) * .9, 0);
+          const length = .38 + rand() * .42;
+          dummy.scale.set(.72 + rand() * .42, 1, length);
+          dummy.updateMatrix();
+          kelpMeshes[kind].setMatrixAt(slot, dummy.matrix);
+        }
+      }
+      kelpMeshes.forEach((mesh, i) => {
+        mesh.count = kelpCounts[i];
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        detail.add(mesh);
+      });
       return detail;
     }
     createIslandGroundDetail();
