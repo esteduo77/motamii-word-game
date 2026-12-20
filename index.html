@@ -2066,6 +2066,26 @@
       islandCloudCtx.bezierCurveTo(x+length*.28,y-5,x+length*.68,y+4,x+length,y-2);
       islandCloudCtx.stroke();
     }
+    // Raccord horizontal sans couture pour la texture projetée sur la sphère.
+    // Les bords gauche/droit sont fondus ensemble afin d'éviter la ligne verticale UV.
+    {
+      const image = islandCloudCtx.getImageData(0, 0, 512, 256);
+      const pixels = image.data;
+      const edgeWidth = 28;
+      for (let y = 0; y < 256; y++) {
+        for (let x = 0; x < edgeWidth; x++) {
+          const t = x / (edgeWidth - 1);
+          const left = (y * 512 + x) * 4;
+          const right = (y * 512 + (512 - edgeWidth + x)) * 4;
+          for (let channel = 0; channel < 4; channel++) {
+            const blended = Math.round(pixels[left + channel] * (1 - t) + pixels[right + channel] * t);
+            pixels[left + channel] = blended;
+            pixels[right + channel] = blended;
+          }
+        }
+      }
+      islandCloudCtx.putImageData(image, 0, 0);
+    }
     const islandCloudTexture = new THREE.CanvasTexture(islandCloudCanvas);
     islandCloudTexture.colorSpace = THREE.SRGBColorSpace;
     const motamiiIslandCloudLayer = new THREE.Mesh(
