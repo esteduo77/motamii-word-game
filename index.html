@@ -2191,10 +2191,10 @@
     horizonWaterCanvas.width = 512; horizonWaterCanvas.height = 512;
     const horizonWaterContext = horizonWaterCanvas.getContext('2d');
     const horizonWaterGradient = horizonWaterContext.createLinearGradient(0,0,0,512);
-    horizonWaterGradient.addColorStop(0,'#9bd8df');
-    horizonWaterGradient.addColorStop(.12,'#398fa9');
-    horizonWaterGradient.addColorStop(.42,'#075d7c');
-    horizonWaterGradient.addColorStop(1,'#022b49');
+    horizonWaterGradient.addColorStop(0,'#b0e8ec');
+    horizonWaterGradient.addColorStop(.12,'#58adc0');
+    horizonWaterGradient.addColorStop(.42,'#167895');
+    horizonWaterGradient.addColorStop(1,'#074563');
     horizonWaterContext.fillStyle = horizonWaterGradient;
     horizonWaterContext.fillRect(0,0,512,512);
     // Micro-ondulations fines : elles donnent une lecture de surface sans bruit excessif.
@@ -2250,7 +2250,7 @@
     const horizonWaveBase = new Float32Array(horizonWaveGeometry.attributes.position.array);
     let horizonWaveUpdateElapsed = 0;
     const horizonSeaMaterial = new THREE.MeshPhysicalMaterial({
-      color:0x285d78,
+      color:0x397b96,
       map:horizonWaterTexture,
       bumpMap:horizonWaterTexture,
       bumpScale:.052,
