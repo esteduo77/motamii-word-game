@@ -2304,8 +2304,6 @@
     // Surface océanique stable : une grande nappe plane couvre tout le champ de la caméra.
     // On privilégie ici un matériau Three.js standard, sans shader personnalisé fragile.
     const horizonWaveGeometry = new THREE.PlaneGeometry(1200, 1200, 128, 128);
-    const horizonWaveBase = new Float32Array(horizonWaveGeometry.attributes.position.array);
-    let horizonWaveUpdateElapsed = 0;
     const horizonSeaMaterial = new THREE.MeshPhysicalMaterial({
       color:0xffffff,
       map:horizonWaterTexture,
@@ -2318,6 +2316,97 @@
       reflectivity:.92,
       side:THREE.DoubleSide
     });
+    // Houle, reflets du ciel, trace du soleil et écume calculés sur le processeur graphique.
+    // Avant : 16 641 sommets et toutes les normales recalculés en JavaScript 24 fois par seconde,
+    // ce qui pesait lourd sur iPad. Le matériau reste un MeshPhysicalMaterial standard (on ne fait
+    // qu'ajouter du code aux chunks existants) ; en cas d'échec de compilation, on retombe sur l'eau simple.
+    const seaUniforms = {
+      uSeaTime:{ value:0 }, uSeaStrength:{ value:1 }, uSeaFoam:{ value:.2 },
+      uSeaSky:{ value:new THREE.Color(0xc5e2e8) }, uSeaZenith:{ value:new THREE.Color(0x397da9) },
+      uSeaSunView:{ value:new THREE.Vector3(0,1,0) }, uSeaSunColor:{ value:new THREE.Color(0xffe6bd) },
+      uSeaDay:{ value:1 }
+    };
+    let seaShaderFailed = false;
+    horizonSeaMaterial.onBeforeCompile = shader => {
+      if (seaShaderFailed) return;
+      Object.assign(shader.uniforms, seaUniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>
+          uniform float uSeaTime;
+          uniform float uSeaStrength;
+          varying float vSeaHeight;
+          varying vec2 vSeaXY;
+          float seaHeight(vec2 p, float t) {
+            return sin(p.x * .027 + p.y * .016 + t * .72) * .17
+                 + sin(p.x * -.018 + p.y * .024 - t * .53) * .105
+                 + sin(p.x * .071 - p.y * .052 + t * 1.08) * .038
+                 + sin(p.x * .13 + p.y * .095 - t * 1.42) * .014;
+          }
+          vec2 seaSlope(vec2 p, float t) {
+            float c1 = cos(p.x * .027 + p.y * .016 + t * .72) * .17;
+            float c2 = cos(p.x * -.018 + p.y * .024 - t * .53) * .105;
+            float c3 = cos(p.x * .071 - p.y * .052 + t * 1.08) * .038;
+            float c4 = cos(p.x * .13 + p.y * .095 - t * 1.42) * .014;
+            return vec2(c1 * .027 - c2 * .018 + c3 * .071 + c4 * .13,
+                        c1 * .016 + c2 * .024 - c3 * .052 + c4 * .095);
+          }`)
+        .replace('#include <beginnormal_vertex>', `
+          vec3 seaWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
+          float seaFarFade = 1.0 - smoothstep(12.0, 110.0, distance(seaWorldPos.xz, cameraPosition.xz));
+          vec2 seaSlopeValue = seaSlope(position.xy, uSeaTime) * uSeaStrength * seaFarFade;
+          vec3 objectNormal = normalize(vec3(-seaSlopeValue.x, -seaSlopeValue.y, 1.0));
+          #ifdef USE_TANGENT
+            vec3 objectTangent = vec3( tangent.xyz );
+          #endif`)
+        .replace('#include <begin_vertex>', `
+          vec3 transformed = vec3( position );
+          float seaWaveHeight = seaHeight(position.xy, uSeaTime) * uSeaStrength;
+          transformed.z += seaWaveHeight;
+          vSeaHeight = seaWaveHeight;
+          vSeaXY = position.xy;`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          uniform float uSeaTime;
+          uniform float uSeaStrength;
+          uniform float uSeaFoam;
+          uniform vec3 uSeaSky;
+          uniform vec3 uSeaZenith;
+          uniform vec3 uSeaSunView;
+          uniform vec3 uSeaSunColor;
+          uniform float uSeaDay;
+          varying float vSeaHeight;
+          varying vec2 vSeaXY;`)
+        .replace('#include <opaque_fragment>', `
+          vec3 seaViewDir = normalize(vViewPosition);
+          vec3 seaNormal = normalize(normal);
+          float seaFresnel = pow(1.0 - clamp(dot(seaNormal, seaViewDir), 0.0, 1.0), 4.0);
+          // Le ciel se reflète surtout à angle rasant : l'eau proche reste profonde, l'horizon se fond dans le ciel.
+          vec3 seaReflection = mix(uSeaZenith, uSeaSky, .35 + .65 * seaFresnel);
+          outgoingLight = mix(outgoingLight, seaReflection, clamp(seaFresnel * .40, 0.0, .34));
+          // Trace du soleil : micro-facettes mobiles qui scintillent le long du reflet.
+          vec3 seaGlintNormal = normalize(seaNormal + vec3(
+            sin(vSeaXY.x * 5.3 + uSeaTime * 1.7) * sin(vSeaXY.y * 4.1 - uSeaTime * 1.3),
+            sin(vSeaXY.x * 3.1 - uSeaTime * 1.1) * sin(vSeaXY.y * 5.9 + uSeaTime * 1.5),
+            sin(vSeaXY.y * 6.7 + uSeaTime * 1.1) * sin(vSeaXY.x * 3.7 + uSeaTime * 1.9)) * .05 * (1.0 - smoothstep(25.0, 90.0, length(vViewPosition))));
+          vec3 seaMirror = reflect(-seaViewDir, seaGlintNormal);
+          float seaAlign = max(dot(seaMirror, normalize(uSeaSunView)), 0.0);
+          float seaGlint = pow(seaAlign, 180.0) * 1.6 + pow(seaAlign, 22.0) * .10;
+          outgoingLight += uSeaSunColor * seaGlint * uSeaDay;
+          // Écume sur les crêtes, plus présente par mer agitée.
+          float seaCrest = smoothstep(.42, .9, vSeaHeight / max(.327 * uSeaStrength, .001));
+          float seaFoamNoise = .5 + .5 * sin(vSeaXY.x * 1.7 + vSeaXY.y * 1.3 + uSeaTime * .8) * sin(vSeaXY.x * -.9 + vSeaXY.y * 2.1 - uSeaTime * .6);
+          vec3 seaFoamColor = vec3(.90, .96, 1.0) * (.22 + .78 * uSeaDay);
+          outgoingLight = mix(outgoingLight, seaFoamColor, clamp(seaCrest * seaFoamNoise * uSeaFoam * (1.0 - smoothstep(6.0, 40.0, length(vViewPosition))), 0.0, .45));
+          #include <opaque_fragment>`);
+    };
+    // Filet de sécurité : si le shader d'eau ne compile pas sur un appareil, on revient à l'eau standard.
+    renderer.debug.onShaderError = () => {
+      if (seaShaderFailed) return;
+      seaShaderFailed = true;
+      console.warn('Motamii : shader d’eau indisponible, retour à l’eau standard.');
+      horizonSeaMaterial.onBeforeCompile = () => {};
+      horizonSeaMaterial.needsUpdate = true;
+    };
     const horizonSea = new THREE.Mesh(horizonWaveGeometry, horizonSeaMaterial);
     horizonSea.rotation.x = -Math.PI / 2;
     horizonSea.position.y = -1.48;
@@ -2329,28 +2418,10 @@
     // Houle géométrique multi-échelle : le relief est réellement animé,
     // tandis que les micro-rides restent portées par la texture pour préserver l'iPad.
     function updateHorizonOcean(time, delta, seaState) {
-      horizonWaveUpdateElapsed += Math.min(delta, .05);
-      if (horizonWaveUpdateElapsed < 1 / 24) return;
-      horizonWaveUpdateElapsed = 0;
-      const positions = horizonWaveGeometry.attributes.position.array;
-      const strength = 1 + seaState * 1.35;
-      for (let i = 0; i < positions.length; i += 3) {
-        const x = horizonWaveBase[i], y = horizonWaveBase[i + 1];
-        const p1 = x * .027 + y * .016 + time * .72;
-        const p2 = x * -.018 + y * .024 - time * .53;
-        const p3 = x * .071 - y * .052 + time * 1.08;
-        const p4 = x * .13 + y * .095 - time * 1.42;
-        positions[i] = x;
-        positions[i + 1] = y;
-        positions[i + 2] = strength * (
-          Math.sin(p1) * .17 +
-          Math.sin(p2) * .105 +
-          Math.sin(p3) * .038 +
-          Math.sin(p4) * .014
-        );
-      }
-      horizonWaveGeometry.attributes.position.needsUpdate = true;
-      horizonWaveGeometry.computeVertexNormals();
+      // La houle est calculée dans le shader (voir seaUniforms) : on ne met à jour que ses paramètres.
+      seaUniforms.uSeaTime.value = time;
+      seaUniforms.uSeaStrength.value = 1 + seaState * 1.35;
+      seaUniforms.uSeaFoam.value = .22 + seaState * 1.1;
     }
 
     // Reflets doux et mouvants réservés à l'océan de la vue île.
@@ -2387,7 +2458,9 @@
     islandWaterReflection.position.y = -1.466;
     islandWaterReflection.renderOrder = 2;
     islandWaterReflection.frustumCulled = false;
-    scene.add(islandWaterReflection);
+    // Calque retiré de la scène : ses bandes laissaient une traînée pâle en forme d'ellipse sur la mer.
+    // Les scintillements sont désormais gérés par le shader de l'eau (trace du soleil).
+    // (la variable reste définie : d'autres lignes y touchent encore sans effet.)
 
     // Trois grands courants marins suivent la courbure de l'océan.
     // Les rubans et leurs marqueurs restent à la surface, jamais en orbite.
@@ -4657,6 +4730,7 @@
 
     // Habillage naturel du sol de l'île : détails décoratifs hors grille,
     // sans modifier les volumes cubiques ni les surfaces constructibles.
+    const grassWindUniforms = { uGrassTime:{ value:0 }, uGrassAmp:{ value:.03 } };
     function createIslandGroundDetail() {
       const detail = new THREE.Group();
       detail.name = 'MotamiiIslandGroundDetail';
@@ -4669,6 +4743,29 @@
         new THREE.MeshStandardMaterial({ color: 0x568b38, roughness: .9, side: THREE.DoubleSide }),
         new THREE.MeshStandardMaterial({ color: 0x83a94c, roughness: .88, side: THREE.DoubleSide })
       ];
+      // Le gazon ondule avec le vent : déplacement porté par la pointe de la lame (hauteur au carré),
+      // cohérent d'une lame à l'autre pour former des vagues dans l'herbe.
+      bladeMaterials.forEach(material => {
+        material.onBeforeCompile = shader => {
+          shader.uniforms.uGrassTime = grassWindUniforms.uGrassTime;
+          shader.uniforms.uGrassAmp = grassWindUniforms.uGrassAmp;
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', `#include <common>
+              uniform float uGrassTime;
+              uniform float uGrassAmp;`)
+            .replace('#include <project_vertex>', `
+              vec4 grassPosition = vec4( transformed, 1.0 );
+              #ifdef USE_INSTANCING
+                grassPosition = instanceMatrix * grassPosition;
+              #endif
+              float grassTip = position.y * position.y;
+              float grassPhase = uGrassTime * 1.7 + grassPosition.x * 1.1 + grassPosition.z * .8;
+              grassPosition.x += sin(grassPhase) * grassTip * uGrassAmp;
+              grassPosition.z += sin(grassPhase * .83 + 1.7) * grassTip * uGrassAmp * .6;
+              vec4 mvPosition = modelViewMatrix * grassPosition;
+              gl_Position = projectionMatrix * mvPosition;`);
+        };
+      });
       // Lame de gazon fine et aplatie, avec une nervure courbe et une pointe effilée
       // (beaucoup plus proche d'une vraie feuille que les anciens petits cônes).
       const bladeGeometry = new THREE.BufferGeometry();
@@ -4680,9 +4777,11 @@
       bladeGeometry.setIndex([0,1,2, 1,3,2, 2,3,4]);
       bladeGeometry.computeVertexNormals();
       const bladeCount = 42000;
-      const blades = bladeMaterials.map(material => new THREE.InstancedMesh(bladeGeometry, material, bladeCount));
+      // Le gazon est découpé en cellules spatiales : chaque cellule a sa boîte englobante et peut donc
+      // être écartée par le frustum culling (avant : un seul bloc de 42 000 lames toujours dessiné).
+      const grassCellsX = 4, grassCellsZ = 3;
+      const cellData = new Map();
       const dummy = new THREE.Object3D();
-      let counts = [0, 0, 0];
       for (let i = 0; i < bladeCount; i++) {
         const x = (rand() - .5) * 14.7;
         const z = (rand() - .5) * 12.7;
@@ -4694,11 +4793,17 @@
         const width = .72 + rand() * .62;
         dummy.scale.set(width, height, width);
         dummy.updateMatrix();
-        blades[kind].setMatrixAt(counts[kind]++, dummy.matrix);
+        const cx = Math.min(grassCellsX - 1, Math.floor((x / 14.7 + .5) * grassCellsX));
+        const cz = Math.min(grassCellsZ - 1, Math.floor((z / 12.7 + .5) * grassCellsZ));
+        const key = kind + ':' + cx + ':' + cz;
+        if (!cellData.has(key)) cellData.set(key, { kind, matrices: [] });
+        cellData.get(key).matrices.push(dummy.matrix.clone());
       }
-      blades.forEach((mesh, i) => {
-        mesh.count = counts[i];
+      cellData.forEach(cell => {
+        const mesh = new THREE.InstancedMesh(bladeGeometry, bladeMaterials[cell.kind], cell.matrices.length);
+        cell.matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
         mesh.instanceMatrix.needsUpdate = true;
+        mesh.computeBoundingSphere();
         mesh.castShadow = false;
         mesh.receiveShadow = true;
         detail.add(mesh);
@@ -5941,6 +6046,7 @@
 
     let yaw = 0, pitch = .22, moveX = 0, moveY = 0, vertical = 0;
     const clock = new THREE.Clock();
+    let adaptiveRatio = Math.min(devicePixelRatio, 1.5), adaptiveFrameAverage = .016, adaptiveCooldown = 3;
     let alarmAudio = null;
     function unlockAlarmAudio() {
       if (!alarmAudio) {
@@ -8926,6 +9032,27 @@
         currentWeatherForSea === 'orage' ? .9 : 0
       ), 0, 1);
       const seaState = THREE.MathUtils.clamp(windWaveStrength * .72 + stormFactor * .5, 0, 1);
+      // Qualité adaptative (vue île uniquement) : si l'image saccade, on baisse la résolution de rendu.
+      if (!spaceView) {
+        adaptiveFrameAverage = adaptiveFrameAverage * .94 + Math.min(dt, .1) * .06;
+        adaptiveCooldown -= dt;
+        if (adaptiveCooldown <= 0) {
+          const maxRatio = Math.min(devicePixelRatio, 1.5);
+          let nextRatio = adaptiveRatio;
+          if (adaptiveFrameAverage > .026) nextRatio = Math.max(1, adaptiveRatio - .25);
+          else if (adaptiveFrameAverage < .019) nextRatio = Math.min(maxRatio, adaptiveRatio + .25);
+          nextRatio = Math.min(nextRatio, maxRatio);
+          if (nextRatio !== adaptiveRatio || renderer.getPixelRatio() !== nextRatio) {
+            adaptiveRatio = nextRatio;
+            renderer.setPixelRatio(adaptiveRatio); renderer.setSize(innerWidth, innerHeight);
+          }
+          adaptiveCooldown = 2.5;
+        }
+      } else if (renderer.getPixelRatio() !== Math.min(devicePixelRatio, 1.5)) {
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight);
+      }
+      grassWindUniforms.uGrassTime.value = clock.elapsedTime;
+      grassWindUniforms.uGrassAmp.value = .028 + windWaveStrength * .07;
       // Houle au large : relief de surface légèrement renforcé selon l'état de mer.
       // Cette adaptation visuelle reste limitée à l'océan de la vue île.
       horizonSeaMaterial.bumpScale = .018 + seaState * .026;
@@ -9080,6 +9207,11 @@
       if (spaceView) {
         sun.position.copy(planetCenter).addScaledVector(sunDirection, 110);
         sun.target.position.copy(planetCenter);
+        if (sun.shadow.camera.right !== 18) {
+          sun.shadow.camera.left = -18; sun.shadow.camera.right = 18;
+          sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -18;
+          sun.shadow.camera.updateProjectionMatrix();
+        }
       } else {
         // Vue île : la lumière suit le soleil local et la zone d'ombre est centrée sur l'île
         // (auparavant centrée sur la planète : aucune ombre portée sur l'île). L'élévation est
@@ -9089,6 +9221,21 @@
         islandLightDirection.normalize();
         sun.target.position.copy(islandWorldPosition);
         sun.position.copy(islandWorldPosition).addScaledVector(islandLightDirection, 60);
+        // Zone d'ombre ajustée à la taille réelle de l'île : ombres plus nettes sans carte plus lourde.
+        const shadowHalf = Math.hypot(7.7 + 2.4 * islandExpansionLevel, 6.7 + 2.4 * islandExpansionLevel) + 1.5;
+        if (Math.abs(sun.shadow.camera.right - shadowHalf) > .01) {
+          sun.shadow.camera.left = -shadowHalf; sun.shadow.camera.right = shadowHalf;
+          sun.shadow.camera.top = shadowHalf; sun.shadow.camera.bottom = -shadowHalf;
+          sun.shadow.camera.updateProjectionMatrix();
+        }
+        // Alimentation du shader de mer (vue île uniquement).
+        const skyUniforms = motamiiIslandSkyDome.material.uniforms;
+        seaUniforms.uSeaSky.value.copy(skyUniforms.horizonColor.value);
+        seaUniforms.uSeaZenith.value.copy(skyUniforms.zenithColor.value);
+        camera.updateMatrixWorld();
+        seaUniforms.uSeaSunView.value.copy(localSunDirection).transformDirection(camera.matrixWorldInverse);
+        seaUniforms.uSeaSunColor.value.copy(sun.color);
+        seaUniforms.uSeaDay.value = localSunDirection.y > 0 ? daylight * (sun.userData.weatherDimmer || 1) : 0;
       }
       sun.target.updateMatrixWorld();
       const lightningSkyFlash = (!spaceView && lightningFlashTime > 0) ? THREE.MathUtils.clamp(lightningFlashTime / .16, 0, 1) : 0;
@@ -9097,7 +9244,12 @@
       sun.intensity = THREE.MathUtils.damp(sun.intensity, targetSunIntensity, 1.6, dt);
       skyLight.intensity = THREE.MathUtils.damp(skyLight.intensity, targetSkyIntensity, 1.6, dt);
       skyLight.color.lerp(new THREE.Color(daylight < .18 ? 0x7186b5 : 0xe5f8ff), 1 - Math.exp(-dt * 1.5));
-      sun.color.lerp(new THREE.Color(daylight < .18 ? 0x9aa9df : 0xffe6bd), 1 - Math.exp(-dt * 1.5));
+      // Vue île : lumière dorée quand le soleil est bas (matin / soir), exposition relevée la nuit.
+      const goldenHour = spaceView ? 0 : (1 - THREE.MathUtils.smoothstep(localSunDirection.y, .06, .42)) * THREE.MathUtils.smoothstep(localSunDirection.y, -.02, .08);
+      const sunTargetColor = new THREE.Color(daylight < .18 ? 0x9aa9df : 0xffe6bd).lerp(new THREE.Color(0xffb36b), goldenHour * .75);
+      sun.color.lerp(sunTargetColor, 1 - Math.exp(-dt * 1.5));
+      const targetExposure = spaceView ? 1.18 : 1.18 + (1 - daylight) * .17;
+      renderer.toneMappingExposure = spaceView ? 1.18 : THREE.MathUtils.damp(renderer.toneMappingExposure, targetExposure, 1.5, dt);
       const skyColor = new THREE.Color(0x101a38).lerp(new THREE.Color(0x9bd9ef), daylight);
       const horizonGlow = 1 - THREE.MathUtils.smoothstep(Math.abs(sunHeight), 0.02, 0.42);
       skyColor.lerp(new THREE.Color(0xf2a36f), horizonGlow * .72);
@@ -9736,7 +9888,7 @@
 
     addEventListener('resize', () => {
       camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6)); renderer.setSize(innerWidth, innerHeight);
+      renderer.setPixelRatio(spaceView ? Math.min(devicePixelRatio, 1.5) : adaptiveRatio); renderer.setSize(innerWidth, innerHeight);
     });
   </script>
 </body>
