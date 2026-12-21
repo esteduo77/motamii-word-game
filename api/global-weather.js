@@ -66,7 +66,7 @@ export default async function handler(req, res) {
       throw new Error("Grille météo mondiale incomplète (" + grid.length + ")");
     }
     // Le CDN conserve une réponse valide 1 h et la sert périmée pendant le renouvellement.
-    res.setHeader("Cache-Control", "s-maxage=3600, stale-while-revalidate=86400");
+    res.setHeader("Cache-Control", "s-maxage=7200, stale-while-revalidate=86400");
     return res.status(200).json({
       source: "Open-Meteo · modèles météorologiques mondiaux",
       resolutionDegrees: step,
