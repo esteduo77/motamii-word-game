@@ -8962,7 +8962,7 @@
         let dx=a.wanderTarget.x-animal.position.x,dz=a.wanderTarget.z-animal.position.z,dist=Math.hypot(dx,dz);
         if(a.behaviorTimer<=0||dist<.2){
           const roll=Math.random();
-          a.behavior=a.hunger<38?'graze':roll<.2?'rest':roll<.48?'look':'wander';
+          a.behavior=a.hunger<72?'graze':roll<.2?'rest':roll<.48?'look':'wander';
           a.behaviorTimer=a.behavior==='rest'?3+Math.random()*7:a.behavior==='look'?1.5+Math.random()*3:a.behavior==='graze'?3+Math.random()*6:2+Math.random()*5;
           const radius=a.animalSpecies==='deer'?6:a.animalSpecies==='rabbit'?4:3.5;
           const landX=a.animalSpecies==='sheep'?7.1:11, landZ=a.animalSpecies==='sheep'?6.1:11;
