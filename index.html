@@ -1974,6 +1974,10 @@
           sunGlowColor: { value: new THREE.Color(0xffd9a1) },
           sunDirection: { value: new THREE.Vector3(-.35,.72,-.6).normalize() },
           sunVisibility: { value: 1 },
+          moonDirection: { value: new THREE.Vector3(.35,.72,.6).normalize() },
+          moonVisibility: { value: 0 },
+          starVisibility: { value: 0 },
+          uTime: { value: 0 },
         },
         vertexShader: `
           varying vec3 vDirection;
@@ -1988,6 +1992,10 @@
           uniform vec3 sunGlowColor;
           uniform vec3 sunDirection;
           uniform float sunVisibility;
+          uniform vec3 moonDirection;
+          uniform float moonVisibility;
+          uniform float starVisibility;
+          uniform float uTime;
           varying vec3 vDirection;
           void main() {
             vec3 viewDirection = normalize(vDirection);
@@ -2009,6 +2017,23 @@
             float solarVisibility = clamp(sunVisibility, 0.0, 1.0);
             sky = mix(sky, sunGlowColor, (innerHalo * 0.24 + outerHalo * 0.075 + softRays) * solarVisibility);
             sky = mix(sky, vec3(1.0,0.97,0.88), solarDisc * 0.92 * solarVisibility);
+
+            // Ciel de nuit : étoiles par cellules 3D (aucune déformation au zénith) et lune
+            // à l'opposé du soleil. Visibles seulement quand le soleil est couché.
+            vec3 starPoint = viewDirection * 95.0;
+            vec3 starCell = floor(starPoint);
+            float starHash = fract(sin(dot(starCell, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+            vec3 starJitter = vec3(fract(starHash * 17.31), fract(starHash * 53.17), fract(starHash * 91.73));
+            float starDistance = length(starPoint - (starCell + 0.2 + starJitter * 0.6));
+            float starRadius = mix(0.10, 0.26, fract(starHash * 7.7));
+            float starTwinkle = 0.75 + 0.25 * sin(uTime * (1.2 + starHash * 3.0) + starHash * 40.0);
+            float star = step(0.94, starHash) * (1.0 - smoothstep(starRadius * 0.3, starRadius, starDistance)) * starTwinkle;
+            float aboveHorizon = smoothstep(0.02, 0.18, viewDirection.y);
+            sky += vec3(0.78, 0.85, 1.0) * star * clamp(starVisibility, 0.0, 1.0) * aboveHorizon;
+            float moonAlignment = max(dot(viewDirection, normalize(moonDirection)), 0.0);
+            float moonDisc = smoothstep(0.9994, 0.99965, moonAlignment);
+            float moonHalo = pow(moonAlignment, 40.0) * 0.14;
+            sky = mix(sky, vec3(0.86, 0.90, 1.0), clamp((moonDisc * 0.92 + moonHalo) * moonVisibility, 0.0, 1.0));
             gl_FragColor = vec4(sky, 1.0);
           }
         `
@@ -2148,6 +2173,7 @@
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.left = -18; sun.shadow.camera.right = 18;
     sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -18;
+    sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
     scene.add(sun);
     const sunTarget = new THREE.Object3D();
     sunTarget.position.set(0, -34.3, 0);
@@ -2220,10 +2246,12 @@
     horizonWaterCanvas.width = 512; horizonWaterCanvas.height = 512;
     const horizonWaterContext = horizonWaterCanvas.getContext('2d');
     const horizonWaterGradient = horizonWaterContext.createLinearGradient(0,0,0,512);
-    horizonWaterGradient.addColorStop(0,'#b0e8ec');
-    horizonWaterGradient.addColorStop(.12,'#58adc0');
-    horizonWaterGradient.addColorStop(.42,'#167895');
-    horizonWaterGradient.addColorStop(1,'#074563');
+    // La texture est répétée sur toute la nappe : début et fin du dégradé ont la même couleur (raccord
+    // sans couture) et les teintes restent assez claires pour que l'éclairage, et non la texture,
+    // fasse varier la mer entre jour et nuit (l'ancien dégradé #9bd8df -> #022b49 donnait une mer noire).
+    horizonWaterGradient.addColorStop(0,'#3a97b6');
+    horizonWaterGradient.addColorStop(.5,'#2a86a8');
+    horizonWaterGradient.addColorStop(1,'#3a97b6');
     horizonWaterContext.fillStyle = horizonWaterGradient;
     horizonWaterContext.fillRect(0,0,512,512);
     // Micro-ondulations fines : elles donnent une lecture de surface sans bruit excessif.
@@ -2279,7 +2307,7 @@
     const horizonWaveBase = new Float32Array(horizonWaveGeometry.attributes.position.array);
     let horizonWaveUpdateElapsed = 0;
     const horizonSeaMaterial = new THREE.MeshPhysicalMaterial({
-      color:0x397b96,
+      color:0xffffff,
       map:horizonWaterTexture,
       bumpMap:horizonWaterTexture,
       bumpScale:.052,
@@ -8717,8 +8745,9 @@
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), .04);
       if (!spaceView) {
-        motamiiIslandCloudLayer.rotation.y += dt * .00072;
-        motamiiIslandHighCloudLayer.rotation.y -= dt * .00031;
+        // Mêmes vitesses qu'avant (somme des deux anciennes mises à jour, qui s'ajoutaient à chaque image).
+        motamiiIslandCloudLayer.rotation.y += dt * .00192;
+        motamiiIslandHighCloudLayer.rotation.y -= dt * .00086;
         motamiiIslandHighCloudLayer.rotation.x = Math.sin(performance.now() * .000012) * .0018;
       }
       ensureSleepDay();
@@ -9016,6 +9045,10 @@
       const islandWorldPosition = island.getWorldPosition(new THREE.Vector3());
       const islandWorldNormal = islandWorldPosition.clone().sub(planetCenter).normalize();
       const sunHeight = islandWorldNormal.dot(sunDirection);
+      // Vue île : le sol est horizontal (haut = +Y). On exprime donc le soleil dans le repère
+      // local de l'île : son élévation vaut exactement sunHeight, et il se déplace avec l'heure.
+      const islandSunFrame = new THREE.Quaternion().setFromUnitVectors(islandWorldNormal, new THREE.Vector3(0, 1, 0));
+      const localSunDirection = sunDirection.clone().applyQuaternion(islandSunFrame).normalize();
       const daylight = THREE.MathUtils.smoothstep(sunHeight, -.12, .18);
       currentSolarDaylight = THREE.MathUtils.damp(currentSolarDaylight, daylight, 1.8, dt);
       // La lune reste fixe à l'opposé du soleil dans la vue spatiale.
@@ -9027,8 +9060,20 @@
       const isDay = sunHeight > 0;
       // Le soleil reste fixe dans l'espace et éclaire une seule moitié du globe.
       // La planète et l'océan tournent sous cette lumière : le terminateur jour/nuit suit l'heure UTC.
-      sun.position.copy(planetCenter).addScaledVector(sunDirection, 110);
-      sun.target.position.copy(planetCenter);
+      if (spaceView) {
+        sun.position.copy(planetCenter).addScaledVector(sunDirection, 110);
+        sun.target.position.copy(planetCenter);
+      } else {
+        // Vue île : la lumière suit le soleil local et la zone d'ombre est centrée sur l'île
+        // (auparavant centrée sur la planète : aucune ombre portée sur l'île). L'élévation est
+        // bornée pour éviter une lumière rasante ou venant du dessous quand le soleil est couché.
+        const islandLightDirection = localSunDirection.clone();
+        islandLightDirection.y = Math.max(islandLightDirection.y, .14);
+        islandLightDirection.normalize();
+        sun.target.position.copy(islandWorldPosition);
+        sun.position.copy(islandWorldPosition).addScaledVector(islandLightDirection, 60);
+      }
+      sun.target.updateMatrixWorld();
       const lightningSkyFlash = (!spaceView && lightningFlashTime > 0) ? THREE.MathUtils.clamp(lightningFlashTime / .16, 0, 1) : 0;
       const targetSunIntensity = ((spaceView ? 3.2 : (.12 + daylight * 2.08)) * (sun.userData.weatherDimmer || 1)) + lightningSkyFlash * 2.8;
       const targetSkyIntensity = (spaceView ? .16 : (.22 + daylight * 1.78)) + lightningSkyFlash * 2.2;
@@ -9103,14 +9148,21 @@
         islandSkyUniforms.zenithColor.value.lerp(islandZenithTarget, skyBlendSpeed);
         islandSkyUniforms.horizonColor.value.lerp(islandHorizonTarget, skyBlendSpeed);
         islandSkyUniforms.sunGlowColor.value.lerp(islandGlowTarget, skyBlendSpeed);
-        islandSkyUniforms.sunDirection.value.copy(sunDirection).normalize();
+        islandSkyUniforms.sunDirection.value.copy(localSunDirection);
+        // Lune à l'opposé du soleil ; étoiles et lune s'effacent le jour et sous un ciel couvert.
+        islandSkyUniforms.moonDirection.value.copy(localSunDirection).negate();
+        const nightAmount = 1 - daylight;
+        islandSkyUniforms.moonVisibility.value = THREE.MathUtils.damp(
+          islandSkyUniforms.moonVisibility.value, nightAmount * (1 - overcastAmount * .9), 2.2, dt
+        );
+        islandSkyUniforms.starVisibility.value = THREE.MathUtils.damp(
+          islandSkyUniforms.starVisibility.value, nightAmount * nightAmount * (1 - overcastAmount), 2.2, dt
+        );
+        islandSkyUniforms.uTime.value = clock.elapsedTime;
         islandSkyUniforms.sunVisibility.value = THREE.MathUtils.damp(
           islandSkyUniforms.sunVisibility.value, daylight, 2.2, dt
         );
-        // Déplacement lent de deux couches nuageuses à vitesses différentes.
-        // Mouvement décoratif limité à la vue île, sans toucher aux données météo.
-        motamiiIslandCloudLayer.rotation.y += dt * .0012;
-        motamiiIslandHighCloudLayer.rotation.y -= dt * .00055;
+        // Le déplacement des deux couches nuageuses est animé une seule fois, en début de boucle.
         motamiiIslandCloudLayer.material.color.lerp(islandCloudTint, skyBlendSpeed);
         motamiiIslandHighCloudLayer.material.color.lerp(
           islandCloudTint.clone().lerp(new THREE.Color(0xffffff), .16), skyBlendSpeed
@@ -9632,7 +9684,27 @@
       } else {
         islandLabel.style.display = 'none';
       }
+      // Le ciel de l'île est centré sur la caméra : l'horizon du dôme coïncide avec celui de la mer
+      // et le dôme (rayon 460) reste toujours dans le plan lointain de la caméra (500).
+      if (!spaceView) {
+        motamiiIslandSkyDome.position.copy(camera.position);
+        motamiiIslandCloudLayer.position.copy(camera.position);
+        motamiiIslandHighCloudLayer.position.copy(camera.position);
+      }
       renderer.render(scene, camera);
+    }
+    // État initial de la vue île, appliqué en fin d'initialisation (tous les objets du globe existent).
+    // Ces réglages n'étaient appliqués qu'au retour depuis la vue planète : au démarrage, la sphère de la
+    // planète, son océan et les objets du globe restaient visibles et dépassaient à côté de l'île dès que
+    // la Terre avait tourné. C'est exactement l'état que le jeu applique déjà quand on revient sur l'île ;
+    // la vue planète n'est pas modifiée (le bouton « Vue planète » rend tout visible comme avant).
+    if (!spaceView) {
+      ocean.visible = false;
+      planet.visible = false;
+      for (const worldObject of currentGroup.children) {
+        if (worldObject !== island) worldObject.visible = false;
+      }
+      applyWeatherLayerVisibility();
     }
     const progressRestored = restoreProgress();
     createDriftwoodResourceNodes();
