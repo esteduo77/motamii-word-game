@@ -6565,7 +6565,11 @@
         addEcosystemVoxel(animal,.12,1.13,.23,.12,.48,.13,bodyColor);
         addEcosystemVoxel(animal,0,.42,-.45,.22,.22,.22,0xf4eee5);
       }else if(species==='sheep'){
-        for(const [sx,sz] of [[-.25,-.2],[.25,-.2],[-.25,.2],[.25,.2],[0,0]]) addEcosystemVoxel(animal,sx,.78,sz,.34,.34,.34,0xf7f3e9);
+        for(const [sx,sz] of [[-.25,-.2],[.25,-.2],[-.25,.2],[.25,.2],[0,0]]) {
+          const tuft=addEcosystemVoxel(animal,sx,.78,sz,.34,.34,.34,0xf7f3e9);
+          tuft.userData.woolTuft=true;
+        }
+        animal.userData.woolReadyAt=0;
       }else{
         addEcosystemVoxel(animal,-.12,1.13,.23,.1,.48,.1,bodyColor);
         addEcosystemVoxel(animal,.12,1.13,.23,.1,.48,.1,bodyColor);
@@ -6783,6 +6787,9 @@
       if (data.driftwoodResource) addAction('🪵 Ramasser ce bois flotté', 'collectDriftwood');
       if (data.treeResource) addAction('🪓 Couper l’arbre · récupérer 5 bois', 'harvestTree');
       if (data.islandAnimal) addAction('🥕 Nourrir (blé, carotte ou tomate)', 'feedAnimal');
+      if (data.islandAnimal && data.animalSpecies==='sheep' && data.animalStage==='adult') {
+        addAction((data.woolReadyAt||0)<=Date.now()?'✂️ Tondre le mouton · récupérer 1 laine':'🧶 La laine repousse bientôt', 'harvestWool');
+      }
       if (data.islandAnimal && data.animalStage==='adult') addAction('🐣 Faire un bébé (avec un partenaire)', 'reproduce');
       if (data.islandPlant && data.edible) addAction('🍅 Récolter', 'harvestPlant');
       if (data.isBed) addAction('🛏️ Dormir 8 h', 'sleep');
@@ -6834,6 +6841,16 @@
         contextualActions.replaceChildren(); interactionPanel.classList.remove('open'); saveProgress(); scheduleRoomWorldSync(); return;
       }
       if (action === 'reproduce' && data.islandAnimal) { reproduceIslandAnimal(target); return; }
+      if (action === 'harvestWool' && data.islandAnimal && data.animalSpecies==='sheep') {
+        if (data.animalStage!=='adult') { buildStatus.textContent='Le bébé mouton doit grandir avant la tonte.'; return; }
+        if ((data.woolReadyAt||0)>Date.now()) { buildStatus.textContent='La laine du mouton repousse encore.'; return; }
+        let tufts=0;
+        target.traverse(part=>{if(part.userData?.woolTuft){part.visible=false;tufts++;}});
+        if(!tufts){buildStatus.textContent='Ce mouton n’a pas encore de laine à récolter.';return;}
+        inventory.wool=(inventory.wool||0)+1; data.woolReadyAt=Date.now()+5*60*1000;
+        updateInventory(); buildStatus.textContent='Mouton tondu : +1 laine. Sa laine repoussera progressivement.';
+        saveProgress(); scheduleRoomWorldSync(); openUniversalInteraction(target); return;
+      }
       if (action === 'feedAnimal' && data.islandAnimal) {
         const food=['wheat','carrot','tomato'].find(item=>(inventory[item]||0)>0);
         if(!food){buildStatus.textContent='Il te faut du blé, une carotte ou une tomate pour nourrir cet animal.';return;}
@@ -8929,6 +8946,17 @@
       for(const animal of placedBlocks){
         const a=animal.userData;if(!a?.islandAnimal)continue;
         a.hunger=Math.max(0,(a.hunger??100)-dt*.012);
+        if(a.animalSpecies==='sheep'){
+          // Les moutons restent sur la pelouse et broutent automatiquement quand ils ont faim.
+          animal.position.x=THREE.MathUtils.clamp(animal.position.x,-7.1,7.1);
+          animal.position.z=THREE.MathUtils.clamp(animal.position.z,-6.1,6.1);
+          if(a.hunger<72 && a.behavior!=='wander' && a.behavior!=='rest') a.behavior='graze';
+          if(a.behavior==='graze') a.hunger=Math.min(100,a.hunger+dt*.22);
+          if((a.woolReadyAt||0)>0 && a.woolReadyAt<=Date.now()){
+            animal.traverse(part=>{if(part.userData?.woolTuft)part.visible=true;});
+            a.woolReadyAt=0;
+          }
+        }
         a.behaviorTimer=Math.max(0,(a.behaviorTimer??2)-dt);
         if(!a.wanderTarget)a.wanderTarget={x:animal.position.x,z:animal.position.z};
         let dx=a.wanderTarget.x-animal.position.x,dz=a.wanderTarget.z-animal.position.z,dist=Math.hypot(dx,dz);
@@ -8937,7 +8965,8 @@
           a.behavior=a.hunger<38?'graze':roll<.2?'rest':roll<.48?'look':'wander';
           a.behaviorTimer=a.behavior==='rest'?3+Math.random()*7:a.behavior==='look'?1.5+Math.random()*3:a.behavior==='graze'?3+Math.random()*6:2+Math.random()*5;
           const radius=a.animalSpecies==='deer'?6:a.animalSpecies==='rabbit'?4:3.5;
-          a.wanderTarget={x:THREE.MathUtils.clamp(animal.position.x+(Math.random()-.5)*radius*2,-11,11),z:THREE.MathUtils.clamp(animal.position.z+(Math.random()-.5)*radius*2,-11,11)};
+          const landX=a.animalSpecies==='sheep'?7.1:11, landZ=a.animalSpecies==='sheep'?6.1:11;
+          a.wanderTarget={x:THREE.MathUtils.clamp(animal.position.x+(Math.random()-.5)*radius*2,-landX,landX),z:THREE.MathUtils.clamp(animal.position.z+(Math.random()-.5)*radius*2,-landZ,landZ)};
         }
         a.grazePhase=(a.grazePhase||0)+dt;
         if(a.behavior==='wander'&&dist>.18){
