@@ -5614,7 +5614,7 @@
       } finally { globalWeatherRequestPending=false; }
     }
     refreshGlobalWeather();
-    setInterval(refreshGlobalWeather,30*60*1000);
+    setInterval(refreshGlobalWeather,2*60*60*1000);
     // Vent réel mesuré aux coordonnées actuelles de l'île, à la position du bateau.
     let liveIslandWind = null;
     let boatWeatherRequestPending = false;
