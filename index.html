@@ -5106,9 +5106,17 @@
         { x:0, z: halfD + step/2, sx:2*halfW, sz:step }
       ];
       for (const strip of strips) {
+        // Plate-forme complète : terre porteuse, lit de sable, poutres en bois et couverture d'herbe.
         block(ring, strip.x, -1.34, strip.z, strip.sx, .68, strip.sz, soil);
         block(ring, strip.x, -.88, strip.z, strip.sx, .62, strip.sz, soil);
         block(ring, strip.x, -.38, strip.z, strip.sx, .52, strip.sz, soil);
+        block(ring, strip.x, -.105, strip.z, strip.sx, .08, strip.sz, sand);
+        const beamCount = Math.max(2, Math.floor(strip.sz / 1.2));
+        for (let beam = 0; beam < beamCount; beam++) {
+          const along = -strip.sz/2 + (beam + .5) * strip.sz/beamCount;
+          if (strip.sx < strip.sz) block(ring, strip.x, -.22, strip.z + along, strip.sx, .16, .14, wood);
+          else block(ring, strip.x + along, -.22, strip.z, .14, .16, strip.sz, wood);
+        }
         block(ring, strip.x, .08, strip.z, strip.sx, .22, strip.sz, grass);
       }
     }
@@ -5125,11 +5133,11 @@
         islandExpansionLevel--;
       }
       const info = document.getElementById('expandIslandInfo');
-      if (info) info.textContent = 'Surface : niveau ' + (islandExpansionLevel + 1) + ' / ' + (maxIslandExpansionLevel + 1);
+      if (info) info.textContent = 'Plate-forme : niveau ' + (islandExpansionLevel + 1) + ' / ' + (maxIslandExpansionLevel + 1);
       const button = document.getElementById('expandIslandButton');
       if (button) {
         button.disabled = islandExpansionLevel >= maxIslandExpansionLevel;
-        button.textContent = button.disabled ? '🏝️ Île au maximum' : '🏝️ Agrandir mon île';
+        button.textContent = button.disabled ? '🏝️ Île au maximum' : '🧱 Fabriquer une plate-forme';
       }
     }
     for (let i = 0; i < 13; i++) {
@@ -6143,13 +6151,22 @@
         buildStatus.textContent = 'Ton île a déjà atteint sa taille maximale.';
         return;
       }
+      const platformCost = { wood: 8, sand: 8 };
+      const missing = Object.entries(platformCost).filter(([material, amount]) => (Number(inventory[material]) || 0) < amount);
+      if (missing.length) {
+        buildStatus.textContent = 'Pour fabriquer une plate-forme complète, il faut 8 bois et 8 sable. Il te manque : ' + missing.map(([material, amount]) => (amount - (Number(inventory[material]) || 0)) + ' ' + (material === 'wood' ? 'bois' : 'sable')).join(' et ') + '.';
+        return;
+      }
+      inventory.wood -= platformCost.wood;
+      inventory.sand -= platformCost.sand;
       setIslandExpansionLevel(islandExpansionLevel + 1);
       saveProgress();
+      renderInventory();
       if (activeRoom && motamiiUser) {
         publishRoomWorld().catch(() => {});
         savePersistentPlayerIsland().catch(() => {});
       }
-      buildStatus.textContent = 'Ton île a grandi ! Tu disposes de plus de terrain pour construire.';
+      buildStatus.textContent = 'Plate-forme fabriquée ! Terre, sable, poutres en bois et herbe agrandissent ton île.';
     });
     function saveProgress() {
       try {
