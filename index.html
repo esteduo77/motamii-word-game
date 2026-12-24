@@ -6526,6 +6526,7 @@
       } else buildStatus.textContent='Aucune touche cette fois. La météo et la saison influencent les poissons présents.';
     });
     // Écosystème de départ : animaux voxel et végétaux persistants.
+    const animalFavoriteFoods = { sheep:['wheat'], rabbit:['carrot','wheat'], chicken:['wheat','pumpkin'], duck:['wheat','sugarcane'], deer:['carrot','wheat'] };
     const animalSpeciesNames = { chicken:'Poule', rabbit:'Lapin', sheep:'Mouton', duck:'Canard', deer:'Cerf' };
     const plantSpeciesNames = { tomato:'Tomate', flower:'Fleur' };
     // Durées indicatives inspirées des cycles biologiques réels, en temps écoulé réel.
@@ -6786,7 +6787,7 @@
       if (driftingParcels.includes(target)) addAction('📦 Récupérer ce colis', 'collectParcel');
       if (data.driftwoodResource) addAction('🪵 Ramasser ce bois flotté', 'collectDriftwood');
       if (data.treeResource) addAction('🪓 Couper l’arbre · récupérer 5 bois', 'harvestTree');
-      if (data.islandAnimal) addAction('🥕 Nourrir (blé, carotte ou tomate)', 'feedAnimal');
+      if (data.islandAnimal) addAction('🥕 Nourrir · préfère '+(animalFavoriteFoods[data.animalSpecies]||['wheat']).map(item=>cropNames[item]||item).join(', '), 'feedAnimal');
       if (data.islandAnimal && data.animalSpecies==='sheep' && data.animalStage==='adult') {
         addAction((data.woolReadyAt||0)<=Date.now()?'✂️ Tondre le mouton · récupérer 1 laine':'🧶 La laine repousse bientôt', 'harvestWool');
       }
@@ -6852,9 +6853,10 @@
         saveProgress(); scheduleRoomWorldSync(); openUniversalInteraction(target); return;
       }
       if (action === 'feedAnimal' && data.islandAnimal) {
-        const food=['wheat','carrot','tomato'].find(item=>(inventory[item]||0)>0);
-        if(!food){buildStatus.textContent='Il te faut du blé, une carotte ou une tomate pour nourrir cet animal.';return;}
-        inventory[food]--; data.hunger=Math.min(100,(data.hunger??65)+38); data.lastFedAt=Date.now(); data.behavior='graze'; data.behaviorTimer=4+Math.random()*4;
+        const favorites=animalFavoriteFoods[data.animalSpecies]||['wheat'];
+        const food=favorites.find(item=>(inventory[item]||0)>0);
+        if(!food){buildStatus.textContent='Il te faut sa nourriture préférée : '+favorites.map(item=>cropNames[item]||item).join(' ou ')+'.';return;}
+        inventory[food]--; data.hunger=Math.min(100,(data.hunger??65)+(food===favorites[0]?45:32)); data.lastFedAt=Date.now(); data.behavior='graze'; data.behaviorTimer=4+Math.random()*4;
         updateInventory(); buildStatus.textContent=(animalSpeciesNames[data.animalSpecies]||'Animal')+' nourri avec '+(cropNames[food]||food)+'. Nutrition : '+Math.round(data.hunger)+' %.'; saveProgress(); openUniversalInteraction(target); return;
       }
       if (action === 'harvestPlant' && data.islandPlant && data.edible) {
@@ -8946,11 +8948,15 @@
       for(const animal of placedBlocks){
         const a=animal.userData;if(!a?.islandAnimal)continue;
         a.hunger=Math.max(0,(a.hunger??100)-dt*.012);
+        // Tous les animaux terrestres restent sur la plate-forme, même après agrandissement.
+        const landX=7.1+islandExpansionLevel*2.4, landZ=6.1+islandExpansionLevel*2.4;
+        animal.position.x=THREE.MathUtils.clamp(animal.position.x,-landX,landX);
+        animal.position.z=THREE.MathUtils.clamp(animal.position.z,-landZ,landZ);
+        if(a.wanderTarget){
+          a.wanderTarget.x=THREE.MathUtils.clamp(a.wanderTarget.x,-landX,landX);
+          a.wanderTarget.z=THREE.MathUtils.clamp(a.wanderTarget.z,-landZ,landZ);
+        }
         if(a.animalSpecies==='sheep'){
-          // Les moutons restent sur la pelouse et broutent automatiquement quand ils ont faim.
-          animal.position.x=THREE.MathUtils.clamp(animal.position.x,-7.1,7.1);
-          animal.position.z=THREE.MathUtils.clamp(animal.position.z,-6.1,6.1);
-          if(a.hunger<72 && a.behavior!=='wander' && a.behavior!=='rest') a.behavior='graze';
           if(a.behavior==='graze') a.hunger=Math.min(100,a.hunger+dt*.22);
           if((a.woolReadyAt||0)>0 && a.woolReadyAt<=Date.now()){
             animal.traverse(part=>{if(part.userData?.woolTuft)part.visible=true;});
@@ -8965,13 +8971,14 @@
           a.behavior=a.hunger<72?'graze':roll<.2?'rest':roll<.48?'look':'wander';
           a.behaviorTimer=a.behavior==='rest'?3+Math.random()*7:a.behavior==='look'?1.5+Math.random()*3:a.behavior==='graze'?3+Math.random()*6:2+Math.random()*5;
           const radius=a.animalSpecies==='deer'?6:a.animalSpecies==='rabbit'?4:3.5;
-          const landX=a.animalSpecies==='sheep'?7.1:11, landZ=a.animalSpecies==='sheep'?6.1:11;
+          // Les cibles sont limitées à la terre ferme.
+          
           a.wanderTarget={x:THREE.MathUtils.clamp(animal.position.x+(Math.random()-.5)*radius*2,-landX,landX),z:THREE.MathUtils.clamp(animal.position.z+(Math.random()-.5)*radius*2,-landZ,landZ)};
         }
         a.grazePhase=(a.grazePhase||0)+dt;
         if(a.behavior==='wander'&&dist>.18){
           const speed=a.animalSpecies==='deer'?1.0:a.animalSpecies==='rabbit'? .72:a.animalSpecies==='chicken'? .34:a.animalSpecies==='duck'? .3:.38;
-          const step=Math.min(dist,speed*dt);animal.position.x+=dx/dist*step;animal.position.z+=dz/dist*step;
+          const step=Math.min(dist,speed*dt);animal.position.x=THREE.MathUtils.clamp(animal.position.x+dx/dist*step,-landX,landX);animal.position.z=THREE.MathUtils.clamp(animal.position.z+dz/dist*step,-landZ,landZ);
           const heading=Math.atan2(dx,dz);let turn=heading-animal.rotation.y;turn=Math.atan2(Math.sin(turn),Math.cos(turn));animal.rotation.y+=turn*Math.min(1,dt*2.8);
           a.walkPhase=(a.walkPhase||0)+dt*speed*7;
           if(a.legPivots){const swing=Math.sin(a.walkPhase)*(a.animalSpecies==='deer'?.38:.29);a.legPivots.forEach((leg,index)=>{leg.rotation.x=swing*(index%2===0?1:-1);});}
