@@ -1509,6 +1509,7 @@
     const coBuildPartners = new Map();
     const pendingAttachedPlacements = new Map();
     const pendingAttachedChestRequests = new Map();
+    const pendingChestDeposits = new Map();
     function makeAttachedFurniture(material,x,z) {
       const item = new THREE.Group(); item.position.set(x,.2,z);
       if (material === 'table') {
@@ -2431,6 +2432,26 @@
           updateInventory(); saveProgress();
         }
         buildStatus.textContent = p.accepted ? 'Retrait du coffre partagé accepté.' : 'Retrait refusé par le propriétaire.';
+      });
+      roomChannel.on('broadcast', { event: 'request_chest_deposit' }, async message => {
+        const p = message.payload;
+        if (!p || p.to_id !== motamiiUser?.id || !coBuildPartners.has(p.from_id) || !remotePlayers.has(p.from_id) || typeof p.request_id !== 'string') return;
+        const remote = remotePlayers.get(p.from_id);
+        if ((remote.groupLeader || p.from_id) !== (islandGroupLeader || motamiiUser.id)) return;
+        const target = placedBlocks.find(o => o.userData?.saveId === p.object_id && o.userData?.playerPlaced && o.userData?.chest);
+        const storage = target?.userData?.storage;
+        const reply = accepted => roomChannel?.send({type:'broadcast',event:'chest_deposit_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,request_id:p.request_id,accepted}});
+        if (!storage || !Object.prototype.hasOwnProperty.call(storage,p.type) || !Number.isSafeInteger(p.count) || p.count < 1 || p.count > 9999) { await reply(false); return; }
+        if (!confirm((coBuildPartners.get(p.from_id) || 'Un joueur') + ' veut déposer ' + p.count + ' × ' + p.type + ' dans ton coffre. Accepter ?')) { await reply(false); return; }
+        storage[p.type] = (storage[p.type] || 0) + p.count;
+        saveProgress(); scheduleRoomWorldSync(); await reply(true);
+      });
+      roomChannel.on('broadcast', { event: 'chest_deposit_reply' }, message => {
+        const p = message.payload, pending = pendingChestDeposits.get(p?.request_id);
+        if (!pending || p.to_id !== motamiiUser?.id || p.from_id !== pending.owner) return;
+        pendingChestDeposits.delete(p.request_id);
+        if (!p.accepted) { inventory[pending.type] += pending.count; updateInventory(); saveProgress(); }
+        buildStatus.textContent = p.accepted ? 'Dépôt accepté.' : 'Dépôt refusé : ressources rendues.';
       });
       roomChannel.on('broadcast', { event: 'request_attached_control' }, async message => {
         const p = message.payload;
@@ -8015,7 +8036,27 @@
                 buildStatus.textContent='Demande envoyée au propriétaire.';
                 interactionPanel.classList.remove('open');
               });
-              contextualActions.appendChild(button); return;
+              contextualActions.appendChild(button);
+              if (action === 'chest') {
+                const deposit = document.createElement('button'); deposit.type='button'; deposit.textContent='Déposer des ressources';
+                deposit.addEventListener('click', () => {
+                  if (!motamiiUser || !roomChannel) return;
+                  const types = Object.keys(inventory).filter(k => inventory[k] > 0 && ['wheat','tomato','pumpkin','sugarcane','carrot','wood','sand','glass','plank','brick'].includes(k));
+                  if (!types.length) { buildStatus.textContent='Aucune ressource compatible.'; return; }
+                  const choice = prompt(types.map(k => k + ' : ' + inventory[k]).join('\n') + '\nQuelle ressource déposer ?');
+                  if (!types.includes(choice)) return;
+                  const count = Number(prompt('Quantité à déposer (maximum ' + inventory[choice] + ')','1'));
+                  if (!Number.isSafeInteger(count) || count < 1 || count > inventory[choice] || count > 9999) return;
+                  const request_id=createPlacedObjectSaveId();
+                  inventory[choice] -= count; pendingChestDeposits.set(request_id,{owner,type:choice,count});
+                  updateInventory(); saveProgress();
+                  roomChannel.send({type:'broadcast',event:'request_chest_deposit',payload:{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,request_id,type:choice,count}});
+                  buildStatus.textContent='Dépôt en attente de l’accord du propriétaire.';
+                  interactionPanel.classList.remove('open');
+                });
+                contextualActions.appendChild(deposit);
+              }
+              return;
             }
           }
         }
