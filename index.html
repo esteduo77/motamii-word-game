@@ -4459,6 +4459,7 @@
         }
         if (data.avatar_style) applyAvatarAppearance(remote.avatar, data.avatar_style);
         remote.nickname = data.nickname || 'Joueur Motamii';
+        remote.islandExpansion = Math.max(0, Math.min(20, Number(data.island_expansion) || 0));
         remote.avatar.userData.remotePlayer = true;
         remote.avatar.userData.userId = data.user_id;
         remote.avatar.userData.nickname = remote.nickname;
@@ -4493,7 +4494,7 @@
     }
     async function publishPlayerPresence() {
       if (!roomChannel || !roomChannelSubscribed || !motamiiUser) return { error: null };
-      return roomChannel.track({ user_id: motamiiUser.id, nickname: motamiiUser.user_metadata?.nickname || 'Joueur Motamii', island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, avatar_style:avatarStyle, online_at: new Date().toISOString() });
+      return roomChannel.track({ user_id: motamiiUser.id, nickname: motamiiUser.user_metadata?.nickname || 'Joueur Motamii', island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, island_expansion: islandExpansionLevel, avatar_style:avatarStyle, online_at: new Date().toISOString() });
     }
     function makePersistentIslandSnapshot() {
       return { version: 1, world: makeRoomWorldSnapshot(), inventory: { ...inventory }, crafted: { ...crafted }, energy, sleepHours, sleepPercent, sleepDayKey, player: { x: player.position.x, y: player.position.y, z: player.position.z }, savedAt: new Date().toISOString() };
@@ -4565,7 +4566,7 @@
     }
     async function publishPlayerState() {
       if (!roomChannel || !roomChannelSubscribed || !motamiiUser || isVisitingWorldIsland) return;
-      const result = await roomChannel.send({ type: 'broadcast', event: 'player_state', payload: { user_id: motamiiUser.id, island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, player_x: player.position.x, player_y: player.position.y, player_z: player.position.z, player_yaw: player.rotation.y } });
+      const result = await roomChannel.send({ type: 'broadcast', event: 'player_state', payload: { user_id: motamiiUser.id, island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, island_expansion: islandExpansionLevel, player_x: player.position.x, player_y: player.position.y, player_z: player.position.z, player_yaw: player.rotation.y } });
       if (result !== 'ok' && result?.status !== 'ok') accountMessageText('Position non synchronisée : vérifie la connexion du salon.');
     }
     function applyRemotePlayerState(data) {
@@ -4575,6 +4576,7 @@
       const lat = Number(data.island_latitude ?? remote.islandLatitude), lon = Number(data.island_longitude ?? remote.islandLongitude);
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
       remote.islandLatitude = lat; remote.islandLongitude = lon;
+      if (Number.isFinite(Number(data.island_expansion))) remote.islandExpansion = Math.max(0, Math.min(20, Number(data.island_expansion)));
       const dLat = lat - playerIslandLatitude;
       const dLon = Math.atan2(Math.sin(lon - playerIslandLongitude), Math.cos(lon - playerIslandLongitude));
       remote.local = Math.hypot(dLat, dLon * Math.cos(playerIslandLatitude)) < .012;
@@ -9186,7 +9188,9 @@
           const before = angularDistance(playerIslandLatitude, playerIslandLongitude, lat, lon);
           const after = angularDistance(nextLat, nextLon, lat, lon);
           // Rayon conservateur pour l'île distante ; autoriser la séparation si elles se chevauchent déjà.
-          if (after < ownRadius * 2 && after < before) { blockedByIsland = true; break; }
+          const remoteExpansion = Math.max(0, Math.min(20, Number(remote.islandExpansion) || 0));
+          const remoteRadius = Math.hypot(7 + remoteExpansion * 2.4, 6 + remoteExpansion * 2.4) * WORLD_KM_SCALE / PLANET_RADIUS;
+          if (after < ownRadius + remoteRadius && after < before) { blockedByIsland = true; break; }
         }
       }
       if (!blockedByIsland) {
@@ -9197,7 +9201,7 @@
       }
       playerIslandLongitude = playerIslandLongitude % (Math.PI * 2);
       if (playerIslandLongitude < 0) playerIslandLongitude += Math.PI * 2;
-      if (islandNavigationActive && islandThrottle > 0) {
+      if (!blockedByIsland && islandNavigationActive && islandThrottle > 0) {
         islandNavStatus.textContent = 'En navigation · cap ' + islandHeadingDegrees + '° · voile ' + (islandThrottle*100).toFixed(0) + ' % · vent ' + Math.round(liveIslandWind?.speedKmh || 0) + ' km/h · ' + (routeMode === 'follow' ? 'courant favorable' : 'courant traversé') + '.';
       }
       updatePlayerIslandSurface(islandBob);
