@@ -1511,6 +1511,7 @@
     const pendingAttachedChestRequests = new Map();
     const pendingChestDeposits = new Map();
     const pendingSharedSmelts = new Map();
+    const pendingMachineInputs = new Map();
     function makeAttachedFurniture(material,x,z) {
       const item = new THREE.Group(); item.position.set(x,.2,z);
       if (material === 'table') {
@@ -2470,6 +2471,25 @@
         if (p.accepted) inventory.glass += 1; else inventory.sand += 1;
         updateInventory(); saveProgress();
         buildStatus.textContent = p.accepted ? 'Sable fondu : +1 verre.' : 'Demande refusée : sable rendu.';
+      });
+      roomChannel.on('broadcast', { event: 'request_machine_input' }, async message => {
+        const p = message.payload;
+        if (!p || p.to_id !== motamiiUser?.id || !coBuildPartners.has(p.from_id) || !remotePlayers.has(p.from_id) || typeof p.request_id !== 'string') return;
+        const remote = remotePlayers.get(p.from_id);
+        if ((remote.groupLeader || p.from_id) !== (islandGroupLeader || motamiiUser.id)) return;
+        const target = placedBlocks.find(o => o.userData?.saveId === p.object_id && o.userData?.playerPlaced && o.userData?.productionMachine);
+        const d = target?.userData;
+        const valid = d && (d.inputType === 'crop' ? ['wheat','tomato','pumpkin','sugarcane','carrot'].includes(p.type) : d.inputType === p.type);
+        const accepted = !!valid && confirm((coBuildPartners.get(p.from_id) || 'Un joueur') + ' veut ajouter 1 ' + p.type + ' à ta machine. Accepter ?');
+        if (accepted) { d.inputCount = (d.inputCount || 0) + 1; saveProgress(); scheduleRoomWorldSync(); }
+        await roomChannel?.send({type:'broadcast',event:'machine_input_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,request_id:p.request_id,accepted}});
+      });
+      roomChannel.on('broadcast', { event: 'machine_input_reply' }, message => {
+        const p = message.payload, pending = pendingMachineInputs.get(p?.request_id);
+        if (!pending || p.to_id !== motamiiUser?.id || p.from_id !== pending.owner) return;
+        pendingMachineInputs.delete(p.request_id);
+        if (!p.accepted) { inventory[pending.type]++; updateInventory(); saveProgress(); }
+        buildStatus.textContent = p.accepted ? 'Ressource ajoutée à la machine.' : 'Demande refusée : ressource rendue.';
       });
       roomChannel.on('broadcast', { event: 'request_attached_control' }, async message => {
         const p = message.payload;
@@ -8033,7 +8053,7 @@
             const [owner,g] = entry;
             let obj=hits[0].object; while(obj.parent && obj.parent!==g) obj=obj.parent;
             const d=obj.userData || {};
-            const action=d.chest?'chest':d.furnace?'smelt':d.electricSwitch?'switch':d.valve?'valve':d.conveyor?'conveyor':(d.waterPump || d.electricFan || d.electricLamp || d.electricSprinkler || d.electricDoor || d.securityCamera)?'active':null;
+            const action=d.chest?'chest':d.productionMachine?'machineInput':d.furnace?'smelt':d.electricSwitch?'switch':d.valve?'valve':d.conveyor?'conveyor':(d.waterPump || d.electricFan || d.electricLamp || d.electricSprinkler || d.electricDoor || d.securityCamera)?'active':null;
             if (action && d.saveId) {
               contextualActions.replaceChildren();
               interactionPanel.classList.add('open');
@@ -8041,13 +8061,21 @@
               interactToggle.textContent='✋ Fermer les actions';
               const label=document.createElement('strong'); label.textContent='Équipement partagé'; contextualActions.appendChild(label);
               const button=document.createElement('button'); button.type='button';
-              button.textContent=action==='chest'?'Demander le contenu du coffre':action==='smelt'?'Fondre 1 sable en verre':action==='switch'?'Actionner l’interrupteur':action==='valve'?'Actionner la vanne':action==='active'?'Activer / désactiver':'Mettre en pause / reprendre';
+              button.textContent=action==='chest'?'Demander le contenu du coffre':action==='machineInput'?'Alimenter la machine':action==='smelt'?'Fondre 1 sable en verre':action==='switch'?'Actionner l’interrupteur':action==='valve'?'Actionner la vanne':action==='active'?'Activer / désactiver':'Mettre en pause / reprendre';
               button.addEventListener('click',()=>{
                 if (!motamiiUser || !roomChannel) return;
                 if (action === 'chest') {
                   const request_id = createPlacedObjectSaveId();
                   pendingAttachedChestRequests.set(request_id, owner);
                   roomChannel.send({type:'broadcast',event:'request_attached_chest',payload:{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,request_id}});
+                } else if (action === 'machineInput') {
+                  const types = Object.keys(inventory).filter(k => inventory[k] > 0 && (d.inputType === 'crop' ? ['wheat','tomato','pumpkin','sugarcane','carrot'].includes(k) : k === d.inputType));
+                  if (!types.length) { buildStatus.textContent='Aucune ressource compatible.'; return; }
+                  const type = prompt('Ressource à ajouter : ' + types.join(', '), types[0]);
+                  if (!types.includes(type)) return;
+                  const request_id=createPlacedObjectSaveId();
+                  inventory[type]--; pendingMachineInputs.set(request_id,{owner,type}); updateInventory(); saveProgress();
+                  roomChannel.send({type:'broadcast',event:'request_machine_input',payload:{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,request_id,type}});
                 } else if (action === 'smelt') {
                   if (inventory.sand < 1) { buildStatus.textContent='Il te faut du sable.'; return; }
                   const request_id=createPlacedObjectSaveId();
