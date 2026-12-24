@@ -2407,12 +2407,13 @@
         const target = placedBlocks.find(o => o.userData?.saveId === p.object_id && o.userData?.playerPlaced);
         if (!target) return;
         const data = target.userData;
-        const allowed = (p.action === 'switch' && data.electricSwitch) || (p.action === 'valve' && data.valve) || (p.action === 'conveyor' && data.conveyor);
+        const allowed = (p.action === 'switch' && data.electricSwitch) || (p.action === 'valve' && data.valve) || (p.action === 'conveyor' && data.conveyor) || (p.action === 'active' && (data.waterPump || data.electricFan || data.electricLamp || data.electricSprinkler || data.electricDoor || data.securityCamera));
         if (!allowed) return;
         if (!confirm((coBuildPartners.get(p.from_id) || 'Un joueur') + ' veut actionner cet équipement. Accepter ?')) return;
         if (p.action === 'switch') data.closed = !data.closed;
         if (p.action === 'valve') data.open = !data.open;
         if (p.action === 'conveyor') data.paused = !data.paused;
+        if (p.action === 'active') { data.active = data.active === false; if (data.electricDoor) data.open = data.active; }
         saveProgress(); scheduleRoomWorldSync();
         accountMessageText('Commande partagée exécutée.');
       });
@@ -7960,7 +7961,7 @@
             const [owner,g] = entry;
             let obj=hits[0].object; while(obj.parent && obj.parent!==g) obj=obj.parent;
             const d=obj.userData || {};
-            const action=d.electricSwitch?'switch':d.valve?'valve':d.conveyor?'conveyor':null;
+            const action=d.electricSwitch?'switch':d.valve?'valve':d.conveyor?'conveyor':(d.waterPump || d.electricFan || d.electricLamp || d.electricSprinkler || d.electricDoor || d.securityCamera)?'active':null;
             if (action && d.saveId) {
               contextualActions.replaceChildren();
               interactionPanel.classList.add('open');
@@ -7968,7 +7969,7 @@
               interactToggle.textContent='✋ Fermer les actions';
               const label=document.createElement('strong'); label.textContent='Équipement partagé'; contextualActions.appendChild(label);
               const button=document.createElement('button'); button.type='button';
-              button.textContent=action==='switch'?'Actionner l’interrupteur':action==='valve'?'Actionner la vanne':'Mettre en pause / reprendre';
+              button.textContent=action==='switch'?'Actionner l’interrupteur':action==='valve'?'Actionner la vanne':action==='active'?'Activer / désactiver':'Mettre en pause / reprendre';
               button.addEventListener('click',()=>{
                 if (!motamiiUser || !roomChannel) return;
                 roomChannel.send({type:'broadcast',event:'request_attached_control',payload:{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,action}});
