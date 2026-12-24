@@ -2399,6 +2399,23 @@
         saveProgress();
         buildStatus.textContent = p.accepted ? 'Objet posé sur l’île partenaire.' : 'Pose refusée : objet rendu.';
       });
+      roomChannel.on('broadcast', { event: 'request_attached_control' }, async message => {
+        const p = message.payload;
+        if (!p || p.to_id !== motamiiUser?.id || !coBuildPartners.has(p.from_id) || !remotePlayers.has(p.from_id)) return;
+        const remote = remotePlayers.get(p.from_id);
+        if ((remote.groupLeader || p.from_id) !== (islandGroupLeader || motamiiUser.id)) return;
+        const target = placedBlocks.find(o => o.userData?.saveId === p.object_id && o.userData?.playerPlaced);
+        if (!target) return;
+        const data = target.userData;
+        const allowed = (p.action === 'switch' && data.electricSwitch) || (p.action === 'valve' && data.valve) || (p.action === 'conveyor' && data.conveyor);
+        if (!allowed) return;
+        if (!confirm((coBuildPartners.get(p.from_id) || 'Un joueur') + ' veut actionner cet équipement. Accepter ?')) return;
+        if (p.action === 'switch') data.closed = !data.closed;
+        if (p.action === 'valve') data.open = !data.open;
+        if (p.action === 'conveyor') data.paused = !data.paused;
+        saveProgress(); scheduleRoomWorldSync();
+        accountMessageText('Commande partagée exécutée.');
+      });
       roomChannel.on('broadcast', { event: 'request_attached_remove' }, async message => {
         const p = message.payload;
         if (!p || p.to_id !== motamiiUser?.id || !coBuildPartners.has(p.from_id) || !remotePlayers.has(p.from_id)) return;
@@ -7931,6 +7948,36 @@
         if (resourceTargets.includes(resourceTarget)) {
           openUniversalInteraction(resourceTarget);
           return;
+        }
+      }
+      if (!buildMode && !spaceView) {
+        const groups = [...attachedIslandVisuals.entries()].filter(([owner,g]) => g.visible && coBuildPartners.has(owner));
+        const hits = raycaster.intersectObjects(groups.map(([,g]) => g), true);
+        const home = raycaster.intersectObjects(placedBlocks, true);
+        if (hits.length && (!home.length || hits[0].distance < home[0].distance)) {
+          const entry = groups.find(([,g]) => { let n=hits[0].object; while(n && n!==g) n=n.parent; return n===g; });
+          if (entry) {
+            const [owner,g] = entry;
+            let obj=hits[0].object; while(obj.parent && obj.parent!==g) obj=obj.parent;
+            const d=obj.userData || {};
+            const action=d.electricSwitch?'switch':d.valve?'valve':d.conveyor?'conveyor':null;
+            if (action && d.saveId) {
+              contextualActions.replaceChildren();
+              interactionPanel.classList.add('open');
+              interactToggle.setAttribute('aria-expanded','true');
+              interactToggle.textContent='✋ Fermer les actions';
+              const label=document.createElement('strong'); label.textContent='Équipement partagé'; contextualActions.appendChild(label);
+              const button=document.createElement('button'); button.type='button';
+              button.textContent=action==='switch'?'Actionner l’interrupteur':action==='valve'?'Actionner la vanne':'Mettre en pause / reprendre';
+              button.addEventListener('click',()=>{
+                if (!motamiiUser || !roomChannel) return;
+                roomChannel.send({type:'broadcast',event:'request_attached_control',payload:{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,action}});
+                buildStatus.textContent='Demande envoyée au propriétaire.';
+                interactionPanel.classList.remove('open');
+              });
+              contextualActions.appendChild(button); return;
+            }
+          }
         }
       }
       if (!buildMode) {
