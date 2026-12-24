@@ -1558,18 +1558,27 @@
       roomChannel?.send({type:'broadcast', event, payload:cached.payload});
       return true;
     }
+    const transferRetryRuns = new Map();
     function retryTransfer(event, payload, pending) {
       transferOutbox.set(payload.request_id, {event, payload, roomId:activeRoom?.room_id, userId:motamiiUser?.id});
       saveProgress();
       const channel = roomChannel;
+      const id = payload.request_id;
+      const run = {};
+      transferRetryRuns.set(id, run);
       let attempts = 0;
+      const current = () => transferRetryRuns.get(id) === run;
+      const finish = () => { if (current()) transferRetryRuns.delete(id); };
       const send = () => {
-        if (!channel || channel !== roomChannel || !pending.has(payload.request_id)) return;
+        if (!current()) return;
+        if (!channel || channel !== roomChannel || !roomChannelSubscribed || !pending.has(id)) { finish(); return; }
         channel.send({type:'broadcast',event,payload});
         if (++attempts < 5) setTimeout(send, 4000);
         else setTimeout(() => {
-          if (pending.has(payload.request_id) && channel === roomChannel)
+          if (!current()) return;
+          if (pending.has(id) && channel === roomChannel)
             buildStatus.textContent = 'Transfert sans réponse : résultat incertain. Ne répète pas la demande avant vérification.';
+          finish();
         }, 4000);
       };
       send();
