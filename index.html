@@ -1939,7 +1939,7 @@
         if (p.accepted) {
           coBuildPartners.set(p.from_id, p.from_name || 'Joueur Motamii');
           renderCoBuildStatus();
-          await publishRoomWorld().catch(() => {});
+          await loadRoomWorld();
         }
         accountMessageText((p.from_name || 'Le joueur') + (p.accepted ? ' a accepté de construire avec toi.' : ' a refusé la proposition.'));
       });
