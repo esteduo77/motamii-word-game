@@ -1508,6 +1508,7 @@
     }
     const coBuildPartners = new Map();
     const pendingAttachedPlacements = new Map();
+    const pendingAttachedChestRequests = new Map();
     function makeAttachedFurniture(material,x,z) {
       const item = new THREE.Group(); item.position.set(x,.2,z);
       if (material === 'table') {
@@ -2398,6 +2399,38 @@
         if (!p.accepted && !pending.free) { const stock = pending.crafted ? crafted : inventory; stock[pending.material] = (stock[pending.material] || 0) + 1; updateInventory(); }
         saveProgress();
         buildStatus.textContent = p.accepted ? 'Objet posé sur l’île partenaire.' : 'Pose refusée : objet rendu.';
+      });
+      roomChannel.on('broadcast', { event: 'request_attached_chest' }, async message => {
+        const p = message.payload;
+        if (!p || p.to_id !== motamiiUser?.id || !coBuildPartners.has(p.from_id) || !remotePlayers.has(p.from_id) || typeof p.request_id !== 'string') return;
+        const remote = remotePlayers.get(p.from_id);
+        if ((remote.groupLeader || p.from_id) !== (islandGroupLeader || motamiiUser.id)) return;
+        const target = placedBlocks.find(o => o.userData?.saveId === p.object_id && o.userData?.playerPlaced && o.userData?.chest);
+        if (!target || !target.userData.storage) return;
+        const reply = (accepted, items = {}) => roomChannel?.send({type:'broadcast',event:'attached_chest_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,request_id:p.request_id,accepted,items}});
+        if (!confirm((coBuildPartners.get(p.from_id) || 'Un joueur') + ' veut récupérer le contenu de ton coffre. Accepter ?')) { await reply(false); return; }
+        const items = {};
+        for (const type of [...Object.keys(inventory), 'table']) {
+          const count = target.userData.storage[type];
+          if (Number.isSafeInteger(count) && count > 0) { items[type] = count; target.userData.storage[type] = 0; }
+        }
+        saveProgress(); scheduleRoomWorldSync();
+        await reply(true, items);
+        accountMessageText('Retrait du coffre partagé accepté.');
+      });
+      roomChannel.on('broadcast', { event: 'attached_chest_reply' }, message => {
+        const p = message.payload, pending = pendingAttachedChestRequests.get(p?.request_id);
+        if (!pending || p.to_id !== motamiiUser?.id || p.from_id !== pending) return;
+        pendingAttachedChestRequests.delete(p.request_id);
+        if (p.accepted && p.items && typeof p.items === 'object') {
+          for (const type of Object.keys(inventory)) {
+            const count = p.items[type];
+            if (Number.isSafeInteger(count) && count > 0) inventory[type] += count;
+          }
+          if (Number.isSafeInteger(p.items.table) && p.items.table > 0) crafted.table += p.items.table;
+          updateInventory(); saveProgress();
+        }
+        buildStatus.textContent = p.accepted ? 'Retrait du coffre partagé accepté.' : 'Retrait refusé par le propriétaire.';
       });
       roomChannel.on('broadcast', { event: 'request_attached_control' }, async message => {
         const p = message.payload;
@@ -7961,7 +7994,7 @@
             const [owner,g] = entry;
             let obj=hits[0].object; while(obj.parent && obj.parent!==g) obj=obj.parent;
             const d=obj.userData || {};
-            const action=d.electricSwitch?'switch':d.valve?'valve':d.conveyor?'conveyor':(d.waterPump || d.electricFan || d.electricLamp || d.electricSprinkler || d.electricDoor || d.securityCamera)?'active':null;
+            const action=d.chest?'chest':d.electricSwitch?'switch':d.valve?'valve':d.conveyor?'conveyor':(d.waterPump || d.electricFan || d.electricLamp || d.electricSprinkler || d.electricDoor || d.securityCamera)?'active':null;
             if (action && d.saveId) {
               contextualActions.replaceChildren();
               interactionPanel.classList.add('open');
@@ -7969,10 +8002,16 @@
               interactToggle.textContent='✋ Fermer les actions';
               const label=document.createElement('strong'); label.textContent='Équipement partagé'; contextualActions.appendChild(label);
               const button=document.createElement('button'); button.type='button';
-              button.textContent=action==='switch'?'Actionner l’interrupteur':action==='valve'?'Actionner la vanne':action==='active'?'Activer / désactiver':'Mettre en pause / reprendre';
+              button.textContent=action==='chest'?'Demander le contenu du coffre':action==='switch'?'Actionner l’interrupteur':action==='valve'?'Actionner la vanne':action==='active'?'Activer / désactiver':'Mettre en pause / reprendre';
               button.addEventListener('click',()=>{
                 if (!motamiiUser || !roomChannel) return;
-                roomChannel.send({type:'broadcast',event:'request_attached_control',payload:{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,action}});
+                if (action === 'chest') {
+                  const request_id = createPlacedObjectSaveId();
+                  pendingAttachedChestRequests.set(request_id, owner);
+                  roomChannel.send({type:'broadcast',event:'request_attached_chest',payload:{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,request_id}});
+                } else {
+                  roomChannel.send({type:'broadcast',event:'request_attached_control',payload:{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,action}});
+                }
                 buildStatus.textContent='Demande envoyée au propriétaire.';
                 interactionPanel.classList.remove('open');
               });
