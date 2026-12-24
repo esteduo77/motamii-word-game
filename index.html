@@ -7890,7 +7890,7 @@
         const lamp = new THREE.Group(); lamp.position.set(x,.2,z); island.add(lamp);
         block(lamp,0,.40,0,.12,.70,.12,metalBlock);
         block(lamp,0,.78,0,.34,.22,.34,glassAmber,false);
-        const glow = new THREE.PointLight(0xffc36b,.65,4); glow.position.set(0,.78,0); lamp.add(glow);
+        const glow = new THREE.PointLight(0xffd49a,18,8,2); glow.position.set(0,.78,0); lamp.add(glow);
         lamp.userData.playerPlaced=true; lamp.userData.buildingPart='lantern'; placedBlocks.push(lamp);
         buildStatus.textContent='Lanterne décorative posée !';
       } else if (selectedMaterial === 'fence') {
@@ -8086,7 +8086,7 @@
         const bulbMaterial = new THREE.MeshStandardMaterial({ color: 0xfff0a8, emissive: 0xffc94d, emissiveIntensity: 0, roughness: .35 });
         const bulb = new THREE.Mesh(new THREE.SphereGeometry(.20, 10, 8), bulbMaterial);
         bulb.position.y = .58; device.add(bulb);
-        const glow = new THREE.PointLight(0xffdf83, 0, 3.2); glow.position.y = .62; device.add(glow);
+        const glow = new THREE.PointLight(0xffe4ad, 0, 10, 2); glow.position.y = .62; device.add(glow);
         device.userData.electricLamp = true; device.userData.bulb = bulb; device.userData.glow = glow;
         device.userData.playerPlaced = true; device.userData.buildingPart = 'lamp';
         placedBlocks.push(device);
@@ -8857,8 +8857,8 @@
           const on = node.userData.hasPower;
           // Une lampe restaurée depuis une ancienne sauvegarde peut ne pas avoir
           // ses références visuelles bulb/glow : ne jamais bloquer toute l'animation.
-          if (node.userData.bulb?.material) node.userData.bulb.material.emissiveIntensity = on ? 1.8 : 0;
-          if (node.userData.glow) node.userData.glow.intensity = on ? 1.35 : 0;
+          if (node.userData.bulb?.material) node.userData.bulb.material.emissiveIntensity = on ? 3.2 : 0;
+          if (node.userData.glow) node.userData.glow.intensity = on ? 32 : 0;
         }
         if (node.userData.electricDoor) node.userData.doorTarget = node.userData.hasPower ? 1 : 0;
         if (node.userData.electricSprinkler && node.userData.sprinklerHead?.rotation) node.userData.sprinklerHead.rotation.y += node.userData.hasPower ? .035 : 0;
