@@ -703,6 +703,15 @@
     let isPasswordRecovery = false;
     let motamiiUser = null;
     let activeRoom = null;
+    let islandGroupLeader = null, islandGroupOffset = null;
+    let pendingIslandAttach = null;
+    function clearIslandGroup() { islandGroupLeader = null; islandGroupOffset = null; pendingIslandAttach = null; }
+    function detachIslandGroup() {
+      if (!roomChannel || !motamiiUser) return;
+      roomChannel.send({type:'broadcast',event:'island_group_detach',payload:{user_id:motamiiUser.id}});
+      clearIslandGroup(); publishPlayerPresence().catch(() => {});
+      accountMessageText('Attachement terminé.');
+    }
     let personalIslandWorldSnapshot = null;
     let roomChannel = null;
     let roomChannelSubscribed = false;
@@ -1754,6 +1763,9 @@
         const result = await roomChannel.send({type:'broadcast',event:'co_build_invite',payload:{from_id:motamiiUser.id,to_id:selectedRoomPlayer.user_id,from_name:motamiiUser.user_metadata?.nickname || 'Joueur Motamii'}});
         accountMessageText(result === 'ok' || result?.status === 'ok' ? 'Proposition envoyée.' : 'Proposition non envoyée : vérifie la connexion.');
       });
+      const detachGroup = document.createElement('button');
+      detachGroup.type = 'button'; detachGroup.textContent = '⚓ Détacher mon île / mon groupe';
+      detachGroup.addEventListener('click', detachIslandGroup);
       const attachRequest = document.createElement('button');
       attachRequest.type = 'button'; attachRequest.textContent = '⚓ Proposer d’attacher les îles';
       attachRequest.addEventListener('click', async () => {
@@ -1766,10 +1778,12 @@
         const distance = Math.hypot(remote.islandLatitude - playerIslandLatitude, dl * Math.cos(playerIslandLatitude));
         const radius = (Math.hypot(7 + islandExpansionLevel * 2.4, 6 + islandExpansionLevel * 2.4) + Math.hypot(7 + (remote.islandExpansion || 0) * 2.4, 6 + (remote.islandExpansion || 0) * 2.4)) * WORLD_KM_SCALE / PLANET_RADIUS;
         if (distance > radius * 1.2) { accountMessageText('Rapproche les îles avant de proposer un attachement.'); return; }
+        if (islandGroupLeader || remote.groupLeader) { accountMessageText('Seul le responsable d’un groupe peut proposer un attachement à une île libre.'); return; }
+        pendingIslandAttach = selectedRoomPlayer.user_id;
         const result = await roomChannel.send({type:'broadcast',event:'island_attach_invite',payload:{from_id:motamiiUser.id,to_id:selectedRoomPlayer.user_id,from_name:motamiiUser.user_metadata?.nickname || 'Joueur Motamii'}});
         accountMessageText(result === 'ok' || result?.status === 'ok' ? 'Proposition d’attachement envoyée.' : 'Envoi impossible.');
       });
-      actions.append(message,friend,blockPlayer,coBuild,attachRequest);
+      actions.append(message,friend,blockPlayer,coBuild,attachRequest,detachGroup);
       card.appendChild(actions);
     }
     function renderRoomPresence() {
@@ -1807,6 +1821,7 @@
       if (roomChannel) { await supabase.removeChannel(roomChannel); roomChannel = null; }
       roomChannelSubscribed = false;
       clearRemotePlayers();
+      clearIslandGroup();
       activeRoom = room;
       roomPresence.hidden = false;
       roomCodeLabel.textContent = 'Code d’invitation : ' + room.room_code;
@@ -1861,13 +1876,35 @@
       roomChannel.on('broadcast', { event: 'island_attach_invite' }, message => {
         const p = message.payload;
         if (!p || p.to_id !== motamiiUser?.id || p.from_id === motamiiUser.id) return;
-        const accepted = confirm((p.from_name || 'Un joueur') + ' propose d’attacher vos îles. Accepter ?');
+        const accepted = !islandGroupLeader && ![...remotePlayers.values()].some(x => x.groupLeader === motamiiUser.id) && confirm((p.from_name || 'Un joueur') + ' propose d’attacher vos îles. Accepter ?');
         roomChannel.send({type:'broadcast',event:'island_attach_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,accepted}});
         accountMessageText(accepted ? 'Proposition acceptée.' : 'Proposition refusée.');
       });
       roomChannel.on('broadcast', { event: 'island_attach_reply' }, message => {
         const p = message.payload;
-        if (p?.to_id === motamiiUser?.id) accountMessageText(p.accepted ? 'Proposition acceptée par le joueur.' : 'Proposition refusée par le joueur.');
+        if (p?.to_id !== motamiiUser?.id || p.from_id !== pendingIslandAttach) return;
+        pendingIslandAttach = null;
+        if (!p.accepted || islandGroupLeader) { accountMessageText('Attachement refusé.'); return; }
+        roomChannel.send({type:'broadcast',event:'island_group_join',payload:{to_id:p.from_id,leader_id:motamiiUser.id}});
+        accountMessageText('Attachement accepté.');
+      });
+      roomChannel.on('broadcast', { event: 'island_group_join' }, message => {
+        const p = message.payload;
+        if (p?.to_id !== motamiiUser?.id || islandGroupLeader) return;
+        const leader = remotePlayers.get(p.leader_id);
+        if (!leader || !Number.isFinite(leader.islandLatitude) || !Number.isFinite(leader.islandLongitude)) return;
+        islandGroupLeader = p.leader_id;
+        islandGroupOffset = {lat:playerIslandLatitude-leader.islandLatitude,lon:Math.atan2(Math.sin(playerIslandLongitude-leader.islandLongitude),Math.cos(playerIslandLongitude-leader.islandLongitude))};
+        islandNavigationActive = false;
+        publishPlayerPresence().catch(() => {});
+        accountMessageText('Île attachée au groupe. Le responsable pilote le déplacement.');
+      });
+      roomChannel.on('broadcast', { event: 'island_group_detach' }, message => {
+        const p = message.payload;
+        if (p?.user_id === islandGroupLeader) {
+          clearIslandGroup(); publishPlayerPresence().catch(() => {});
+          accountMessageText('Le responsable a détaché le groupe.');
+        }
       });
       roomChannel.on('broadcast', { event: 'co_build_invite' }, message => {
         const p = message.payload;
@@ -4485,6 +4522,7 @@
         }
         if (data.avatar_style) applyAvatarAppearance(remote.avatar, data.avatar_style);
         remote.nickname = data.nickname || 'Joueur Motamii';
+        remote.groupLeader = data.group_leader || null;
         remote.islandExpansion = Math.max(0, Math.min(20, Number(data.island_expansion) || 0));
         remote.avatar.userData.remotePlayer = true;
         remote.avatar.userData.userId = data.user_id;
@@ -4520,7 +4558,7 @@
     }
     async function publishPlayerPresence() {
       if (!roomChannel || !roomChannelSubscribed || !motamiiUser) return { error: null };
-      return roomChannel.track({ user_id: motamiiUser.id, nickname: motamiiUser.user_metadata?.nickname || 'Joueur Motamii', island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, island_expansion: islandExpansionLevel, avatar_style:avatarStyle, online_at: new Date().toISOString() });
+      return roomChannel.track({ user_id: motamiiUser.id, nickname: motamiiUser.user_metadata?.nickname || 'Joueur Motamii', island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, island_expansion: islandExpansionLevel, group_leader: islandGroupLeader, avatar_style:avatarStyle, online_at: new Date().toISOString() });
     }
     function makePersistentIslandSnapshot() {
       return { version: 1, world: makeRoomWorldSnapshot(), inventory: { ...inventory }, crafted: { ...crafted }, energy, sleepHours, sleepPercent, sleepDayKey, player: { x: player.position.x, y: player.position.y, z: player.position.z }, savedAt: new Date().toISOString() };
@@ -4592,7 +4630,7 @@
     }
     async function publishPlayerState() {
       if (!roomChannel || !roomChannelSubscribed || !motamiiUser || isVisitingWorldIsland) return;
-      const result = await roomChannel.send({ type: 'broadcast', event: 'player_state', payload: { user_id: motamiiUser.id, island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, island_expansion: islandExpansionLevel, player_x: player.position.x, player_y: player.position.y, player_z: player.position.z, player_yaw: player.rotation.y } });
+      const result = await roomChannel.send({ type: 'broadcast', event: 'player_state', payload: { user_id: motamiiUser.id, island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, island_expansion: islandExpansionLevel, group_leader: islandGroupLeader, player_x: player.position.x, player_y: player.position.y, player_z: player.position.z, player_yaw: player.rotation.y } });
       if (result !== 'ok' && result?.status !== 'ok') accountMessageText('Position non synchronisée : vérifie la connexion du salon.');
     }
     function applyRemotePlayerState(data) {
@@ -4602,6 +4640,7 @@
       const lat = Number(data.island_latitude ?? remote.islandLatitude), lon = Number(data.island_longitude ?? remote.islandLongitude);
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
       remote.islandLatitude = lat; remote.islandLongitude = lon;
+      remote.groupLeader = data.group_leader || null;
       if (Number.isFinite(Number(data.island_expansion))) remote.islandExpansion = Math.max(0, Math.min(20, Number(data.island_expansion)));
       const dLat = lat - playerIslandLatitude;
       const dLon = Math.atan2(Math.sin(lon - playerIslandLongitude), Math.cos(lon - playerIslandLongitude));
@@ -9199,8 +9238,17 @@
         longitudeStep += Math.sin(headingRadians) * angularSpeed * dt / safeCosLatitude;
       }
       // Les îles des joueurs du salon ne peuvent pas se traverser.
-      const nextLat = THREE.MathUtils.clamp(playerIslandLatitude + latitudeStep, -1.42, 1.42);
-      const nextLon = playerIslandLongitude + longitudeStep;
+      let nextLat = THREE.MathUtils.clamp(playerIslandLatitude + latitudeStep, -1.42, 1.42);
+      let nextLon = playerIslandLongitude + longitudeStep;
+      if (islandGroupLeader && islandGroupOffset) {
+        const leader = remotePlayers.get(islandGroupLeader);
+        if (leader && Number.isFinite(leader.islandLatitude) && Number.isFinite(leader.islandLongitude)) {
+          nextLat = THREE.MathUtils.clamp(leader.islandLatitude + islandGroupOffset.lat, -1.42, 1.42);
+          nextLon = leader.islandLongitude + islandGroupOffset.lon;
+        } else {
+          clearIslandGroup(); publishPlayerPresence().catch(() => {});
+        }
+      }
       let blockedByIsland = false;
       if (roomChannelSubscribed && activeRoom) {
         const angularDistance = (lat, lon, otherLat, otherLon) => {
@@ -9208,7 +9256,8 @@
           return Math.hypot(lat - otherLat, dl * Math.cos((lat + otherLat) / 2));
         };
         const ownRadius = Math.hypot(7 + islandExpansionLevel * 2.4, 6 + islandExpansionLevel * 2.4) * WORLD_KM_SCALE / PLANET_RADIUS;
-        for (const remote of remotePlayers.values()) {
+        for (const [remoteId, remote] of remotePlayers) {
+          if (islandGroupLeader || remote.groupLeader === motamiiUser?.id) continue;
           const lat = remote.islandLatitude, lon = remote.islandLongitude;
           if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
           const before = angularDistance(playerIslandLatitude, playerIslandLongitude, lat, lon);
@@ -9227,7 +9276,8 @@
       }
       playerIslandLongitude = playerIslandLongitude % (Math.PI * 2);
       if (playerIslandLongitude < 0) playerIslandLongitude += Math.PI * 2;
-      if (!blockedByIsland && islandNavigationActive && islandThrottle > 0) {
+      if (islandGroupLeader) islandNavStatus.textContent = 'Île attachée : navigation pilotée par le responsable.';
+      if (!islandGroupLeader && !blockedByIsland && islandNavigationActive && islandThrottle > 0) {
         islandNavStatus.textContent = 'En navigation · cap ' + islandHeadingDegrees + '° · voile ' + (islandThrottle*100).toFixed(0) + ' % · vent ' + Math.round(liveIslandWind?.speedKmh || 0) + ' km/h · ' + (routeMode === 'follow' ? 'courant favorable' : 'courant traversé') + '.';
       }
       updatePlayerIslandSurface(islandBob);
