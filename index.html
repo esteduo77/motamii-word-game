@@ -1754,7 +1754,22 @@
         const result = await roomChannel.send({type:'broadcast',event:'co_build_invite',payload:{from_id:motamiiUser.id,to_id:selectedRoomPlayer.user_id,from_name:motamiiUser.user_metadata?.nickname || 'Joueur Motamii'}});
         accountMessageText(result === 'ok' || result?.status === 'ok' ? 'Proposition envoyée.' : 'Proposition non envoyée : vérifie la connexion.');
       });
-      actions.append(message,friend,blockPlayer,coBuild);
+      const attachRequest = document.createElement('button');
+      attachRequest.type = 'button'; attachRequest.textContent = '⚓ Proposer d’attacher les îles';
+      attachRequest.addEventListener('click', async () => {
+        if (!selectedRoomPlayer || !motamiiUser || !roomChannelSubscribed) return;
+        const remote = remotePlayers.get(selectedRoomPlayer.user_id);
+        if (!remote || !Number.isFinite(remote.islandLatitude) || !Number.isFinite(remote.islandLongitude)) {
+          accountMessageText('Position de cette île indisponible.'); return;
+        }
+        const dl = Math.atan2(Math.sin(remote.islandLongitude - playerIslandLongitude), Math.cos(remote.islandLongitude - playerIslandLongitude));
+        const distance = Math.hypot(remote.islandLatitude - playerIslandLatitude, dl * Math.cos(playerIslandLatitude));
+        const radius = (Math.hypot(7 + islandExpansionLevel * 2.4, 6 + islandExpansionLevel * 2.4) + Math.hypot(7 + (remote.islandExpansion || 0) * 2.4, 6 + (remote.islandExpansion || 0) * 2.4)) * WORLD_KM_SCALE / PLANET_RADIUS;
+        if (distance > radius * 1.2) { accountMessageText('Rapproche les îles avant de proposer un attachement.'); return; }
+        const result = await roomChannel.send({type:'broadcast',event:'island_attach_invite',payload:{from_id:motamiiUser.id,to_id:selectedRoomPlayer.user_id,from_name:motamiiUser.user_metadata?.nickname || 'Joueur Motamii'}});
+        accountMessageText(result === 'ok' || result?.status === 'ok' ? 'Proposition d’attachement envoyée.' : 'Envoi impossible.');
+      });
+      actions.append(message,friend,blockPlayer,coBuild,attachRequest);
       card.appendChild(actions);
     }
     function renderRoomPresence() {
@@ -1842,6 +1857,17 @@
       roomChannel.on('broadcast', { event: 'friend_reply' }, message => {
         const p = message.payload;
         if (p?.to_id === motamiiUser?.id) { chatStatus.textContent = p.accepted ? 'Votre demande d’ami a été acceptée.' : 'Demande d’ami refusée.'; refreshChatFriends(); }
+      });
+      roomChannel.on('broadcast', { event: 'island_attach_invite' }, message => {
+        const p = message.payload;
+        if (!p || p.to_id !== motamiiUser?.id || p.from_id === motamiiUser.id) return;
+        const accepted = confirm((p.from_name || 'Un joueur') + ' propose d’attacher vos îles. Accepter ?');
+        roomChannel.send({type:'broadcast',event:'island_attach_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,accepted}});
+        accountMessageText(accepted ? 'Proposition acceptée.' : 'Proposition refusée.');
+      });
+      roomChannel.on('broadcast', { event: 'island_attach_reply' }, message => {
+        const p = message.payload;
+        if (p?.to_id === motamiiUser?.id) accountMessageText(p.accepted ? 'Proposition acceptée par le joueur.' : 'Proposition refusée par le joueur.');
       });
       roomChannel.on('broadcast', { event: 'co_build_invite' }, message => {
         const p = message.payload;
