@@ -1533,6 +1533,7 @@
       item.userData.craftedDisplay = material;
       return item;
     }
+    const attachedMachineParts = new Set(["conveyor","pump","tank","workshop","printer","composter","greenhouse","seeder","harvester","fertilizer","sawmill","brickworks","furnace","chest"]);
     const attachedElectricalParts = new Set(["wire","switch","lamp","fan","solar","wind","battery"]);
     function placeAttachedElectricalPart(selectedMaterial,x,z) {
       if (selectedMaterial === 'wire') {
@@ -1648,6 +1649,251 @@
         battery.userData.playerPlaced = true; battery.userData.buildingPart = 'battery';
         placedBlocks.push(battery);
         buildStatus.textContent = 'Batterie posée ! Relie-la à un panneau ou une éolienne pour la charger.';
+      }
+      else return false;
+      return true;
+    }
+    function placeAttachedMachinePart(selectedMaterial,x,z) {
+      if (selectedMaterial === 'conveyor') {
+        const belt = new THREE.Group();
+        belt.position.set(x, .2, z);
+        island.add(belt);
+        block(belt, 0, .13, 0, 1.30, .26, .62, channelStone);
+        block(belt, 0, .285, 0, 1.18, .045, .48, beltRubber, false);
+        const slats = [];
+        for (let slatIndex = 0; slatIndex < 6; slatIndex++) {
+          const slat = block(belt, -.50 + slatIndex * .20, .313, 0, .035, .018, .44, beltStripe, false);
+          slats.push(slat);
+        }
+        belt.userData.playerPlaced = true;
+        belt.userData.conveyor = true;
+        belt.userData.slats = slats;
+        belt.userData.cargo = [];
+        belt.userData.paused = false;
+        belt.userData.speed = 1;
+        // Six voyants indiquent le remplissage du tapis (un voyant par emplacement).
+        const cargoIndicators = [];
+        for (let indicatorIndex = 0; indicatorIndex < 6; indicatorIndex++) {
+          const indicatorMaterial = new THREE.MeshStandardMaterial({
+            color: 0x64727a, emissive: 0x101820, roughness: .5
+          });
+          const indicator = block(belt, -.35 + indicatorIndex * .14, .405, .365, .075, .075, .045, indicatorMaterial, false);
+          cargoIndicators.push(indicator);
+        }
+        belt.userData.cargoIndicators = cargoIndicators;
+        // Trémie d’entrée à gauche et bac de sortie à droite.
+        block(belt, -.68, .40, 0, .22, .32, .62, tankMetal);
+        block(belt, .68, .40, 0, .22, .32, .62, concrete);
+        block(belt, -.68, .58, 0, .12, .035, .40, tomatoRed, false);
+        block(belt, .68, .58, 0, .12, .035, .40, cropGreen, false);
+        placedBlocks.push(belt);
+        buildStatus.textContent = 'Tapis posé : entrée rouge à gauche, sortie verte à droite. Choisis-le pour envoyer des ressources.';
+      }
+      else if (selectedMaterial === 'pump') {
+        const pump = new THREE.Group();
+        pump.position.set(x, .2, z);
+        island.add(pump);
+        block(pump, 0, .22, 0, .62, .44, .54, pumpBlue);
+        block(pump, 0, .50, 0, .30, .12, .30, tankMetal);
+        block(pump, .34, .48, 0, .28, .12, .12, pipeMetal);
+        const handle = block(pump, -.22, .58, 0, .10, .36, .10, tankMetal);
+        handle.rotation.z = -.35;
+        pump.userData.playerPlaced = true;
+        pump.userData.waterPump = true;
+        pump.userData.active = false;
+        placedBlocks.push(pump);
+        buildStatus.textContent = 'Pompe posée ! Place-la près d’un courant d’eau pour l’activer.';
+      }
+      else if (selectedMaterial === 'tank') {
+        const tank = new THREE.Group();
+        tank.position.set(x, .2, z);
+        island.add(tank);
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .86, 8), tankMetal);
+        body.position.y = .53;
+        body.castShadow = true;
+        tank.add(body);
+        block(tank, 0, .98, 0, .28, .10, .28, pipeMetal);
+        block(tank, 0, .28, 0, .76, .12, .76, channelStone);
+        const waterGauge = new THREE.Mesh(
+          new THREE.CylinderGeometry(.285, .285, .01, 8),
+          pipeWaterMaterial
+        );
+        waterGauge.position.y = .12;
+        tank.add(waterGauge);
+        waterGauge.userData.runtimeRole = 'waterGauge';
+        tank.userData.waterGauge = waterGauge;
+        tank.userData.playerPlaced = true;
+        tank.userData.waterTank = true;
+        tank.userData.capacity = 10;
+        tank.userData.storedWater = 0;
+        placedBlocks.push(tank);
+        buildStatus.textContent = 'Réservoir posé ! Il pourra stocker l’eau lorsque le réseau sera relié.';
+      }
+      else if (selectedMaterial === 'workshop') {
+        const workshop = new THREE.Group(); workshop.position.set(x, .2, z); island.add(workshop);
+        block(workshop, 0, .28, 0, .82, .56, .72, tankMetal);
+        block(workshop, 0, .60, 0, .68, .12, .58, wood);
+        block(workshop, 0, .43, .38, .32, .22, .04, dark, false);
+        block(workshop, -.24, .73, -.18, .16, .14, .16, tomatoRed);
+        block(workshop, .24, .73, -.18, .16, .14, .16, turbineHub);
+        const statusLight = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 8), new THREE.MeshStandardMaterial({ color: 0x52616a, emissive: 0x000000 }));
+        statusLight.position.set(0, .78, .38); statusLight.userData.runtimeRole = 'workshopLight'; workshop.add(statusLight);
+        workshop.userData.electricWorkshop = true; workshop.userData.workshopTimer = 0; workshop.userData.inputWood = 0;
+        workshop.userData.workshopLight = statusLight;
+        workshop.userData.playerPlaced = true; workshop.userData.buildingPart = 'workshop';
+        placedBlocks.push(workshop);
+        buildStatus.textContent = 'Atelier automatique posé ! Relie-le au courant et garde au moins 3 bois dans ton inventaire : il fabriquera des tables.';
+      }
+      else if (selectedMaterial === 'printer') {
+        const printer=new THREE.Group(); printer.position.set(x,.2,z); island.add(printer);
+        block(printer,0,.32,0,.92,.64,.78,concrete); block(printer,0,.68,0,.70,.08,.60,tankMetal); block(printer,0,.83,0,.24,.22,.24,dark); block(printer,0,.98,0,.12,.10,.12,tomatoRed); block(printer,0,.54,.405,.48,.22,.025,beltRubber,false);
+        const lamp=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),new THREE.MeshStandardMaterial({color:0x55dd88,emissive:0x155533}));lamp.position.set(0,.84,.42);printer.add(lamp);
+        printer.userData.printer=true;printer.userData.playerPlaced=true;printer.userData.buildingPart='printer';printer.userData.printerLamp=lamp;placedBlocks.push(printer);
+        buildStatus.textContent='Imprimante posée ! Place-la à moins de 2,4 m d’un tapis roulant. Choisis un motif ou importe une image : chaque objet sera imprimé automatiquement.';
+      }
+      else if (selectedMaterial === 'composter') {
+        const machine = new THREE.Group(); machine.position.set(x, .2, z); island.add(machine);
+        block(machine, 0, .34, 0, .92, .68, .82, soil);
+        block(machine, 0, .76, 0, .72, .18, .66, leaf2);
+        const drum = new THREE.Group(); drum.position.set(0, .78, .08); machine.add(drum);
+        block(drum, 0, 0, 0, .42, .32, .42, leaf2);
+        for (let i=0;i<4;i++) block(drum, 0, .20, 0, .08, .42, .08, tankMetal).rotation.y = i*Math.PI/2;
+        const light = new THREE.Mesh(new THREE.SphereGeometry(.07,8,8),new THREE.MeshStandardMaterial({color:0x52616a,emissive:0x000000}));
+        light.position.set(0,.92,.42); machine.add(light);
+        machine.userData.productionMachine = true; machine.userData.machineKind = 'composter';
+        machine.userData.inputType = 'crop'; machine.userData.inputCount = 0;
+        machine.userData.outputType = 'fertilizer'; machine.userData.machineTimer = 0;
+        drum.userData.runtimeRole = 'machineRotor'; light.userData.runtimeRole = 'workshopLight';
+        machine.userData.machineRotor = drum; machine.userData.workshopLight = light;
+        machine.userData.playerPlaced = true; machine.userData.buildingPart = 'composter';
+        placedBlocks.push(machine);
+        buildStatus.textContent = 'Composteur posé ! Relie-le au courant et configure un tapis d’entrée : il transforme 2 récoltes en 1 engrais.';
+      }
+      else if (selectedMaterial === 'greenhouse') {
+        const greenhouse = new THREE.Group(); greenhouse.position.set(x, .2, z); island.add(greenhouse);
+        // Structure vitrée ouverte sur le dessus pour laisser voir les cultures.
+        block(greenhouse, 0, .08, 0, 3.05, .16, 3.05, soil);
+        for (const side of [-1, 1]) {
+          const wall = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.65, .055), clearPipeMaterial);
+          wall.position.set(0, .92, side * 1.48); greenhouse.add(wall);
+          const sideWall = new THREE.Mesh(new THREE.BoxGeometry(.055, 1.65, 2.9), clearPipeMaterial);
+          sideWall.position.set(side * 1.48, .92, 0); greenhouse.add(sideWall);
+          block(greenhouse, 0, 1.78, side * 1.48, 3.08, .10, .10, tankMetal);
+          block(greenhouse, side * 1.48, 1.78, 0, .10, .10, 3.08, tankMetal);
+        }
+        for (const [gx,gz] of [[-1.48,-1.48],[1.48,-1.48],[-1.48,1.48],[1.48,1.48]]) {
+          block(greenhouse, gx, .92, gz, .10, 1.85, .10, tankMetal);
+        }
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(3.0, .055, 3.0), clearPipeMaterial);
+        roof.position.set(0, 1.82, 0); greenhouse.add(roof);
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 8), new THREE.MeshStandardMaterial({ color: 0x52616a, emissive: 0x000000 }));
+        lamp.position.set(0, 1.62, 0); greenhouse.add(lamp);
+        greenhouse.userData.farmMachine = 'greenhouse'; greenhouse.userData.farmTimer = 0;
+        greenhouse.userData.workshopLight = lamp; greenhouse.userData.playerPlaced = true;
+        greenhouse.userData.buildingPart = 'greenhouse'; placedBlocks.push(greenhouse);
+        buildStatus.textContent = 'Serre posée ! Relie-la au courant et plante à l’intérieur : elle arrose, fait pousser et récolte automatiquement vers un tapis proche.';
+      }
+      else if (selectedMaterial === 'seeder') {
+        const seeder = new THREE.Group(); seeder.position.set(x, .2, z); island.add(seeder);
+        block(seeder, 0, .48, 0, .92, .58, .78, tankMetal);
+        block(seeder, 0, .88, -.08, .62, .28, .58, wheatGold);
+        block(seeder, 0, .22, .48, .24, .24, .28, soil);
+        for (const side of [-1, 1]) {
+          const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.19, .19, .12, 10), dark);
+          wheel.rotation.z = Math.PI / 2; wheel.position.set(side * .48, .20, .22); seeder.add(wheel);
+        }
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 8), new THREE.MeshStandardMaterial({ color: 0x52616a, emissive: 0x000000 }));
+        lamp.position.set(0, .95, .28); seeder.add(lamp);
+        seeder.userData.farmMachine = 'seeder'; seeder.userData.farmTimer = 0;
+        seeder.userData.workshopLight = lamp; seeder.userData.playerPlaced = true;
+        seeder.userData.buildingPart = 'seeder'; placedBlocks.push(seeder);
+        buildStatus.textContent = 'Semoir posé ! Relie-le au courant et garde des récoltes en stock : il les utilise comme graines pour planter les parcelles labourées proches.';
+      }
+      else if (selectedMaterial === 'harvester' || selectedMaterial === 'fertilizer') {
+        const farmMachine = new THREE.Group(); farmMachine.position.set(x, .2, z); island.add(farmMachine);
+        const isHarvester = selectedMaterial === 'harvester';
+        block(farmMachine, 0, .48, 0, 1.05, .72, .82, isHarvester ? wheatGold : leaf2);
+        block(farmMachine, 0, .90, -.12, .62, .28, .52, tankMetal);
+        block(farmMachine, 0, .56, .48, isHarvester ? 1.25 : .72, .18, .16, isHarvester ? tankMetal : soil);
+        for (const side of [-1, 1]) {
+          for (const zWheel of [-.28, .30]) {
+            const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.20, .20, .13, 10), dark);
+            wheel.rotation.z = Math.PI / 2; wheel.position.set(side * .52, .22, zWheel); farmMachine.add(wheel);
+          }
+        }
+        const statusLamp = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 8), new THREE.MeshStandardMaterial({ color: 0x52616a, emissive: 0x000000 }));
+        statusLamp.position.set(0, 1.08, .24); farmMachine.add(statusLamp);
+        farmMachine.userData.farmMachine = isHarvester ? 'harvester' : 'fertilizer';
+        farmMachine.userData.farmTimer = 0; farmMachine.userData.workshopLight = statusLamp;
+        farmMachine.userData.playerPlaced = true; farmMachine.userData.buildingPart = selectedMaterial;
+        placedBlocks.push(farmMachine);
+        buildStatus.textContent = isHarvester
+          ? 'Moissonneuse posée ! Relie-la au réseau électrique : elle récolte les cultures mûres proches automatiquement.'
+          : 'Épandeur posé ! Relie-le au courant : il accélère la croissance des cultures arrosées proches.';
+      }
+      else if (selectedMaterial === 'sawmill' || selectedMaterial === 'brickworks') {
+        const machine = new THREE.Group(); machine.position.set(x, .2, z); island.add(machine);
+        const isSawmill = selectedMaterial === 'sawmill';
+        block(machine, 0, .30, 0, .88, .60, .76, isSawmill ? wood : concrete);
+        block(machine, 0, .64, 0, .70, .10, .58, tankMetal);
+        block(machine, 0, .43, .40, .34, .20, .04, dark, false);
+        if (isSawmill) {
+          const blade = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .045, 12), pipeMetal);
+          blade.rotation.x = Math.PI / 2; blade.position.set(0, .78, .08); machine.add(blade);
+          machine.userData.machineRotor = blade;
+          block(machine, -.30, .76, -.18, .16, .12, .16, wood);
+          block(machine, .30, .76, -.18, .16, .12, .16, wood);
+        } else {
+          block(machine, -.24, .76, -.16, .22, .18, .22, tomatoRed);
+          block(machine, .24, .76, -.16, .22, .18, .22, concrete);
+          const mixer = new THREE.Group();
+          mixer.position.set(0, .84, .20);
+          machine.add(mixer);
+          block(mixer, 0, 0, 0, .10, .10, .10, turbineHub, false);
+          for (let paddleIndex = 0; paddleIndex < 4; paddleIndex++) {
+            const paddle = block(mixer, 0, .13, 0, .08, .28, .055, tankMetal, false);
+            paddle.rotation.y = paddleIndex * Math.PI / 2;
+          }
+          machine.userData.machineRotor = mixer;
+          block(machine, 0, .78, .20, .40, .12, .30, sand);
+        }
+        const light = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 8), new THREE.MeshStandardMaterial({ color: 0x52616a, emissive: 0x000000 }));
+        light.position.set(0, .82, .40); machine.add(light);
+        machine.userData.productionMachine = true;
+        machine.userData.machineKind = selectedMaterial;
+        machine.userData.inputType = isSawmill ? 'wood' : 'sand';
+        machine.userData.inputCount = 0;
+        machine.userData.outputType = isSawmill ? 'plank' : 'brick';
+        machine.userData.machineTimer = 0;
+        machine.userData.workshopLight = light;
+        machine.userData.playerPlaced = true;
+        machine.userData.buildingPart = selectedMaterial;
+        placedBlocks.push(machine);
+        buildStatus.textContent = (isSawmill ? 'Scierie' : 'Briqueterie') + ' posée ! Relie-la au courant et apporte ' + (isSawmill ? '2 bois' : '2 sables') + ' avec un tapis.';
+      }
+      else if (selectedMaterial === 'furnace') {
+        const furnace = new THREE.Group();
+        furnace.position.set(x, .2, z);
+        island.add(furnace);
+        block(furnace, 0, .38, 0, .62, .72, .62, stone);
+        block(furnace, 0, .27, .317, .3, .28, .035, dark, false);
+        block(furnace, 0, .27, .34, .18, .16, .025, pumpkinOrange, false);
+        furnace.userData.playerPlaced = true; furnace.userData.furnace = true;
+        placedBlocks.push(furnace);
+        buildStatus.textContent = 'Four posé ! Récupère du sable, puis utilise « Fondre sable ».';
+      }
+      else if (selectedMaterial === 'chest') {
+        const chest = new THREE.Group();
+        chest.position.set(x, .2, z);
+        island.add(chest);
+        block(chest, 0, .28, 0, .58, .48, .48, wood);
+        block(chest, 0, .54, 0, .62, .12, .52, concrete);
+        block(chest, 0, .3, .255, .1, .14, .035, wheatGold);
+        chest.userData.playerPlaced = true;
+        chest.userData.chest = true;
+        chest.userData.storage = { wheat: 0, tomato: 0, pumpkin: 0, sugarcane: 0, carrot: 0, wood: 0, sand: 0, glass: 0, plank: 0, brick: 0, table: 0 };
+        placedBlocks.push(chest);
+        buildStatus.textContent = 'Coffre posé ! Choisis « Déposer » puis touche-le.';
       }
       else return false;
       return true;
@@ -2116,12 +2362,17 @@
         const reply = async accepted => roomChannel?.send({type:'broadcast',event:'attached_place_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,request_id:p.request_id,accepted}});
         const {x,z,y,material} = p;
         const width = 7 + islandExpansionLevel * 2.4, depth = 6 + islandExpansionLevel * 2.4;
+        const isMachine = attachedMachineParts.has(material);
         const isElectrical = attachedElectricalParts.has(material);
-        const isPart = isElectrical || Object.prototype.hasOwnProperty.call(attachedPartCosts, material);
+        const isPart = isMachine || isElectrical || Object.prototype.hasOwnProperty.call(attachedPartCosts, material);
         if ((!isPart && !Object.prototype.hasOwnProperty.call(buildMaterials, material)) || (isPart && Math.abs(y-.2)>.001) || ![x,z,y].every(Number.isFinite) || Math.abs(x)>width || Math.abs(z)>depth || y<(isPart ? .19 : .49) || y>8 || Math.abs(x/.65-Math.round(x/.65))>.001 || Math.abs(z/.65-Math.round(z/.65))>.001) { await reply(false); return; }
         if (placedBlocks.some(o => Math.abs(o.position.x-x)<.24 && Math.abs(o.position.z-z)<.24 && Math.abs(o.position.y-(isPart ? .2 : y))<.30)) { await reply(false); return; }
         const accepted = confirm((coBuildPartners.get(p.from_id) || 'Un joueur') + ' veut poser un bloc (' + material + ') sur ton île. Accepter ?');
         if (accepted) {
+          if (isMachine) {
+            if (!placeAttachedMachinePart(material,x,z)) { await reply(false); return; }
+            saveProgress(); scheduleRoomWorldSync(); await reply(true); return;
+          }
           if (isElectrical) {
             if (!placeAttachedElectricalPart(material,x,z)) { await reply(false); return; }
             saveProgress(); scheduleRoomWorldSync(); await reply(true); return;
@@ -7880,7 +8131,7 @@
           const [owner, group] = entry;
           const furniture = placeMode && ['table','bed','chair'].includes(selectedCraftedItem);
           const remoteMaterial = furniture ? selectedCraftedItem : selectedMaterial;
-          const electrical = attachedElectricalParts.has(remoteMaterial);
+          const electrical = attachedElectricalParts.has(remoteMaterial) || attachedMachineParts.has(remoteMaterial);
           const partCost = Object.prototype.hasOwnProperty.call(attachedPartCosts,remoteMaterial) ? attachedPartCosts[remoteMaterial] : null;
           if (!coBuildPartners.has(owner) || (!electrical && !partCost && !Object.prototype.hasOwnProperty.call(buildMaterials,selectedMaterial)) || (!furniture && (placeMode || !buildMode))) {
             buildStatus.textContent = 'Invite le propriétaire à construire ensemble pour poser un bloc.'; return;
