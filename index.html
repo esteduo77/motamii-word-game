@@ -5357,7 +5357,7 @@
       return roomChannel.track({ user_id: motamiiUser.id, nickname: motamiiUser.user_metadata?.nickname || 'Joueur Motamii', island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, island_expansion: islandExpansionLevel, group_leader: islandGroupLeader, avatar_style:avatarStyle, online_at: new Date().toISOString() });
     }
     function makePersistentIslandSnapshot() {
-      return { version: 1, world: makeRoomWorldSnapshot(), inventory: { ...inventory }, crafted: { ...crafted }, energy, sleepHours, sleepPercent, sleepDayKey, player: { x: player.position.x, y: player.position.y, z: player.position.z }, savedAt: new Date().toISOString() };
+      return { version: 1, sharedTransfers: { chestRequests: [...pendingAttachedChestRequests], deposits: [...pendingChestDeposits], smelts: [...pendingSharedSmelts], machineInputs: [...pendingMachineInputs], machineOutputs: [...pendingMachineOutputs], replies: [...transferReplies], outbox: [...transferOutbox] }, world: makeRoomWorldSnapshot(), inventory: { ...inventory }, crafted: { ...crafted }, energy, sleepHours, sleepPercent, sleepDayKey, player: { x: player.position.x, y: player.position.y, z: player.position.z }, savedAt: new Date().toISOString() };
     }
     async function loadPersistentPlayerIsland() {
       if (!activeRoom || !motamiiUser) return;
@@ -5366,6 +5366,22 @@
       if (!data) { personalIslandWorldSnapshot = makeRoomWorldSnapshot(); await savePersistentPlayerIsland(); return; }
       const snapshot = data.island_snapshot;
       if (snapshot?.version === 1) {
+        // Restore the transfer state from the same cloud snapshot as the inventory.
+        // Older snapshots without a journal retain the local pending requests.
+        if (snapshot.sharedTransfers && typeof snapshot.sharedTransfers === 'object') {
+          const t = snapshot.sharedTransfers;
+          for (const [map, entries] of [
+            [pendingAttachedChestRequests, t.chestRequests], [pendingChestDeposits, t.deposits],
+            [pendingSharedSmelts, t.smelts], [pendingMachineInputs, t.machineInputs],
+            [pendingMachineOutputs, t.machineOutputs], [transferReplies, t.replies],
+            [transferOutbox, t.outbox]
+          ]) {
+            map.clear();
+            if (Array.isArray(entries)) for (const entry of entries) {
+              if (Array.isArray(entry) && entry.length === 2 && typeof entry[0] === 'string') map.set(entry[0], entry[1]);
+            }
+          }
+        }
         if (snapshot.world?.version === 1 && Array.isArray(snapshot.world.placedObjects)) personalIslandWorldSnapshot = snapshot.world;
         if (snapshot.world) applyRemoteWorldSnapshot(snapshot.world);
         if (snapshot.inventory) for (const key of Object.keys(inventory)) inventory[key] = Math.max(0, Math.floor(Number(snapshot.inventory[key]) || 0));
