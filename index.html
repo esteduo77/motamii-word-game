@@ -1519,6 +1519,7 @@
     function sendTransferReply(event, payload) {
       const key = transferReplyKey(event, payload.to_id, payload.request_id);
       transferReplies.set(key, {event, payload, time: Date.now()});
+      saveProgress();
       return roomChannel?.send({type:'broadcast', event, payload});
     }
     function replayTransferReply(event, request) {
@@ -7086,6 +7087,14 @@
       try {
         const snapshot = {
           version: 1,
+          sharedTransfers: {
+            chestRequests: [...pendingAttachedChestRequests],
+            deposits: [...pendingChestDeposits],
+            smelts: [...pendingSharedSmelts],
+            machineInputs: [...pendingMachineInputs],
+            machineOutputs: [...pendingMachineOutputs],
+            replies: [...transferReplies]
+          },
           inventory: { ...inventory },
           crafted: { ...crafted },
           energy,
@@ -7109,6 +7118,23 @@
         if (!raw) return false;
         const snapshot = JSON.parse(raw);
         if (!snapshot || snapshot.version !== 1) return false;
+        // Les demandes sans réponse restent en attente : ne pas rembourser
+        // automatiquement une opération qui a peut-être déjà été acceptée.
+        const transfers = snapshot.sharedTransfers;
+        if (transfers && typeof transfers === 'object') {
+          for (const [map, entries] of [
+            [pendingAttachedChestRequests, transfers.chestRequests],
+            [pendingChestDeposits, transfers.deposits],
+            [pendingSharedSmelts, transfers.smelts],
+            [pendingMachineInputs, transfers.machineInputs],
+            [pendingMachineOutputs, transfers.machineOutputs],
+            [transferReplies, transfers.replies]
+          ]) {
+            if (Array.isArray(entries)) for (const entry of entries) {
+              if (Array.isArray(entry) && entry.length === 2 && typeof entry[0] === 'string') map.set(entry[0], entry[1]);
+            }
+          }
+        }
         for (const key of Object.keys(inventory)) inventory[key] = Math.max(0, Math.floor(Number(snapshot.inventory?.[key]) || 0));
         for (const key of Object.keys(crafted)) crafted[key] = Math.max(0, Math.floor(Number(snapshot.crafted?.[key]) || 0));
         energy = THREE.MathUtils.clamp(Number(snapshot.energy) || 0, 0, 100);
@@ -10971,6 +10997,9 @@
     saveProgress();
     updateInventory();
     updateEnergy();
+    if ([pendingAttachedChestRequests,pendingChestDeposits,pendingSharedSmelts,pendingMachineInputs,pendingMachineOutputs].some(m => m.size > 0)) {
+      buildStatus.textContent = 'Des transferts précédents sont encore en attente. Vérifie leur résultat avec le propriétaire avant de recommencer.';
+    }
     if (progressRestored) buildStatus.textContent = 'Progression restaurée : constructions, cultures, batteries, réservoirs, contenu des coffres, tapis et associations machines-convoyeurs retrouvés.';
     setInterval(saveProgress, 8000);
     addEventListener('pagehide', saveProgress);
