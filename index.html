@@ -736,6 +736,7 @@
     let roomWorldRevision = 0;
     let applyingRemoteWorld = false;
     const remotePlayers = new Map();
+    const remoteIslandBuilds = new Map();
     let player = null;
     let resolvePlayerReady;
     const playerReady = new Promise(resolve => { resolvePlayerReady = resolve; });
@@ -1847,12 +1848,10 @@
         config: { private: true, presence: { key: motamiiUser.id } }
       });
       roomChannel.on('presence', { event: 'sync' }, renderRoomPresence);
-      roomChannel.on('broadcast', { event: 'world_snapshot' }, message => {
-        const revision = Number(message.payload?.revision || 0);
-        if (revision > roomWorldRevision) {
-          roomWorldRevision = revision;
-          if (message.payload?.sender_id !== motamiiUser.id) applyRemoteWorldSnapshot(message.payload?.snapshot);
-        }
+      roomChannel.on('broadcast', { event: 'island_build_snapshot' }, message => {
+        const p = message.payload;
+        if (!p?.user_id || p.user_id === motamiiUser?.id || !remotePlayers.has(p.user_id)) return;
+        if (p.world?.version === 1 && Array.isArray(p.world.placedObjects)) remoteIslandBuilds.set(p.user_id, p.world);
       });
       roomChannel.on('broadcast', { event: 'player_state' }, message => applyRemotePlayerState(message.payload));
       roomChannel.on('postgres_changes', { event:'INSERT', schema:'public', table:'motamii_chat_messages', filter:'room_id=eq.' + room.room_id }, change => {
@@ -1927,7 +1926,6 @@
         const accepted = confirm((p.from_name || 'Un joueur') + ' te propose de construire ensemble dans ce salon. Accepter ?');
         if (accepted) {
           coBuildPartners.set(p.from_id, p.from_name || 'Joueur Motamii');
-          await loadRoomWorld();
         }
         await roomChannel?.send({type:'broadcast',event:'co_build_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,accepted,from_name:motamiiUser.user_metadata?.nickname || 'Joueur Motamii'}});
         renderCoBuildStatus();
@@ -1939,7 +1937,6 @@
         if (p.accepted) {
           coBuildPartners.set(p.from_id, p.from_name || 'Joueur Motamii');
           renderCoBuildStatus();
-          await loadRoomWorld();
         }
         accountMessageText((p.from_name || 'Le joueur') + (p.accepted ? ' a accepté de construire avec toi.' : ' a refusé la proposition.'));
       });
@@ -1951,7 +1948,7 @@
           else accountMessageText('Salon connecté : les personnages se synchronisent entre les joueurs.');
           await playerReady;
           await loadPersistentPlayerIsland();
-          await loadRoomWorld();
+          await syncOwnIslandBuild();
           await updateWorldIslandLastSeen();
           await loadWorldIslandDirectory();
           await refreshChatFriends();
@@ -1997,12 +1994,12 @@
       try {
         // Flush the debounce timer and wait until the newest shared build is persisted.
         clearTimeout(worldSyncTimer);
-        if (roomWorldPublishPending || roomWorldPublishPromise) await publishRoomWorld();
+        await syncOwnIslandBuild();
         await savePersistentPlayerIsland();
         const { error } = await supabase.rpc('motamii_leave_game_room', { p_room_id: activeRoom.room_id });
         if (error) throw error;
         if (roomChannel) await supabase.removeChannel(roomChannel);
-        if (personalIslandWorldSnapshot) applyRemoteWorldSnapshot(personalIslandWorldSnapshot);
+        remoteIslandBuilds.clear();
         roomChannel = null; roomChannelSubscribed = false; activeRoom = null; clearRemotePlayers(); roomPresence.hidden = true;
         accountMessageText('Tu as quitté le salon. Ton île personnelle a été restaurée.');
       } catch (error) { accountMessageText(error.message || 'Impossible de quitter le salon.'); }
@@ -4580,6 +4577,7 @@
         }
       }
       for (const [userId, remote] of remotePlayers) if (!seen.has(userId)) {
+        remoteIslandBuilds.delete(userId);
         if (remote.avatar.parent) remote.avatar.parent.remove(remote.avatar);
         remotePlayers.delete(userId);
       }
@@ -4634,7 +4632,8 @@
             const userId = motamiiUser.id;
             const roomId = activeRoom.room_id;
             const snapshot = makePersistentIslandSnapshot();
-            if (personalIslandWorldSnapshot) snapshot.world = personalIslandWorldSnapshot;
+            // Chaque joueur sauvegarde sa propre île, jamais le monde d’un autre joueur.
+            personalIslandWorldSnapshot = snapshot.world;
             const { error } = await supabase.from('motamii_player_islands').upsert({
               user_id: userId,
               room_id: roomId,
@@ -4741,9 +4740,15 @@
       return roomWorldPublishPromise;
     }
     function scheduleRoomWorldSync() {
-      if (!roomChannelSubscribed || applyingRemoteWorld) return;
+      if (!roomChannelSubscribed || applyingRemoteWorld || isVisitingWorldIsland) return;
       clearTimeout(worldSyncTimer);
-      worldSyncTimer = setTimeout(() => publishRoomWorld().catch(() => {}), 650);
+      worldSyncTimer = setTimeout(() => syncOwnIslandBuild().catch(() => {}), 650);
+    }
+    async function syncOwnIslandBuild() {
+      if (!activeRoom || !motamiiUser || !roomChannelSubscribed || isVisitingWorldIsland) return;
+      await savePersistentPlayerIsland();
+      if (!roomChannel || !roomChannelSubscribed) return;
+      await roomChannel.send({type:'broadcast',event:'island_build_snapshot',payload:{user_id:motamiiUser.id,world:makeRoomWorldSnapshot()}});
     }
     async function loadRoomWorld() {
       if (!activeRoom || !motamiiUser) return;
