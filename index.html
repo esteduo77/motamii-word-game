@@ -9037,7 +9037,7 @@
       playerCollisionBox.max.set(collisionWorldPosition.x + .29, collisionWorldPosition.y + .88, collisionWorldPosition.z + .25);
       const obstacles = isVisitingWorldIsland && visitIslandBuildGroup
         ? visitIslandBuildGroup.children
-        : placedBlocks;
+        : [...placedBlocks, ...[...attachedIslandVisuals.values()].filter(g => g.visible).flatMap(g => g.children.slice(3))];
       for (const obstacle of obstacles) {
         if (!obstacle || obstacle === player || !obstacle.visible) continue;
         obstacleCollisionBox.setFromObject(obstacle);
@@ -9251,10 +9251,23 @@
       // Résolution axe par axe : le personnage bute contre les blocs tout en pouvant glisser le long d'un mur.
       const playerHalfWidth = 6.7 + islandExpansionLevel * 2.4;
       const playerHalfDepth = 5.7 + islandExpansionLevel * 2.4;
-      const nextX = THREE.MathUtils.clamp(player.position.x + dx, -playerHalfWidth, playerHalfWidth);
-      const nextZ = THREE.MathUtils.clamp(player.position.z + dz, -playerHalfDepth, playerHalfDepth);
-      if (canPlayerOccupyPosition(nextX, player.position.z)) player.position.x = nextX;
-      if (canPlayerOccupyPosition(player.position.x, nextZ)) player.position.z = nextZ;
+      // Le sol praticable est l'union des îles réellement attachées.
+      function onConnectedGround(x, z) {
+        if (Math.abs(x) <= playerHalfWidth && Math.abs(z) <= playerHalfDepth) return true;
+        if (spaceView || isVisitingWorldIsland) return false;
+        for (const [id, group] of attachedIslandVisuals) {
+          const snap = remoteIslandBuilds.get(id);
+          if (!snap || !group.visible) continue;
+          const e = Math.max(0, Math.min(20, Number(snap.islandExpansionLevel) || 0));
+          if (Math.abs(x - group.position.x) <= 6.7 + e * 2.4 &&
+              Math.abs(z - group.position.z) <= 5.7 + e * 2.4) return true;
+        }
+        return false;
+      }
+      const nextX = player.position.x + dx;
+      const nextZ = player.position.z + dz;
+      if (onConnectedGround(nextX, player.position.z) && canPlayerOccupyPosition(nextX, player.position.z)) player.position.x = nextX;
+      if (onConnectedGround(player.position.x, nextZ) && canPlayerOccupyPosition(player.position.x, nextZ)) player.position.z = nextZ;
       if (Math.abs(forward) + Math.abs(side) > .08) {
         player.rotation.y = Math.atan2(dx, dz);
         if (!isVisitingWorldIsland) {
