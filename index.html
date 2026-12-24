@@ -8954,7 +8954,7 @@
         const a=animal.userData;if(!a?.islandAnimal)continue;
         a.hunger=Math.max(0,(a.hunger??100)-dt*.012);
         // Tous les animaux terrestres restent sur la plate-forme, même après agrandissement.
-        const landX=7.1+islandExpansionLevel*2.4, landZ=6.1+islandExpansionLevel*2.4;
+        const landX=6.45+islandExpansionLevel*2.4, landZ=5.45+islandExpansionLevel*2.4;
         animal.position.x=THREE.MathUtils.clamp(animal.position.x,-landX,landX);
         animal.position.z=THREE.MathUtils.clamp(animal.position.z,-landZ,landZ);
         if(a.wanderTarget){
@@ -8962,6 +8962,7 @@
           a.wanderTarget.z=THREE.MathUtils.clamp(a.wanderTarget.z,-landZ,landZ);
         }
         // Les herbivores broutent ; les oiseaux picorent sur la terre ferme.
+        if(a.behavior==='seekFood' && dist<.2){ a.behavior='graze'; a.behaviorTimer=3+Math.random()*4; }
         if(a.behavior==='graze') a.hunger=Math.min(100,a.hunger+dt*(a.animalSpecies==='sheep'?.22:.14));
         if(a.animalSpecies==='sheep'){
           if((a.woolReadyAt||0)>0 && a.woolReadyAt<=Date.now()){
@@ -8974,7 +8975,7 @@
         let dx=a.wanderTarget.x-animal.position.x,dz=a.wanderTarget.z-animal.position.z,dist=Math.hypot(dx,dz);
         if(a.behaviorTimer<=0||dist<.2){
           const roll=Math.random();
-          a.behavior=a.hunger<72?'graze':roll<.2?'rest':roll<.48?'look':'wander';
+          a.behavior=a.hunger<72?(a.animalSpecies==='sheep'||a.animalSpecies==='deer'?'graze':'seekFood'):roll<.2?'rest':roll<.48?'look':'wander';
           a.behaviorTimer=a.behavior==='rest'?3+Math.random()*7:a.behavior==='look'?1.5+Math.random()*3:a.behavior==='graze'?3+Math.random()*6:2+Math.random()*5;
           const radius=a.animalSpecies==='deer'?6:a.animalSpecies==='rabbit'?4:3.5;
           // Les cibles sont limitées à la terre ferme.
@@ -8991,7 +8992,7 @@
           const look=a.behavior==='look'?Math.sin(a.grazePhase*1.7)*.42:Math.sin(a.grazePhase*.7)*.08;
           a.headPivot.rotation.y+=(look-a.headPivot.rotation.y)*Math.min(1,dt*2);
         }
-        if(a.behavior==='wander'&&dist>.18){
+        if((a.behavior==='wander'||a.behavior==='seekFood')&&dist>.18){
           const speed=a.animalSpecies==='deer'?1.0:a.animalSpecies==='rabbit'? .72:a.animalSpecies==='chicken'? .34:a.animalSpecies==='duck'? .3:.38;
           const step=Math.min(dist,speed*dt);animal.position.x=THREE.MathUtils.clamp(animal.position.x+dx/dist*step,-landX,landX);animal.position.z=THREE.MathUtils.clamp(animal.position.z+dz/dist*step,-landZ,landZ);
           const heading=Math.atan2(dx,dz);let turn=heading-animal.rotation.y;turn=Math.atan2(Math.sin(turn),Math.cos(turn));animal.rotation.y+=turn*Math.min(1,dt*2.8);
