@@ -8981,6 +8981,13 @@
           // Les cibles sont limitées à la terre ferme.
           
           a.wanderTarget={x:THREE.MathUtils.clamp(animal.position.x+(Math.random()-.5)*radius*2,-landX,landX),z:THREE.MathUtils.clamp(animal.position.z+(Math.random()-.5)*radius*2,-landZ,landZ)};
+          if(a.behavior==='seekFood'){
+            const favorites=animalFavoriteFoods[a.animalSpecies]||[];
+            const nearby=placedBlocks.filter(o=>o.userData?.crop && o.userData.growth>=1 && favorites.includes(o.userData.cropType) && Math.abs(o.position.x)<landX && Math.abs(o.position.z)<landZ)
+              .sort((u,v)=>Math.hypot(u.position.x-animal.position.x,u.position.z-animal.position.z)-Math.hypot(v.position.x-animal.position.x,v.position.z-animal.position.z));
+            if(nearby.length) a.wanderTarget={x:nearby[0].position.x,z:nearby[0].position.z};
+            else a.behavior='graze';
+          }
         }
         a.grazePhase=(a.grazePhase||0)+dt;
         // La tête bouge indépendamment du corps : exploration, broutage et picorage.
