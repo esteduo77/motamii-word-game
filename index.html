@@ -1504,6 +1504,17 @@
       }
       return true;
     }
+    const coBuildPartners = new Map();
+    function renderCoBuildStatus() {
+      let el = document.getElementById('coBuildStatus');
+      if (!el) {
+        el = document.createElement('div'); el.id = 'coBuildStatus';
+        el.style.cssText = 'margin-top:8px;font-size:13px;';
+        roomPresence.appendChild(el);
+      }
+      el.textContent = coBuildPartners.size ? '🧱 Construction ensemble : ' + [...coBuildPartners.values()].join(' · ') : '';
+      el.hidden = !coBuildPartners.size;
+    }
     let selectedRoomPlayer = null;
     const chatQuickPhrases = {
       hello:'👋 Salut !', thanks:'🙏 Merci !', come:'➡️ Viens par ici !', help:'🧱 Tu peux m’aider ?',
@@ -1795,6 +1806,9 @@
         if (player.user_id) uniquePlayers.set(player.user_id, player);
       });
       const players = [...uniquePlayers.values()];
+      const onlineIds = new Set(players.map(p => p.user_id));
+      for (const id of coBuildPartners.keys()) if (!onlineIds.has(id)) coBuildPartners.delete(id);
+      renderCoBuildStatus();
       const leaderId = getRoomSimulationLeaderId();
       const leader = players.find(p => p.user_id === leaderId);
       const playerNames = players.map(p => (p.nickname || 'Joueur Motamii') + (p.user_id === leaderId ? ' ⚙️' : ''));
@@ -1907,17 +1921,27 @@
           accountMessageText('Le responsable a détaché le groupe.');
         }
       });
-      roomChannel.on('broadcast', { event: 'co_build_invite' }, message => {
+      roomChannel.on('broadcast', { event: 'co_build_invite' }, async message => {
         const p = message.payload;
-        if (p?.to_id === motamiiUser?.id && p.from_id !== motamiiUser.id) {
-          const accepted = confirm((p.from_name || 'Un joueur') + ' te propose de construire ensemble dans ce salon. Accepter ?');
-          accountMessageText(accepted ? 'Invitation acceptée : vous pouvez commencer à construire dans le monde partagé.' : 'Invitation refusée.');
-          if (accepted) roomChannel.send({type:'broadcast',event:'co_build_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,accepted:true,from_name:motamiiUser.user_metadata?.nickname || 'Joueur Motamii'}});
+        if (!p || p.to_id !== motamiiUser?.id || !p.from_id || p.from_id === motamiiUser.id || !remotePlayers.has(p.from_id)) return;
+        const accepted = confirm((p.from_name || 'Un joueur') + ' te propose de construire ensemble dans ce salon. Accepter ?');
+        if (accepted) {
+          coBuildPartners.set(p.from_id, p.from_name || 'Joueur Motamii');
+          await loadRoomWorld();
         }
+        await roomChannel?.send({type:'broadcast',event:'co_build_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,accepted,from_name:motamiiUser.user_metadata?.nickname || 'Joueur Motamii'}});
+        renderCoBuildStatus();
+        accountMessageText(accepted ? 'Invitation acceptée : constructions du salon synchronisées.' : 'Invitation refusée.');
       });
-      roomChannel.on('broadcast', { event: 'co_build_reply' }, message => {
+      roomChannel.on('broadcast', { event: 'co_build_reply' }, async message => {
         const p = message.payload;
-        if (p?.to_id === motamiiUser?.id && p.from_id !== motamiiUser.id) accountMessageText((p.from_name || 'Le joueur') + (p.accepted ? ' a accepté de construire avec toi.' : ' a répondu à ta proposition.'));
+        if (!p || p.to_id !== motamiiUser?.id || !p.from_id || p.from_id === motamiiUser.id) return;
+        if (p.accepted) {
+          coBuildPartners.set(p.from_id, p.from_name || 'Joueur Motamii');
+          renderCoBuildStatus();
+          await publishRoomWorld().catch(() => {});
+        }
+        accountMessageText((p.from_name || 'Le joueur') + (p.accepted ? ' a accepté de construire avec toi.' : ' a refusé la proposition.'));
       });
       roomChannel.subscribe(async status => {
         if (status === 'SUBSCRIBED') {
@@ -4508,6 +4532,8 @@
       return avatar;
     }
     function clearRemotePlayers() {
+      coBuildPartners.clear();
+      renderCoBuildStatus();
       for (const remote of remotePlayers.values()) if (remote.avatar.parent) remote.avatar.parent.remove(remote.avatar);
       remotePlayers.clear();
     }
