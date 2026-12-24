@@ -6554,16 +6554,21 @@
       const bodyColor=species==='chicken'?0xf1e4c5:species==='rabbit'?0xb98a62:species==='sheep'?0xe8e2d5:species==='duck'?0xe6c34e:0x9a7048;
       const bodyLength=species==='deer'?.95:.78;
       addEcosystemVoxel(animal,0,.48,0,.62,.48,bodyLength,bodyColor);
-      addEcosystemVoxel(animal,0,.78,bodyLength*.36,.42,.42,.42,bodyColor);
-      addEcosystemVoxel(animal,-.13,.83,bodyLength*.57,.055,.07,.035,0x20252a);
-      addEcosystemVoxel(animal,.13,.83,bodyLength*.57,.055,.07,.035,0x20252a);
+      const headPivot=new THREE.Group(), head=new THREE.Group();
+      headPivot.position.set(0,.58,bodyLength*.22);
+      head.position.copy(headPivot.position).multiplyScalar(-1);
+      animal.add(headPivot); headPivot.add(head);
+      addEcosystemVoxel(head,0,.78,bodyLength*.36,.42,.42,.42,bodyColor);
+      addEcosystemVoxel(head,-.13,.83,bodyLength*.57,.055,.07,.035,0x20252a);
+      addEcosystemVoxel(head,.13,.83,bodyLength*.57,.055,.07,.035,0x20252a);
+      animal.userData.headPivot=headPivot;
       if(species==='chicken'||species==='duck'){
-        addEcosystemVoxel(animal,0,1.04,.28,.13,.16,.13,species==='duck'?0xe7a12d:0xd94a3d);
-        addEcosystemVoxel(animal,0,.72,.54,.16,.08,.2,0xe5a52f);
-        if(species==='duck') addEcosystemVoxel(animal,0,.72,.68,.22,.07,.2,0xe99a28);
+        addEcosystemVoxel(head,0,1.04,.28,.13,.16,.13,species==='duck'?0xe7a12d:0xd94a3d);
+        addEcosystemVoxel(head,0,.72,.54,.16,.08,.2,0xe5a52f);
+        if(species==='duck') addEcosystemVoxel(head,0,.72,.68,.22,.07,.2,0xe99a28);
       }else if(species==='rabbit'){
-        addEcosystemVoxel(animal,-.12,1.13,.23,.12,.48,.13,bodyColor);
-        addEcosystemVoxel(animal,.12,1.13,.23,.12,.48,.13,bodyColor);
+        addEcosystemVoxel(head,-.12,1.13,.23,.12,.48,.13,bodyColor);
+        addEcosystemVoxel(head,.12,1.13,.23,.12,.48,.13,bodyColor);
         addEcosystemVoxel(animal,0,.42,-.45,.22,.22,.22,0xf4eee5);
       }else if(species==='sheep'){
         for(const [sx,sz] of [[-.25,-.2],[.25,-.2],[-.25,.2],[.25,.2],[0,0]]) {
@@ -6572,10 +6577,10 @@
         }
         animal.userData.woolReadyAt=0;
       }else{
-        addEcosystemVoxel(animal,-.12,1.13,.23,.1,.48,.1,bodyColor);
-        addEcosystemVoxel(animal,.12,1.13,.23,.1,.48,.1,bodyColor);
-        addEcosystemVoxel(animal,-.12,1.4,.23,.07,.28,.07,0x806044);
-        addEcosystemVoxel(animal,.12,1.4,.23,.07,.28,.07,0x806044);
+        addEcosystemVoxel(head,-.12,1.13,.23,.1,.48,.1,bodyColor);
+        addEcosystemVoxel(head,.12,1.13,.23,.1,.48,.1,bodyColor);
+        addEcosystemVoxel(head,-.12,1.4,.23,.07,.28,.07,0x806044);
+        addEcosystemVoxel(head,.12,1.4,.23,.07,.28,.07,0x806044);
       }
       // Finition voxel détaillée : pattes articulées, pieds, marques de pelage et petits détails.
       const legPivots=[];
@@ -8976,6 +8981,15 @@
           a.wanderTarget={x:THREE.MathUtils.clamp(animal.position.x+(Math.random()-.5)*radius*2,-landX,landX),z:THREE.MathUtils.clamp(animal.position.z+(Math.random()-.5)*radius*2,-landZ,landZ)};
         }
         a.grazePhase=(a.grazePhase||0)+dt;
+        // La tête bouge indépendamment du corps : exploration, broutage et picorage.
+        if(a.headPivot){
+          const peck=a.animalSpecies==='chicken'||a.animalSpecies==='duck';
+          const grazing=a.behavior==='graze';
+          const headPitch=grazing ? (peck?.68:.52)+Math.sin(a.grazePhase*(peck?7:3.2))*.16 : Math.sin(a.grazePhase*1.6)*.035;
+          a.headPivot.rotation.x+=(headPitch-a.headPivot.rotation.x)*Math.min(1,dt*4);
+          const look=a.behavior==='look'?Math.sin(a.grazePhase*1.7)*.42:Math.sin(a.grazePhase*.7)*.08;
+          a.headPivot.rotation.y+=(look-a.headPivot.rotation.y)*Math.min(1,dt*2);
+        }
         if(a.behavior==='wander'&&dist>.18){
           const speed=a.animalSpecies==='deer'?1.0:a.animalSpecies==='rabbit'? .72:a.animalSpecies==='chicken'? .34:a.animalSpecies==='duck'? .3:.38;
           const step=Math.min(dist,speed*dt);animal.position.x=THREE.MathUtils.clamp(animal.position.x+dx/dist*step,-landX,landX);animal.position.z=THREE.MathUtils.clamp(animal.position.z+dz/dist*step,-landZ,landZ);
@@ -8987,7 +9001,7 @@
         }else{
           if(a.legPivots)a.legPivots.forEach(leg=>{leg.rotation.x*=Math.max(0,1-dt*5);});
           animal.position.y=.2+Math.sin(a.grazePhase*2)*.008;
-          const targetTilt=a.behavior==='graze'?.18:a.behavior==='rest'?.07:0;
+          const targetTilt=a.behavior==='graze'?.10:a.behavior==='rest'?.07:0;
           animal.rotation.x+=(targetTilt-animal.rotation.x)*Math.min(1,dt*1.8);
           if(a.behavior==='look')animal.rotation.y+=Math.sin(a.grazePhase*1.7)*dt*.12;
         }
