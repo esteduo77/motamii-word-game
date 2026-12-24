@@ -1508,6 +1508,44 @@
     }
     const coBuildPartners = new Map();
     const pendingAttachedPlacements = new Map();
+    const attachedPartCosts = {wideWindow:'glass',roundWindow:'glass',shutterWindow:'glass',doubleDoor:'wood',glassDoor:'glass',slidingDoor:'glass',arch:'wood',flowerBox:'wood',fence:'wood'};
+    function makeAttachedBuildingPart(material,x,z) {
+      const part = new THREE.Group(); part.position.set(x,.2,z);
+      if (['wideWindow','roundWindow','shutterWindow'].includes(material)) {
+        const pane = material === 'wideWindow' ? [.56,.42] : [.40,.44];
+        block(part,0,.51,0,.62,.62,.10,darkWood);
+        if (material === 'roundWindow') {
+          const disc = new THREE.Mesh(new THREE.CircleGeometry(.20,20),glass); disc.position.set(0,.51,.06); part.add(disc);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(.23,.035,8,24),lightPlank); ring.position.set(0,.51,.085); part.add(ring);
+        } else {
+          block(part,0,.51,.058,pane[0],pane[1],.035,glass,false);
+          block(part,0,.51,.08,.035,pane[1],.025,lightPlank,false);
+          block(part,0,.51,.08,pane[0],.035,.025,lightPlank,false);
+        }
+        if (material === 'shutterWindow') for (const side of [-1,1]) {
+          block(part,side*.27,.51,.10,.10,.54,.12,darkWood);
+          for(let k=0;k<3;k++) block(part,side*.27,.34+k*.16,.17,.10,.035,.025,lightPlank,false);
+        }
+      } else if (material === 'doubleDoor') {
+        block(part,-.15,.62,0,.28,1.18,.12,wood); block(part,.15,.62,0,.28,1.18,.12,wood);
+        for(const side of [-1,1]) block(part,side*.04,.62,.08,.035,.12,.025,wheatGold,false);
+      } else if (material === 'glassDoor') {
+        block(part,0,.62,0,.56,1.18,.12,darkWood); block(part,0,.66,.07,.42,.90,.035,glassBlue,false);
+        block(part,0,.62,.10,.035,1.0,.025,lightPlank,false);
+      } else if (material === 'slidingDoor') {
+        block(part,-.14,.62,0,.27,1.18,.12,lightPlank); block(part,.14,.62,.025,.27,1.18,.12,darkWood);
+        block(part,.14,.62,.10,.025,.16,.025,wheatGold,false);
+      } else if (material === 'arch') {
+        block(part,-.24,.55,0,.14,1.10,.14,marble); block(part,.24,.55,0,.14,1.10,.14,marble); block(part,0,1.08,0,.62,.16,.14,marble);
+      } else if (material === 'flowerBox') {
+        block(part,0,.20,0,.62,.36,.38,darkWood);
+        for(let k=0;k<3;k++) block(part,-.18+k*.18,.48,0,.10,.20,.10,k===1?tomatoRed:cropGreen);
+      } else if (material === 'fence') {
+        for(const side of [-1,1]) block(part,side*.27,.48,0,.12,.96,.12,wood);
+        block(part,0,.68,0,.44,.12,.10,wood); block(part,0,.32,0,.44,.12,.10,wood);
+      } else return null;
+      part.userData.playerPlaced=true; part.userData.buildingPart=material; return part;
+    }
     function renderCoBuildStatus() {
       let el = document.getElementById('coBuildStatus');
       if (!el) {
@@ -1933,10 +1971,17 @@
         const reply = async accepted => roomChannel?.send({type:'broadcast',event:'attached_place_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,request_id:p.request_id,accepted}});
         const {x,z,y,material} = p;
         const width = 7 + islandExpansionLevel * 2.4, depth = 6 + islandExpansionLevel * 2.4;
-        if (!Object.prototype.hasOwnProperty.call(buildMaterials, material) || ![x,z,y].every(Number.isFinite) || Math.abs(x)>width || Math.abs(z)>depth || y<.49 || y>8 || Math.abs(x/.65-Math.round(x/.65))>.001 || Math.abs(z/.65-Math.round(z/.65))>.001) { await reply(false); return; }
-        if (placedBlocks.some(o => Math.abs(o.position.x-x)<.24 && Math.abs(o.position.z-z)<.24 && Math.abs(o.position.y-y)<.30)) { await reply(false); return; }
+        const isPart = Object.prototype.hasOwnProperty.call(attachedPartCosts, material);
+        if ((!isPart && !Object.prototype.hasOwnProperty.call(buildMaterials, material)) || (isPart && Math.abs(y-.2)>.001) || ![x,z,y].every(Number.isFinite) || Math.abs(x)>width || Math.abs(z)>depth || y<(isPart ? .19 : .49) || y>8 || Math.abs(x/.65-Math.round(x/.65))>.001 || Math.abs(z/.65-Math.round(z/.65))>.001) { await reply(false); return; }
+        if (placedBlocks.some(o => Math.abs(o.position.x-x)<.24 && Math.abs(o.position.z-z)<.24 && Math.abs(o.position.y-(isPart ? .2 : y))<.30)) { await reply(false); return; }
         const accepted = confirm((coBuildPartners.get(p.from_id) || 'Un joueur') + ' veut poser un bloc (' + material + ') sur ton île. Accepter ?');
         if (accepted) {
+          if (isPart) {
+            const part = makeAttachedBuildingPart(material,x,z);
+            if (!part) { await reply(false); return; }
+            island.add(part); placedBlocks.push(part); saveProgress(); scheduleRoomWorldSync();
+            await reply(true); return;
+          }
           const cube = block(island,x,y,z,.62,.62,.62,buildMaterials[material]);
           cube.userData.playerPlaced = true;
           if (['wood','sand','glass'].includes(material)) cube.userData.resourceType = material;
@@ -7683,18 +7728,20 @@
         const entry = attachedEntries.find(([,g]) => { let n=hit.object; while(n && n!==g) n=n.parent; return n===g; });
         if (entry) {
           const [owner, group] = entry;
-          if (!coBuildPartners.has(owner) || !Object.prototype.hasOwnProperty.call(buildMaterials,selectedMaterial) || placeMode || !buildMode) {
+          const partCost = Object.prototype.hasOwnProperty.call(attachedPartCosts,selectedMaterial) ? attachedPartCosts[selectedMaterial] : null;
+          if (!coBuildPartners.has(owner) || (!partCost && !Object.prototype.hasOwnProperty.call(buildMaterials,selectedMaterial)) || placeMode || !buildMode) {
             buildStatus.textContent = 'Invite le propriétaire à construire ensemble pour poser un bloc.'; return;
           }
-          if (!(inventory[selectedMaterial] > 0)) { buildStatus.textContent = 'Ressource insuffisante.'; return; }
+          const resource = partCost || selectedMaterial;
+          if (!(inventory[resource] > 0)) { buildStatus.textContent = 'Ressource insuffisante.'; return; }
           const local = group.worldToLocal(hit.point.clone());
           const rx = Math.round(local.x/.65)*.65, rz = Math.round(local.z/.65)*.65;
           const root = (() => { let n=hit.object; while(n.parent && n.parent!==group) n=n.parent; return n; })();
           const isPlatform = !root.userData?.playerPlaced;
-          const ry = isPlatform ? .51 : root.position.y + .62;
+          const ry = partCost ? .2 : isPlatform ? .51 : root.position.y + .62;
           const requestId = createPlacedObjectSaveId();
-          pendingAttachedPlacements.set(requestId,{owner,material:selectedMaterial});
-          inventory[selectedMaterial]--; updateInventory(); saveProgress();
+          pendingAttachedPlacements.set(requestId,{owner,material:resource});
+          inventory[resource]--; updateInventory(); saveProgress();
           roomChannel?.send({type:'broadcast',event:'request_attached_place',payload:{to_id:owner,from_id:motamiiUser.id,request_id:requestId,x:rx,z:rz,y:ry,material:selectedMaterial}});
           buildStatus.textContent = 'Demande de pose envoyée au propriétaire.';
           return;
