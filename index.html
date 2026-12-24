@@ -6595,6 +6595,7 @@
         addEcosystemVoxel(pivot,0,-.105,0,legWidth,.23,legWidth,legColor);
         addEcosystemVoxel(pivot,0,-.22,.035,legWidth*1.35,.07,legWidth*1.8,species==='chicken'||species==='duck'?0xe5a52f:legColor);
         if(species==='deer') addEcosystemVoxel(pivot,0,-.19,0,legWidth*.72,.12,legWidth*.72,0x9a7951);
+        pivot.userData.gaitSide=sx; pivot.userData.gaitEnd=sz;
         legPivots.push(pivot);
       }
       // Marques en cubes de teintes naturelles, sans lisser ni arrondir la silhouette.
@@ -9034,7 +9035,7 @@
           const step=Math.min(dist,speed*dt);animal.position.x=THREE.MathUtils.clamp(animal.position.x+dx/dist*step,-landX,landX);animal.position.z=THREE.MathUtils.clamp(animal.position.z+dz/dist*step,-landZ,landZ);
           const heading=Math.atan2(dx,dz);let turn=heading-animal.rotation.y;turn=Math.atan2(Math.sin(turn),Math.cos(turn));animal.rotation.y+=turn*Math.min(1,dt*2.8);
           a.walkPhase=(a.walkPhase||0)+dt*speed*7;
-          if(a.legPivots){const swing=Math.sin(a.walkPhase)*(a.animalSpecies==='deer'?.38:.29);a.legPivots.forEach((leg,index)=>{leg.rotation.x=swing*(index%2===0?1:-1);});}
+          if(a.legPivots){const swing=Math.sin(a.walkPhase)*(a.animalSpecies==='deer'?.38:.29);a.legPivots.forEach((leg,index)=>{const bird=a.animalSpecies==='chicken'||a.animalSpecies==='duck';const phase=bird?leg.userData.gaitSide:leg.userData.gaitSide*leg.userData.gaitEnd;leg.rotation.x=swing*phase;});}
           animal.position.y=.2+Math.abs(Math.sin(a.walkPhase))*.018;
           animal.rotation.x+=(0-animal.rotation.x)*Math.min(1,dt*4);
         }else{
