@@ -6623,6 +6623,36 @@
         addEcosystemVoxel(animal,.23,.56,-.22,.11,.1,.09,0xd8bd91);
         addEcosystemVoxel(animal,0,.36,-.51,.1,.1,.18,0x5c4531);
       }
+      // Silhouettes propres à chaque espèce, sans ajouter de membres.
+      if(species==='chicken'||species==='duck'){
+        const wingColor=species==='duck'?0xc59d3c:0xd9c7a6;
+        for(const side of [-1,1]){
+          addEcosystemVoxel(animal,side*.32,.52,-.04,.10,.27,.46,wingColor);
+          addEcosystemVoxel(animal,side*.35,.46,-.20,.07,.12,.23,bodyColor);
+        }
+        addEcosystemVoxel(animal,0,.60,-bodyLength*.52,.32,.20,.25,wingColor);
+        addEcosystemVoxel(animal,0,.69,-bodyLength*.61,.23,.13,.19,bodyColor);
+      }else if(species==='sheep'){
+        for(const side of [-1,1]){
+          addEcosystemVoxel(head,side*.29,.83,.25,.19,.10,.14,0xaaa094);
+          addEcosystemVoxel(head,side*.34,.83,.25,.09,.055,.09,0xd1aaa0);
+        }
+        addEcosystemVoxel(head,0,.67,.49,.20,.13,.12,0x554d43);
+        addEcosystemVoxel(animal,0,.61,-bodyLength*.54,.20,.22,.20,0xf7f3e9);
+      }else if(species==='rabbit'){
+        for(const side of [-1,1]){
+          addEcosystemVoxel(head,side*.12,1.17,.302,.065,.30,.025,0xd6a69a);
+          addEcosystemVoxel(animal,side*.24,.34,-.22,.19,.24,.25,bodyColor);
+        }
+      }else if(species==='deer'){
+        for(const side of [-1,1]){
+          addEcosystemVoxel(head,side*.25,.98,.20,.19,.12,.12,bodyColor);
+          addEcosystemVoxel(head,side*.30,.99,.20,.10,.065,.08,0xd8bd91);
+          for(const [zz,yy] of [[-.23,.57],[.04,.64],[.24,.53]])
+            addEcosystemVoxel(animal,side*.315,yy,zz,.025,.075,.09,0xd8bd91);
+        }
+        addEcosystemVoxel(head,0,.72,.53,.18,.12,.10,0x5c4531);
+      }
       animal.userData.legPivots=legPivots;
       animal.userData.walkPhase=Math.random()*Math.PI*2;
       animal.userData.wanderTarget={x:x+(Math.random()-.5)*3,z:z+(Math.random()-.5)*3};
