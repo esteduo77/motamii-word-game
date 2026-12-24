@@ -737,6 +737,7 @@
     let applyingRemoteWorld = false;
     const remotePlayers = new Map();
     const remoteIslandBuilds = new Map();
+    const attachedIslandVisuals = new Map();
     let player = null;
     let resolvePlayerReady;
     const playerReady = new Promise(resolve => { resolvePlayerReady = resolve; });
@@ -1851,7 +1852,10 @@
       roomChannel.on('broadcast', { event: 'island_build_snapshot' }, message => {
         const p = message.payload;
         if (!p?.user_id || p.user_id === motamiiUser?.id || !remotePlayers.has(p.user_id)) return;
-        if (p.world?.version === 1 && Array.isArray(p.world.placedObjects)) remoteIslandBuilds.set(p.user_id, p.world);
+        if (p.world?.version === 1 && Array.isArray(p.world.placedObjects)) { remoteIslandBuilds.set(p.user_id, p.world); clearAttachedIslandVisual(p.user_id); }
+      });
+      roomChannel.on('broadcast', { event: 'request_island_build' }, message => {
+        if (message.payload?.user_id !== motamiiUser?.id && roomChannelSubscribed) syncOwnIslandBuild().catch(() => {});
       });
       roomChannel.on('broadcast', { event: 'player_state' }, message => applyRemotePlayerState(message.payload));
       roomChannel.on('postgres_changes', { event:'INSERT', schema:'public', table:'motamii_chat_messages', filter:'room_id=eq.' + room.room_id }, change => {
@@ -1949,6 +1953,7 @@
           await playerReady;
           await loadPersistentPlayerIsland();
           await syncOwnIslandBuild();
+          await roomChannel.send({type:'broadcast',event:'request_island_build',payload:{user_id:motamiiUser.id}});
           await updateWorldIslandLastSeen();
           await loadWorldIslandDirectory();
           await refreshChatFriends();
@@ -4533,6 +4538,53 @@
       renderCoBuildStatus();
       for (const remote of remotePlayers.values()) if (remote.avatar.parent) remote.avatar.parent.remove(remote.avatar);
       remotePlayers.clear();
+      for (const id of [...attachedIslandVisuals.keys()]) clearAttachedIslandVisual(id);
+    }
+    function clearAttachedIslandVisual(id) {
+      const group = attachedIslandVisuals.get(id);
+      if (!group) return;
+      island.remove(group);
+      group.traverse(part => {
+        if (part.userData.attachedOwnedGeometry) part.geometry?.dispose?.();
+        if (part.userData.attachedOwnedMaterial) part.material?.dispose?.();
+      });
+      attachedIslandVisuals.delete(id);
+    }
+    function updateAttachedIslandVisuals() {
+      const leaderId = islandGroupLeader || motamiiUser?.id;
+      for (const [id, remote] of remotePlayers) {
+        const attached = !!leaderId && (id === leaderId || remote.groupLeader === leaderId);
+        const snapshot = remoteIslandBuilds.get(id);
+        if (!attached || !snapshot || !Number.isFinite(remote.islandLatitude) || !Number.isFinite(remote.islandLongitude)) {
+          clearAttachedIslandVisual(id); continue;
+        }
+        let group = attachedIslandVisuals.get(id);
+        if (!group) {
+          group = new THREE.Group();
+          group.name = 'AttachedIsland_' + id;
+          const e = Math.max(0, Math.min(3, Number(snapshot.islandExpansionLevel) || 0));
+          const w = 7.7 + e * 2.4, d = 6.7 + e * 2.4;
+          block(group, 0, -.88, 0, 2*w-1, .62, 2*d-1, soil);
+          block(group, 0, -.38, 0, 2*w-.9, .52, 2*d-.9, soil);
+          block(group, 0, .08, 0, 2*w, .22, 2*d, grass);
+          for (const saved of snapshot.placedObjects.slice(0, 500)) {
+            try {
+              const obj = restorePlacedObject(saved, group);
+              if (obj) obj.traverse(part => {
+                if (part.geometry) part.userData.attachedOwnedGeometry = true;
+                if (part.material) part.userData.attachedOwnedMaterial = true;
+              });
+            } catch (error) { console.warn('Construction distante ignorée', error); }
+          }
+          island.add(group);
+          attachedIslandVisuals.set(id, group);
+        }
+        const lat = remote.islandLatitude, lon = remote.islandLongitude;
+        const normal = new THREE.Vector3(Math.cos(lat)*Math.cos(lon), Math.sin(lat), Math.cos(lat)*Math.sin(lon));
+        const local = normal.multiplyScalar(ISLAND_SURFACE_RADIUS).sub(island.position).applyQuaternion(island.quaternion.clone().invert()).divideScalar(island.scale.x);
+        group.position.set(local.x, 0, local.z);
+        group.visible = !spaceView;
+      }
     }
     function syncRemotePlayers(players) {
       if (!motamiiUser) return;
@@ -4578,6 +4630,7 @@
       }
       for (const [userId, remote] of remotePlayers) if (!seen.has(userId)) {
         remoteIslandBuilds.delete(userId);
+        clearAttachedIslandVisual(userId);
         if (remote.avatar.parent) remote.avatar.parent.remove(remote.avatar);
         remotePlayers.delete(userId);
       }
@@ -9166,6 +9219,7 @@
           if (!isVisitingWorldIsland) publishPlayerState().catch(() => {});
         }
       }
+      updateAttachedIslandVisuals();
       for (const remote of remotePlayers.values()) {
         remote.avatar.position.lerp(remote.target, Math.min(1, dt * 10));
         if (remote.local) remote.avatar.rotation.y += (remote.targetYaw - remote.avatar.rotation.y) * Math.min(1, dt * 10);
