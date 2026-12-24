@@ -1516,6 +1516,35 @@
     // Rejouer une réponse déjà décidée sans appliquer deux fois le transfert.
     const transferReplies = new Map();
     const transferOutbox = new Map();
+    // Copie cloud du journal, distincte de la sauvegarde locale de l'île.
+    let transferJournalTimer = null;
+    let transferJournalQueue = Promise.resolve();
+    function queueTransferJournal(transfers, inventorySnapshot) {
+      if (!motamiiUser || !activeRoom) return;
+      const userId = motamiiUser.id, roomId = activeRoom.room_id;
+      const value = {version:1, roomId, transfers, inventory:inventorySnapshot, savedAt:new Date().toISOString()};
+      clearTimeout(transferJournalTimer);
+      transferJournalTimer = setTimeout(() => {
+        transferJournalQueue = transferJournalQueue.catch(() => {}).then(async () => {
+          if (motamiiUser?.id !== userId) return;
+          const {error} = await supabase.from('motamii_user_variables').upsert({
+            user_id:userId, app_id:'motamii-main-world-v1',
+            variable_key:'transfer-journal-' + roomId, value,
+            updated_at:new Date().toISOString()
+          }, {onConflict:'user_id,app_id,variable_key'});
+          if (error) console.warn('Journal cloud indisponible', error.message);
+        });
+      }, 700);
+    }
+    async function readTransferJournal(roomId) {
+      if (!motamiiUser) return null;
+      const {data,error} = await supabase.from('motamii_user_variables')
+        .select('value').eq('user_id',motamiiUser.id)
+        .eq('app_id','motamii-main-world-v1')
+        .eq('variable_key','transfer-journal-' + roomId).maybeSingle();
+      if (error) throw error;
+      return data?.value || null;
+    }
     const transferReplyKey = (event, peer, id) => JSON.stringify([event, peer, id]);
     function sendTransferReply(event, payload) {
       const key = transferReplyKey(event, payload.to_id, payload.request_id);
@@ -2621,6 +2650,14 @@
           await playerReady;
           await loadPersistentPlayerIsland();
           await syncOwnIslandBuild();
+          try {
+            const journal = await readTransferJournal(room.room_id);
+            if (journal && activeRoom?.room_id === room.room_id) {
+              const t = journal.transfers || {};
+              const count = ['chestRequests','deposits','smelts','machineInputs','machineOutputs'].reduce((n,k) => n + (Array.isArray(t[k]) ? t[k].length : 0), 0);
+              if (count > 0) accountMessageText('Journal cloud : ' + count + ' demande(s) à vérifier. Aucune ressource restaurée automatiquement.');
+            }
+          } catch (error) { console.warn('Lecture du journal cloud indisponible', error.message); }
           for (const [id, entry] of transferOutbox) {
             if (!entry || entry.roomId !== room.room_id || entry.userId !== motamiiUser?.id || entry.payload?.request_id !== id) continue;
             const maps = {
@@ -7134,6 +7171,7 @@
           chestRoutes: Object.entries(chestRoutes).filter(([, chest]) => chest && chest.userData.saveId).map(([type, chest]) => ({ type, chestId: chest.userData.saveId }))
         };
         localStorage.setItem(progressStorageKey, JSON.stringify(snapshot));
+        queueTransferJournal(snapshot.sharedTransfers, snapshot.inventory);
       } catch (error) {
         if (saveProgressButton) buildStatus.textContent = 'Sauvegarde indisponible sur ce navigateur.';
       }
