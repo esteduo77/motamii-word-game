@@ -1515,6 +1515,7 @@
     const pendingMachineOutputs = new Map();
     // Rejouer une réponse déjà décidée sans appliquer deux fois le transfert.
     const transferReplies = new Map();
+    const transferOutbox = new Map();
     const transferReplyKey = (event, peer, id) => JSON.stringify([event, peer, id]);
     function sendTransferReply(event, payload) {
       const key = transferReplyKey(event, payload.to_id, payload.request_id);
@@ -1529,6 +1530,8 @@
       return true;
     }
     function retryTransfer(event, payload, pending) {
+      transferOutbox.set(payload.request_id, {event, payload, roomId:activeRoom?.room_id, userId:motamiiUser?.id});
+      saveProgress();
       const channel = roomChannel;
       let attempts = 0;
       const send = () => {
@@ -2456,6 +2459,8 @@
         const p = message.payload, pending = pendingAttachedChestRequests.get(p?.request_id);
         if (!pending || p.to_id !== motamiiUser?.id || p.from_id !== pending) return;
         pendingAttachedChestRequests.delete(p.request_id);
+        transferOutbox.delete(p.request_id);
+        queueMicrotask(saveProgress);
         if (p.accepted && p.items && typeof p.items === 'object') {
           for (const type of Object.keys(inventory)) {
             const count = p.items[type];
@@ -2484,6 +2489,8 @@
         const p = message.payload, pending = pendingChestDeposits.get(p?.request_id);
         if (!pending || p.to_id !== motamiiUser?.id || p.from_id !== pending.owner) return;
         pendingChestDeposits.delete(p.request_id);
+        transferOutbox.delete(p.request_id);
+        queueMicrotask(saveProgress);
         if (!p.accepted) { inventory[pending.type] += pending.count; updateInventory(); saveProgress(); }
         buildStatus.textContent = p.accepted ? 'Dépôt accepté.' : 'Dépôt refusé : ressources rendues.';
       });
@@ -2501,6 +2508,8 @@
         const p = message.payload, owner = pendingSharedSmelts.get(p?.request_id);
         if (!owner || p.to_id !== motamiiUser?.id || p.from_id !== owner) return;
         pendingSharedSmelts.delete(p.request_id);
+        transferOutbox.delete(p.request_id);
+        queueMicrotask(saveProgress);
         if (p.accepted) inventory.glass += 1; else inventory.sand += 1;
         updateInventory(); saveProgress();
         buildStatus.textContent = p.accepted ? 'Sable fondu : +1 verre.' : 'Demande refusée : sable rendu.';
@@ -2522,6 +2531,8 @@
         const p = message.payload, pending = pendingMachineInputs.get(p?.request_id);
         if (!pending || p.to_id !== motamiiUser?.id || p.from_id !== pending.owner) return;
         pendingMachineInputs.delete(p.request_id);
+        transferOutbox.delete(p.request_id);
+        queueMicrotask(saveProgress);
         if (!p.accepted) { inventory[pending.type]++; updateInventory(); saveProgress(); }
         buildStatus.textContent = p.accepted ? 'Ressource ajoutée à la machine.' : 'Demande refusée : ressource rendue.';
       });
@@ -2541,6 +2552,8 @@
         const p = message.payload, pending = pendingMachineOutputs.get(p?.request_id);
         if (!pending || p.to_id !== motamiiUser?.id || p.from_id !== pending.owner) return;
         pendingMachineOutputs.delete(p.request_id);
+        transferOutbox.delete(p.request_id);
+        queueMicrotask(saveProgress);
         if (p.accepted && ['plank','brick','fertilizer'].includes(p.type)) { inventory[p.type]++; updateInventory(); saveProgress(); }
         buildStatus.textContent = p.accepted ? 'Produit reçu.' : 'Demande refusée ou produit indisponible.';
       });
@@ -2608,6 +2621,18 @@
           await playerReady;
           await loadPersistentPlayerIsland();
           await syncOwnIslandBuild();
+          for (const [id, entry] of transferOutbox) {
+            if (!entry || entry.roomId !== room.room_id || entry.userId !== motamiiUser?.id || entry.payload?.request_id !== id) continue;
+            const maps = {
+              request_attached_chest: pendingAttachedChestRequests,
+              request_chest_deposit: pendingChestDeposits,
+              request_shared_smelt: pendingSharedSmelts,
+              request_machine_input: pendingMachineInputs,
+              request_machine_output: pendingMachineOutputs
+            };
+            const pending = maps[entry.event];
+            if (pending?.has(id)) retryTransfer(entry.event, entry.payload, pending);
+          }
           await roomChannel.send({type:'broadcast',event:'request_island_build',payload:{user_id:motamiiUser.id}});
           await updateWorldIslandLastSeen();
           await loadWorldIslandDirectory();
@@ -7093,7 +7118,8 @@
             smelts: [...pendingSharedSmelts],
             machineInputs: [...pendingMachineInputs],
             machineOutputs: [...pendingMachineOutputs],
-            replies: [...transferReplies]
+            replies: [...transferReplies],
+            outbox: [...transferOutbox]
           },
           inventory: { ...inventory },
           crafted: { ...crafted },
@@ -7128,7 +7154,8 @@
             [pendingSharedSmelts, transfers.smelts],
             [pendingMachineInputs, transfers.machineInputs],
             [pendingMachineOutputs, transfers.machineOutputs],
-            [transferReplies, transfers.replies]
+            [transferReplies, transfers.replies],
+            [transferOutbox, transfers.outbox]
           ]) {
             if (Array.isArray(entries)) for (const entry of entries) {
               if (Array.isArray(entry) && entry.length === 2 && typeof entry[0] === 'string') map.set(entry[0], entry[1]);
