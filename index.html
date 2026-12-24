@@ -1924,6 +1924,23 @@
           accountMessageText('Le responsable a détaché le groupe.');
         }
       });
+      roomChannel.on('broadcast', { event: 'request_attached_remove' }, async message => {
+        const p = message.payload;
+        if (!p || p.to_id !== motamiiUser?.id || !coBuildPartners.has(p.from_id) || !remotePlayers.has(p.from_id)) return;
+        const remote = remotePlayers.get(p.from_id);
+        const leader = islandGroupLeader || motamiiUser.id;
+        if ((remote.groupLeader || p.from_id) !== leader) return;
+        const target = placedBlocks.find(o => o.userData?.saveId === p.object_id && o.userData?.playerPlaced && !o.userData?.resourceType);
+        if (!target || !confirm((coBuildPartners.get(p.from_id) || 'Un joueur') + ' demande de retirer un bloc de ton île. Accepter ?')) return;
+        const index = placedBlocks.indexOf(target);
+        if (index < 0) return;
+        island.remove(target);
+        placedBlocks.splice(index, 1);
+        target.traverse(part => { if (part.geometry) part.geometry.dispose(); });
+        saveProgress();
+        scheduleRoomWorldSync();
+        accountMessageText('Bloc retiré avec ton accord.');
+      });
       roomChannel.on('broadcast', { event: 'co_build_invite' }, async message => {
         const p = message.payload;
         if (!p || p.to_id !== motamiiUser?.id || !p.from_id || p.from_id === motamiiUser.id || !remotePlayers.has(p.from_id)) return;
@@ -7575,7 +7592,24 @@
         return;
       }
       if (removeMode) {
-        const hits = raycaster.intersectObjects(placedBlocks, true);
+        const attached = [...attachedIslandVisuals.entries()].filter(([,g]) => g.visible);
+        const remoteHits = raycaster.intersectObjects(attached.map(([,g]) => g), true);
+        const localHits = raycaster.intersectObjects(placedBlocks, true);
+        if (remoteHits.length && (!localHits.length || remoteHits[0].distance < localHits[0].distance)) {
+          let obj = remoteHits[0].object;
+          const entry = attached.find(([,g]) => { let n = obj; while (n && n !== g) n = n.parent; return n === g; });
+          if (!entry) return;
+          const [ownerId, group] = entry;
+          while (obj.parent && obj.parent !== group) obj = obj.parent;
+          if (!coBuildPartners.has(ownerId) || !obj.userData?.saveId || !obj.userData?.playerPlaced || obj.userData?.resourceType) {
+            buildStatus.textContent = 'Retrait réservé aux blocs de construction des partenaires invités.';
+            return;
+          }
+          roomChannel?.send({type:'broadcast',event:'request_attached_remove',payload:{to_id:ownerId,from_id:motamiiUser.id,object_id:obj.userData.saveId}});
+          buildStatus.textContent = 'Demande de retrait envoyée au propriétaire.';
+          return;
+        }
+        const hits = localHits;
         if (hits.length) {
           let target = hits[0].object;
           while (target.parent && target.parent !== island) target = target.parent;
