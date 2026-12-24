@@ -1533,6 +1533,125 @@
       item.userData.craftedDisplay = material;
       return item;
     }
+    const attachedElectricalParts = new Set(["wire","switch","lamp","fan","solar","wind","battery"]);
+    function placeAttachedElectricalPart(selectedMaterial,x,z) {
+      if (selectedMaterial === 'wire') {
+        const cable = new THREE.Group();
+        cable.position.set(x, .2, z);
+        island.add(cable);
+        // Câble droit posé entre deux petits isolateurs.
+        block(cable, 0, .34, 0, .72, .055, .055, wireMaterial, false);
+        block(cable, -.34, .24, 0, .12, .28, .12, concrete);
+        block(cable, .34, .24, 0, .12, .28, .12, concrete);
+        cable.userData.playerPlaced = true;
+        cable.userData.electricWire = true;
+        cable.userData.buildingPart = 'wire';
+        placedBlocks.push(cable);
+        buildStatus.textContent = 'Câble électrique posé ! Relie visuellement tes installations.';
+      }
+      else if (selectedMaterial === 'switch') {
+        const device = new THREE.Group(); device.position.set(x, .2, z); island.add(device);
+        block(device, 0, .20, 0, .42, .38, .32, concrete);
+        const lever = block(device, 0, .46, .04, .10, .22, .10, turbineHub);
+        device.userData.switchLever = lever;
+        device.userData.electricSwitch = true; device.userData.closed = false;
+        device.userData.playerPlaced = true; device.userData.buildingPart = 'switch';
+        placedBlocks.push(device);
+        buildStatus.textContent = 'Interrupteur posé ! Relie-le avec des câbles pour commander une lampe.';
+      }
+      else if (selectedMaterial === 'lamp') {
+        const device = new THREE.Group(); device.position.set(x, .2, z); island.add(device);
+        block(device, 0, .08, 0, .48, .12, .48, concrete);
+        block(device, 0, .30, 0, .10, .36, .10, turbineWhite);
+        const bulbMaterial = new THREE.MeshStandardMaterial({ color: 0xfff0a8, emissive: 0xffc94d, emissiveIntensity: 0, roughness: .35 });
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(.20, 10, 8), bulbMaterial);
+        bulb.position.y = .58; device.add(bulb);
+        const glow = new THREE.PointLight(0xffe4ad, 0, 10, 2); glow.position.y = .62; device.add(glow);
+        device.userData.electricLamp = true; device.userData.bulb = bulb; device.userData.glow = glow;
+        device.userData.playerPlaced = true; device.userData.buildingPart = 'lamp';
+        placedBlocks.push(device);
+        buildStatus.textContent = 'Lampe posée ! Elle s’allumera lorsqu’elle sera reliée à une source électrique.';
+      }
+      else if (selectedMaterial === 'fan') {
+        const fan = new THREE.Group(); fan.position.set(x, .2, z); island.add(fan);
+        block(fan, 0, .12, 0, .46, .18, .46, concrete);
+        block(fan, 0, .48, 0, .12, .58, .12, tankMetal);
+        const rotor = new THREE.Group(); rotor.position.set(0, .80, 0); fan.add(rotor);
+        const hub = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 8), turbineHub); rotor.add(hub);
+        for (let k = 0; k < 4; k++) {
+          const blade = block(rotor, 0, .34, 0, .14, .55, .07, turbineWhite, false);
+          blade.rotation.z = k * Math.PI / 2;
+          blade.position.y = Math.cos(k * Math.PI / 2) * .34;
+          blade.position.x = Math.sin(k * Math.PI / 2) * .34;
+        }
+        fan.userData.electricFan = true; fan.userData.fanRotor = rotor;
+        fan.userData.playerPlaced = true; fan.userData.buildingPart = 'fan';
+        placedBlocks.push(fan);
+        buildStatus.textContent = 'Ventilateur posé ! Relie-le au réseau électrique pour le faire tourner.';
+      }
+      else if (selectedMaterial === 'solar') {
+        const panel = new THREE.Group();
+        panel.position.set(x, .2, z);
+        island.add(panel);
+        block(panel, -.28, .25, 0, .10, .5, .10, concrete);
+        block(panel, .28, .25, 0, .10, .5, .10, concrete);
+        const surface = block(panel, 0, .58, 0, .88, .08, .68, solarCell);
+        surface.rotation.x = -.22;
+        // Fines lignes qui donnent l'apparence de cellules photovoltaïques.
+        for (const gx of [-.22, 0, .22]) {
+          const line = block(panel, gx, .625, 0, .018, .012, .61, solarGrid, false);
+          line.rotation.x = -.22;
+        }
+        for (const gz of [-.16, 0, .16]) {
+          const line = block(panel, 0, .625, gz, .82, .012, .018, solarGrid, false);
+          line.rotation.x = -.22;
+        }
+        panel.userData.playerPlaced = true;
+        panel.userData.electricSource = 'solar';
+        panel.userData.buildingPart = 'solar';
+        placedBlocks.push(panel);
+        buildStatus.textContent = 'Panneau solaire posé ! Il alimente les appareils reliés au réseau électrique.';
+      }
+      else if (selectedMaterial === 'wind') {
+        const turbine = new THREE.Group();
+        turbine.position.set(x, .2, z);
+        island.add(turbine);
+        // Mât, nacelle et trois pales en blocs.
+        block(turbine, 0, .88, 0, .16, 1.76, .16, turbineWhite);
+        block(turbine, 0, 1.82, 0, .42, .22, .24, turbineWhite);
+        const rotor = new THREE.Group();
+        rotor.position.set(0, 1.82, .15);
+        turbine.add(rotor);
+        block(rotor, 0, 0, .09, .22, .22, .22, turbineHub);
+        for (let bladeIndex = 0; bladeIndex < 3; bladeIndex++) {
+          const angle = bladeIndex * Math.PI * 2 / 3;
+          const blade = block(rotor, Math.sin(angle) * .48, Math.cos(angle) * .48, .08, .12, .88, .10, turbineWhite);
+          blade.rotation.z = -angle;
+        }
+        turbine.userData.playerPlaced = true;
+        turbine.userData.electricSource = 'wind';
+        turbine.userData.windRotor = rotor;
+        turbine.userData.buildingPart = 'wind';
+        placedBlocks.push(turbine);
+        buildStatus.textContent = 'Éolienne posée ! Son rotor tourne et elle alimente les appareils reliés au réseau.';
+      }
+      else if (selectedMaterial === 'battery') {
+        const battery = new THREE.Group(); battery.position.set(x, .2, z); island.add(battery);
+        block(battery, 0, .34, 0, .48, .68, .42, tankMetal);
+        block(battery, -.12, .72, 0, .10, .12, .12, turbineHub);
+        block(battery, .12, .72, 0, .10, .12, .12, tomatoRed);
+        const chargeMaterial = new THREE.MeshStandardMaterial({ color: 0x54d889, emissive: 0x176b38, emissiveIntensity: .35 });
+        const chargeGauge = block(battery, 0, .18, .222, .30, .04, .025, chargeMaterial, false);
+        battery.userData.electricBattery = true; battery.userData.charge = 0;
+        chargeGauge.userData.runtimeRole = 'chargeGauge';
+        battery.userData.capacity = 100; battery.userData.chargeGauge = chargeGauge;
+        battery.userData.playerPlaced = true; battery.userData.buildingPart = 'battery';
+        placedBlocks.push(battery);
+        buildStatus.textContent = 'Batterie posée ! Relie-la à un panneau ou une éolienne pour la charger.';
+      }
+      else return false;
+      return true;
+    }
     const attachedPartCosts = {table:'table',bed:'bed',chair:'chair',wideWindow:'glass',roundWindow:'glass',shutterWindow:'glass',doubleDoor:'wood',glassDoor:'glass',slidingDoor:'glass',arch:'wood',flowerBox:'wood',fence:'wood'};
     function makeAttachedBuildingPart(material,x,z) {
       if (['table','bed','chair'].includes(material)) return makeAttachedFurniture(material,x,z);
@@ -1997,11 +2116,16 @@
         const reply = async accepted => roomChannel?.send({type:'broadcast',event:'attached_place_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,request_id:p.request_id,accepted}});
         const {x,z,y,material} = p;
         const width = 7 + islandExpansionLevel * 2.4, depth = 6 + islandExpansionLevel * 2.4;
-        const isPart = Object.prototype.hasOwnProperty.call(attachedPartCosts, material);
+        const isElectrical = attachedElectricalParts.has(material);
+        const isPart = isElectrical || Object.prototype.hasOwnProperty.call(attachedPartCosts, material);
         if ((!isPart && !Object.prototype.hasOwnProperty.call(buildMaterials, material)) || (isPart && Math.abs(y-.2)>.001) || ![x,z,y].every(Number.isFinite) || Math.abs(x)>width || Math.abs(z)>depth || y<(isPart ? .19 : .49) || y>8 || Math.abs(x/.65-Math.round(x/.65))>.001 || Math.abs(z/.65-Math.round(z/.65))>.001) { await reply(false); return; }
         if (placedBlocks.some(o => Math.abs(o.position.x-x)<.24 && Math.abs(o.position.z-z)<.24 && Math.abs(o.position.y-(isPart ? .2 : y))<.30)) { await reply(false); return; }
         const accepted = confirm((coBuildPartners.get(p.from_id) || 'Un joueur') + ' veut poser un bloc (' + material + ') sur ton île. Accepter ?');
         if (accepted) {
+          if (isElectrical) {
+            if (!placeAttachedElectricalPart(material,x,z)) { await reply(false); return; }
+            saveProgress(); scheduleRoomWorldSync(); await reply(true); return;
+          }
           if (isPart) {
             const part = makeAttachedBuildingPart(material,x,z);
             if (!part) { await reply(false); return; }
@@ -2020,7 +2144,7 @@
         const p = message.payload, pending = pendingAttachedPlacements.get(p?.request_id);
         if (!pending || p.to_id !== motamiiUser?.id || p.from_id !== pending.owner) return;
         pendingAttachedPlacements.delete(p.request_id);
-        if (!p.accepted) { const stock = pending.crafted ? crafted : inventory; stock[pending.material] = (stock[pending.material] || 0) + 1; updateInventory(); }
+        if (!p.accepted && !pending.free) { const stock = pending.crafted ? crafted : inventory; stock[pending.material] = (stock[pending.material] || 0) + 1; updateInventory(); }
         saveProgress();
         buildStatus.textContent = p.accepted ? 'Objet posé sur l’île partenaire.' : 'Pose refusée : objet rendu.';
       });
@@ -7756,21 +7880,22 @@
           const [owner, group] = entry;
           const furniture = placeMode && ['table','bed','chair'].includes(selectedCraftedItem);
           const remoteMaterial = furniture ? selectedCraftedItem : selectedMaterial;
+          const electrical = attachedElectricalParts.has(remoteMaterial);
           const partCost = Object.prototype.hasOwnProperty.call(attachedPartCosts,remoteMaterial) ? attachedPartCosts[remoteMaterial] : null;
-          if (!coBuildPartners.has(owner) || (!partCost && !Object.prototype.hasOwnProperty.call(buildMaterials,selectedMaterial)) || (!furniture && (placeMode || !buildMode))) {
+          if (!coBuildPartners.has(owner) || (!electrical && !partCost && !Object.prototype.hasOwnProperty.call(buildMaterials,selectedMaterial)) || (!furniture && (placeMode || !buildMode))) {
             buildStatus.textContent = 'Invite le propriétaire à construire ensemble pour poser un bloc.'; return;
           }
           const resource = partCost || selectedMaterial;
           const stock = furniture ? crafted : inventory;
-          if (!(stock[resource] > 0)) { buildStatus.textContent = 'Ressource insuffisante.'; return; }
+          if (!electrical && !(stock[resource] > 0)) { buildStatus.textContent = 'Ressource insuffisante.'; return; }
           const local = group.worldToLocal(hit.point.clone());
           const rx = Math.round(local.x/.65)*.65, rz = Math.round(local.z/.65)*.65;
           const root = (() => { let n=hit.object; while(n.parent && n.parent!==group) n=n.parent; return n; })();
           const isPlatform = !root.userData?.playerPlaced;
-          const ry = partCost ? .2 : isPlatform ? .51 : root.position.y + .62;
+          const ry = (partCost || electrical) ? .2 : isPlatform ? .51 : root.position.y + .62;
           const requestId = createPlacedObjectSaveId();
-          pendingAttachedPlacements.set(requestId,{owner,material:resource,crafted:furniture});
-          stock[resource]--; updateInventory(); saveProgress();
+          pendingAttachedPlacements.set(requestId,{owner,material:resource,crafted:furniture,free:electrical});
+          if (!electrical) stock[resource]--; updateInventory(); saveProgress();
           roomChannel?.send({type:'broadcast',event:'request_attached_place',payload:{to_id:owner,from_id:motamiiUser.id,request_id:requestId,x:rx,z:rz,y:ry,material:remoteMaterial}});
           buildStatus.textContent = 'Demande de pose envoyée au propriétaire.';
           return;
