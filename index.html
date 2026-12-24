@@ -4574,6 +4574,7 @@
       if (!remote) return;
       const lat = Number(data.island_latitude ?? remote.islandLatitude), lon = Number(data.island_longitude ?? remote.islandLongitude);
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      remote.islandLatitude = lat; remote.islandLongitude = lon;
       const dLat = lat - playerIslandLatitude;
       const dLon = Math.atan2(Math.sin(lon - playerIslandLongitude), Math.cos(lon - playerIslandLongitude));
       remote.local = Math.hypot(dLat, dLon * Math.cos(playerIslandLatitude)) < .012;
@@ -9169,8 +9170,32 @@
         const safeCosLatitude = Math.max(.18, Math.cos(playerIslandLatitude));
         longitudeStep += Math.sin(headingRadians) * angularSpeed * dt / safeCosLatitude;
       }
-      playerIslandLatitude = THREE.MathUtils.clamp(playerIslandLatitude + latitudeStep, -1.42, 1.42);
-      playerIslandLongitude = (playerIslandLongitude + longitudeStep) % (Math.PI * 2);
+      // Les îles des joueurs du salon ne peuvent pas se traverser.
+      const nextLat = THREE.MathUtils.clamp(playerIslandLatitude + latitudeStep, -1.42, 1.42);
+      const nextLon = playerIslandLongitude + longitudeStep;
+      let blockedByIsland = false;
+      if (roomChannelSubscribed && activeRoom) {
+        const angularDistance = (lat, lon, otherLat, otherLon) => {
+          const dl = Math.atan2(Math.sin(lon - otherLon), Math.cos(lon - otherLon));
+          return Math.hypot(lat - otherLat, dl * Math.cos((lat + otherLat) / 2));
+        };
+        const ownRadius = Math.hypot(7 + islandExpansionLevel * 2.4, 6 + islandExpansionLevel * 2.4) * WORLD_KM_SCALE / PLANET_RADIUS;
+        for (const remote of remotePlayers.values()) {
+          const lat = remote.islandLatitude, lon = remote.islandLongitude;
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+          const before = angularDistance(playerIslandLatitude, playerIslandLongitude, lat, lon);
+          const after = angularDistance(nextLat, nextLon, lat, lon);
+          // Rayon conservateur pour l'île distante ; autoriser la séparation si elles se chevauchent déjà.
+          if (after < ownRadius * 2 && after < before) { blockedByIsland = true; break; }
+        }
+      }
+      if (!blockedByIsland) {
+        playerIslandLatitude = nextLat;
+        playerIslandLongitude = nextLon;
+      } else {
+        islandNavStatus.textContent = 'Collision : une autre île du salon bloque la route.';
+      }
+      playerIslandLongitude = playerIslandLongitude % (Math.PI * 2);
       if (playerIslandLongitude < 0) playerIslandLongitude += Math.PI * 2;
       if (islandNavigationActive && islandThrottle > 0) {
         islandNavStatus.textContent = 'En navigation · cap ' + islandHeadingDegrees + '° · voile ' + (islandThrottle*100).toFixed(0) + ' % · vent ' + Math.round(liveIslandWind?.speedKmh || 0) + ' km/h · ' + (routeMode === 'follow' ? 'courant favorable' : 'courant traversé') + '.';
