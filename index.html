@@ -225,6 +225,7 @@
           <label for="islandThrottle">Puissance <span id="islandThrottleValue">60 %</span></label>
           <input id="islandThrottle" type="range" min="0" max="100" value="60" step="5">
           <button id="startIslandNav" type="button">▶ Démarrer la navigation</button>
+          <button id="detachIslandGroup" type="button">⚓ Détacher mon île / mon groupe</button>
           <span id="islandNavStatus">Île à l'arrêt · règle ton cap puis démarre.</span>
           <span id="islandWindStatus" style="display:block;padding-top:4px;font-size:10px">🌬️ Vent local : récupération des données…</span>
           <div id="islandWindVisual" aria-label="Direction et force du vent">
@@ -3369,6 +3370,7 @@
     const islandThrottleValue = document.getElementById('islandThrottleValue');
     const startIslandNav = document.getElementById('startIslandNav');
     const islandNavStatus = document.getElementById('islandNavStatus');
+    document.getElementById('detachIslandGroup').addEventListener('click', detachIslandGroup);
     function compassName(degrees) {
       return ['Nord','Nord-Est','Est','Sud-Est','Sud','Sud-Ouest','Ouest','Nord-Ouest'][Math.round(degrees/45)%8];
     }
