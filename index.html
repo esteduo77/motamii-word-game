@@ -6840,12 +6840,12 @@
       }
       if (data.furnace) addAction('🔥 Fondre 1 sable en verre', 'smelt');
       if (data.valve) addAction(data.open ? 'Fermer la vanne' : 'Ouvrir la vanne', 'valve');
-      if (data.electricSwitch) addAction(data.closed ? 'Activer le courant' : 'Couper le courant', 'switch');
+      if (data.electricSwitch) addAction(data.automaticBreaker ? (data.closed ? 'Réarmer le disjoncteur' : 'Couper le circuit') : (data.closed ? 'Activer le courant' : 'Couper le courant'), 'switch');
       if (data.conveyor) addAction('➡️ Configurer ce tapis', 'conveyor');
       if (data.printer) addAction('🖨️ Imprimante prête : motif global sélectionné', 'inspect');
       if (data.electricWorkshop || data.productionMachine || data.farmMachine) addAction('⚙️ Sélectionner cette machine', 'machine');
-      if (data.securityCamera || data.electricDoor || data.waterPump || data.electricSprinkler || data.electricFan || data.electricLamp || data.automaticBreaker) {
-        addAction(data.active ? 'Désactiver cet équipement' : 'Activer cet équipement', 'toggleActive');
+      if (data.securityCamera || data.electricDoor || data.waterPump || data.electricSprinkler || data.electricFan || data.electricLamp) {
+        addAction(data.active !== false ? 'Désactiver cet équipement' : 'Activer cet équipement', 'toggleActive');
       }
       if (data.electricBattery || data.electricSource || data.electricTransformer || data.electricMeter || data.electricWire || data.pipe || data.waterTank || data.watermill) {
         addAction('ℹ️ Actualiser les informations', 'inspect');
@@ -6953,7 +6953,7 @@
       } else if (action === 'machine' && (data.electricWorkshop||data.productionMachine||data.farmMachine)) {
         selectedWorkshop=target; buildStatus.textContent='Machine sélectionnée.';
       } else if (action === 'toggleActive' && (data.securityCamera || data.electricDoor || data.waterPump || data.electricSprinkler || data.electricFan || data.electricLamp || data.automaticBreaker)) {
-        data.active = !data.active;
+        data.active = data.active === false;
         if (data.electricDoor) data.open = data.active;
         scheduleRoomWorldSync();
         buildStatus.textContent = data.active ? 'Équipement activé.' : 'Équipement désactivé.';
@@ -8780,7 +8780,7 @@
         }
         return sum + 0;
       }, 0);
-      const consumers = nodes.filter(node => connectedNetwork.has(node) && (
+      const consumers = nodes.filter(node => connectedNetwork.has(node) && node.userData.active !== false && (
         node.userData.electricLamp || node.userData.electricFan || node.userData.electricDoor ||
         node.userData.electricWorkshop || node.userData.productionMachine || node.userData.electricSprinkler ||
         node.userData.securityCamera || node.userData.farmMachine
@@ -8804,6 +8804,9 @@
       let availableWatts = generatedWatts + batteryPower;
       let consumedWatts = 0;
       const finalPowered = new Set(connectedNetwork);
+      for (const node of nodes) {
+        if (node.userData.active === false && !node.userData.electricSwitch) finalPowered.delete(node);
+      }
       for (const consumer of consumers) {
         if (availableWatts >= consumer.demand) {
           consumer.node.userData.hasPower = true;
