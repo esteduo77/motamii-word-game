@@ -1783,7 +1783,7 @@
         button.addEventListener('click', () => openRoomPlayerCard(p));
         playerList.appendChild(button);
       });
-      roomPlayers.textContent = 'En ligne (' + players.length + ') : ' + (playerNames.join(' · ') || 'connexion…') +
+      roomPlayers.textContent = 'En ligne (' + players.length + ' / ' + (activeRoom?.max_players || 100) + ') : ' + (playerNames.join(' · ') || 'connexion…') +
         (leader ? '\nSimulation du monde : ' + (leader.nickname || 'Joueur Motamii') : '\nÉlection du responsable de simulation…');
       syncRemotePlayers(players);
       if (!document.getElementById('gameChatPanel').hidden) refreshChatFriends();
