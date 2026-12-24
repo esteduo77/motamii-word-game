@@ -1507,6 +1507,7 @@
       return true;
     }
     const coBuildPartners = new Map();
+    const pendingAttachedPlacements = new Map();
     function renderCoBuildStatus() {
       let el = document.getElementById('coBuildStatus');
       if (!el) {
@@ -1923,6 +1924,34 @@
           clearIslandGroup(); publishPlayerPresence().catch(() => {});
           accountMessageText('Le responsable a détaché le groupe.');
         }
+      });
+      roomChannel.on('broadcast', { event: 'request_attached_place' }, async message => {
+        const p = message.payload;
+        if (!p || p.to_id !== motamiiUser?.id || !coBuildPartners.has(p.from_id) || !remotePlayers.has(p.from_id)) return;
+        const remote = remotePlayers.get(p.from_id);
+        if ((remote.groupLeader || p.from_id) !== (islandGroupLeader || motamiiUser.id)) return;
+        const reply = async accepted => roomChannel?.send({type:'broadcast',event:'attached_place_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,request_id:p.request_id,accepted}});
+        const {x,z,y,material} = p;
+        const width = 7 + islandExpansionLevel * 2.4, depth = 6 + islandExpansionLevel * 2.4;
+        if (!Object.prototype.hasOwnProperty.call(buildMaterials, material) || ![x,z,y].every(Number.isFinite) || Math.abs(x)>width || Math.abs(z)>depth || y<.49 || y>8 || Math.abs(x/.65-Math.round(x/.65))>.001 || Math.abs(z/.65-Math.round(z/.65))>.001) { await reply(false); return; }
+        if (placedBlocks.some(o => Math.abs(o.position.x-x)<.24 && Math.abs(o.position.z-z)<.24 && Math.abs(o.position.y-y)<.30)) { await reply(false); return; }
+        const accepted = confirm((coBuildPartners.get(p.from_id) || 'Un joueur') + ' veut poser un bloc (' + material + ') sur ton île. Accepter ?');
+        if (accepted) {
+          const cube = block(island,x,y,z,.62,.62,.62,buildMaterials[material]);
+          cube.userData.playerPlaced = true;
+          if (['wood','sand','glass'].includes(material)) cube.userData.resourceType = material;
+          placedBlocks.push(cube);
+          saveProgress(); scheduleRoomWorldSync();
+        }
+        await reply(accepted);
+      });
+      roomChannel.on('broadcast', { event: 'attached_place_reply' }, message => {
+        const p = message.payload, pending = pendingAttachedPlacements.get(p?.request_id);
+        if (!pending || p.to_id !== motamiiUser?.id || p.from_id !== pending.owner) return;
+        pendingAttachedPlacements.delete(p.request_id);
+        if (!p.accepted) { inventory[pending.material] = (inventory[pending.material] || 0) + 1; updateInventory(); }
+        saveProgress();
+        buildStatus.textContent = p.accepted ? 'Bloc posé sur l’île partenaire.' : 'Pose refusée : bloc rendu.';
       });
       roomChannel.on('broadcast', { event: 'request_attached_remove' }, async message => {
         const p = message.payload;
@@ -7646,6 +7675,31 @@
       }
       const x = Math.round(placementPoint.x / .65) * .65;
       const z = Math.round(placementPoint.z / .65) * .65;
+      const attachedEntries = [...attachedIslandVisuals.entries()].filter(([,g]) => g.visible);
+      const attachedHits = raycaster.intersectObjects(attachedEntries.map(([,g]) => g), true);
+      const homeHits = raycaster.intersectObjects(placedBlocks, true);
+      if (attachedHits.length && (!homeHits.length || attachedHits[0].distance < homeHits[0].distance)) {
+        const hit = attachedHits[0];
+        const entry = attachedEntries.find(([,g]) => { let n=hit.object; while(n && n!==g) n=n.parent; return n===g; });
+        if (entry) {
+          const [owner, group] = entry;
+          if (!coBuildPartners.has(owner) || !Object.prototype.hasOwnProperty.call(buildMaterials,selectedMaterial) || placeMode || !buildMode) {
+            buildStatus.textContent = 'Invite le propriétaire à construire ensemble pour poser un bloc.'; return;
+          }
+          if (!(inventory[selectedMaterial] > 0)) { buildStatus.textContent = 'Ressource insuffisante.'; return; }
+          const local = group.worldToLocal(hit.point.clone());
+          const rx = Math.round(local.x/.65)*.65, rz = Math.round(local.z/.65)*.65;
+          const root = (() => { let n=hit.object; while(n.parent && n.parent!==group) n=n.parent; return n; })();
+          const isPlatform = !root.userData?.playerPlaced;
+          const ry = isPlatform ? .51 : root.position.y + .62;
+          const requestId = createPlacedObjectSaveId();
+          pendingAttachedPlacements.set(requestId,{owner,material:selectedMaterial});
+          inventory[selectedMaterial]--; updateInventory(); saveProgress();
+          roomChannel?.send({type:'broadcast',event:'request_attached_place',payload:{to_id:owner,from_id:motamiiUser.id,request_id:requestId,x:rx,z:rz,y:ry,material:selectedMaterial}});
+          buildStatus.textContent = 'Demande de pose envoyée au propriétaire.';
+          return;
+        }
+      }
       const isBasicBlock = Object.prototype.hasOwnProperty.call(buildMaterials, selectedMaterial);
       const targetLevel = isBasicBlock ? surfaceY + .31 : surfaceY;
       const islandBuildHalfWidth = 7.0 + islandExpansionLevel * 2.4;
