@@ -1513,6 +1513,34 @@
     const pendingSharedSmelts = new Map();
     const pendingMachineInputs = new Map();
     const pendingMachineOutputs = new Map();
+    // Rejouer une réponse déjà décidée sans appliquer deux fois le transfert.
+    const transferReplies = new Map();
+    const transferReplyKey = (event, peer, id) => JSON.stringify([event, peer, id]);
+    function sendTransferReply(event, payload) {
+      const key = transferReplyKey(event, payload.to_id, payload.request_id);
+      transferReplies.set(key, {event, payload, time: Date.now()});
+      return roomChannel?.send({type:'broadcast', event, payload});
+    }
+    function replayTransferReply(event, request) {
+      const cached = transferReplies.get(transferReplyKey(event, request.from_id, request.request_id));
+      if (!cached) return false;
+      roomChannel?.send({type:'broadcast', event, payload:cached.payload});
+      return true;
+    }
+    function retryTransfer(event, payload, pending) {
+      const channel = roomChannel;
+      let attempts = 0;
+      const send = () => {
+        if (!channel || channel !== roomChannel || !pending.has(payload.request_id)) return;
+        channel.send({type:'broadcast',event,payload});
+        if (++attempts < 5) setTimeout(send, 4000);
+        else setTimeout(() => {
+          if (pending.has(payload.request_id) && channel === roomChannel)
+            buildStatus.textContent = 'Transfert sans réponse : résultat incertain. Ne répète pas la demande avant vérification.';
+        }, 4000);
+      };
+      send();
+    }
     function makeAttachedFurniture(material,x,z) {
       const item = new THREE.Group(); item.position.set(x,.2,z);
       if (material === 'table') {
@@ -2407,11 +2435,12 @@
       roomChannel.on('broadcast', { event: 'request_attached_chest' }, async message => {
         const p = message.payload;
         if (!p || p.to_id !== motamiiUser?.id || !coBuildPartners.has(p.from_id) || !remotePlayers.has(p.from_id) || typeof p.request_id !== 'string') return;
+        if (replayTransferReply('attached_chest_reply', p)) return;
         const remote = remotePlayers.get(p.from_id);
         if ((remote.groupLeader || p.from_id) !== (islandGroupLeader || motamiiUser.id)) return;
         const target = placedBlocks.find(o => o.userData?.saveId === p.object_id && o.userData?.playerPlaced && o.userData?.chest);
         if (!target || !target.userData.storage) return;
-        const reply = (accepted, items = {}) => roomChannel?.send({type:'broadcast',event:'attached_chest_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,request_id:p.request_id,accepted,items}});
+        const reply = (accepted, items = {}) => sendTransferReply('attached_chest_reply',{to_id:p.from_id,from_id:motamiiUser.id,request_id:p.request_id,accepted,items});
         if (!confirm((coBuildPartners.get(p.from_id) || 'Un joueur') + ' veut récupérer le contenu de ton coffre. Accepter ?')) { await reply(false); return; }
         const items = {};
         for (const type of [...Object.keys(inventory), 'table']) {
@@ -2439,11 +2468,12 @@
       roomChannel.on('broadcast', { event: 'request_chest_deposit' }, async message => {
         const p = message.payload;
         if (!p || p.to_id !== motamiiUser?.id || !coBuildPartners.has(p.from_id) || !remotePlayers.has(p.from_id) || typeof p.request_id !== 'string') return;
+        if (replayTransferReply('chest_deposit_reply', p)) return;
         const remote = remotePlayers.get(p.from_id);
         if ((remote.groupLeader || p.from_id) !== (islandGroupLeader || motamiiUser.id)) return;
         const target = placedBlocks.find(o => o.userData?.saveId === p.object_id && o.userData?.playerPlaced && o.userData?.chest);
         const storage = target?.userData?.storage;
-        const reply = accepted => roomChannel?.send({type:'broadcast',event:'chest_deposit_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,request_id:p.request_id,accepted}});
+        const reply = accepted => sendTransferReply('chest_deposit_reply',{to_id:p.from_id,from_id:motamiiUser.id,request_id:p.request_id,accepted});
         if (!storage || !Object.prototype.hasOwnProperty.call(storage,p.type) || !Number.isSafeInteger(p.count) || p.count < 1 || p.count > 9999) { await reply(false); return; }
         if (!confirm((coBuildPartners.get(p.from_id) || 'Un joueur') + ' veut déposer ' + p.count + ' × ' + p.type + ' dans ton coffre. Accepter ?')) { await reply(false); return; }
         storage[p.type] = (storage[p.type] || 0) + p.count;
@@ -2459,11 +2489,12 @@
       roomChannel.on('broadcast', { event: 'request_shared_smelt' }, async message => {
         const p = message.payload;
         if (!p || p.to_id !== motamiiUser?.id || !coBuildPartners.has(p.from_id) || !remotePlayers.has(p.from_id) || typeof p.request_id !== 'string') return;
+        if (replayTransferReply('shared_smelt_reply', p)) return;
         const remote = remotePlayers.get(p.from_id);
         if ((remote.groupLeader || p.from_id) !== (islandGroupLeader || motamiiUser.id)) return;
         const target = placedBlocks.find(o => o.userData?.saveId === p.object_id && o.userData?.playerPlaced && o.userData?.furnace);
         const accepted = !!target && confirm((coBuildPartners.get(p.from_id) || 'Un joueur') + ' veut fondre 1 sable dans ton four. Accepter ?');
-        await roomChannel?.send({type:'broadcast',event:'shared_smelt_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,request_id:p.request_id,accepted}});
+        await sendTransferReply('shared_smelt_reply',{to_id:p.from_id,from_id:motamiiUser.id,request_id:p.request_id,accepted});
       });
       roomChannel.on('broadcast', { event: 'shared_smelt_reply' }, message => {
         const p = message.payload, owner = pendingSharedSmelts.get(p?.request_id);
@@ -2476,6 +2507,7 @@
       roomChannel.on('broadcast', { event: 'request_machine_input' }, async message => {
         const p = message.payload;
         if (!p || p.to_id !== motamiiUser?.id || !coBuildPartners.has(p.from_id) || !remotePlayers.has(p.from_id) || typeof p.request_id !== 'string') return;
+        if (replayTransferReply('machine_input_reply', p)) return;
         const remote = remotePlayers.get(p.from_id);
         if ((remote.groupLeader || p.from_id) !== (islandGroupLeader || motamiiUser.id)) return;
         const target = placedBlocks.find(o => o.userData?.saveId === p.object_id && o.userData?.playerPlaced && o.userData?.productionMachine);
@@ -2483,7 +2515,7 @@
         const valid = d && (d.inputType === 'crop' ? ['wheat','tomato','pumpkin','sugarcane','carrot'].includes(p.type) : d.inputType === p.type);
         const accepted = !!valid && confirm((coBuildPartners.get(p.from_id) || 'Un joueur') + ' veut ajouter 1 ' + p.type + ' à ta machine. Accepter ?');
         if (accepted) { d.inputCount = (d.inputCount || 0) + 1; saveProgress(); scheduleRoomWorldSync(); }
-        await roomChannel?.send({type:'broadcast',event:'machine_input_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,request_id:p.request_id,accepted}});
+        await sendTransferReply('machine_input_reply',{to_id:p.from_id,from_id:motamiiUser.id,request_id:p.request_id,accepted});
       });
       roomChannel.on('broadcast', { event: 'machine_input_reply' }, message => {
         const p = message.payload, pending = pendingMachineInputs.get(p?.request_id);
@@ -2495,13 +2527,14 @@
       roomChannel.on('broadcast', { event: 'request_machine_output' }, async message => {
         const p = message.payload;
         if (!p || p.to_id !== motamiiUser?.id || !coBuildPartners.has(p.from_id) || !remotePlayers.has(p.from_id) || typeof p.request_id !== 'string') return;
+        if (replayTransferReply('machine_output_reply', p)) return;
         const remote = remotePlayers.get(p.from_id);
         if ((remote.groupLeader || p.from_id) !== (islandGroupLeader || motamiiUser.id)) return;
         const target = placedBlocks.find(o => o.userData?.saveId === p.object_id && o.userData?.playerPlaced && o.userData?.productionMachine);
         const type = target?.userData?.outputType;
         const accepted = !!type && ['plank','brick','fertilizer'].includes(type) && inventory[type] >= 1 && confirm((coBuildPartners.get(p.from_id) || 'Un joueur') + ' veut récupérer 1 ' + type + ' dans ton inventaire de production. Accepter ?');
         if (accepted) { inventory[type]--; updateInventory(); saveProgress(); }
-        await roomChannel?.send({type:'broadcast',event:'machine_output_reply',payload:{to_id:p.from_id,from_id:motamiiUser.id,request_id:p.request_id,accepted,type}});
+        await sendTransferReply('machine_output_reply',{to_id:p.from_id,from_id:motamiiUser.id,request_id:p.request_id,accepted,type});
       });
       roomChannel.on('broadcast', { event: 'machine_output_reply' }, message => {
         const p = message.payload, pending = pendingMachineOutputs.get(p?.request_id);
@@ -8086,7 +8119,7 @@
                 if (action === 'chest') {
                   const request_id = createPlacedObjectSaveId();
                   pendingAttachedChestRequests.set(request_id, owner);
-                  roomChannel.send({type:'broadcast',event:'request_attached_chest',payload:{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,request_id}});
+                  retryTransfer('request_attached_chest',{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,request_id},pendingAttachedChestRequests);
                 } else if (action === 'machineInput') {
                   const types = Object.keys(inventory).filter(k => inventory[k] > 0 && (d.inputType === 'crop' ? ['wheat','tomato','pumpkin','sugarcane','carrot'].includes(k) : k === d.inputType));
                   if (!types.length) { buildStatus.textContent='Aucune ressource compatible.'; return; }
@@ -8094,12 +8127,12 @@
                   if (!types.includes(type)) return;
                   const request_id=createPlacedObjectSaveId();
                   inventory[type]--; pendingMachineInputs.set(request_id,{owner,type}); updateInventory(); saveProgress();
-                  roomChannel.send({type:'broadcast',event:'request_machine_input',payload:{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,request_id,type}});
+                  retryTransfer('request_machine_input',{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,request_id,type},pendingMachineInputs);
                 } else if (action === 'smelt') {
                   if (inventory.sand < 1) { buildStatus.textContent='Il te faut du sable.'; return; }
                   const request_id=createPlacedObjectSaveId();
                   inventory.sand--; pendingSharedSmelts.set(request_id,owner); updateInventory(); saveProgress();
-                  roomChannel.send({type:'broadcast',event:'request_shared_smelt',payload:{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,request_id}});
+                  retryTransfer('request_shared_smelt',{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,request_id},pendingSharedSmelts);
                 } else {
                   roomChannel.send({type:'broadcast',event:'request_attached_control',payload:{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,action}});
                 }
@@ -8113,7 +8146,7 @@
                   if (!motamiiUser || !roomChannel) return;
                   const request_id=createPlacedObjectSaveId();
                   pendingMachineOutputs.set(request_id,{owner});
-                  roomChannel.send({type:'broadcast',event:'request_machine_output',payload:{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,request_id}});
+                  retryTransfer('request_machine_output',{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,request_id},pendingMachineOutputs);
                   buildStatus.textContent='Demande de produit envoyée au propriétaire.';
                   interactionPanel.classList.remove('open');
                 });
@@ -8132,7 +8165,7 @@
                   const request_id=createPlacedObjectSaveId();
                   inventory[choice] -= count; pendingChestDeposits.set(request_id,{owner,type:choice,count});
                   updateInventory(); saveProgress();
-                  roomChannel.send({type:'broadcast',event:'request_chest_deposit',payload:{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,request_id,type:choice,count}});
+                  retryTransfer('request_chest_deposit',{to_id:owner,from_id:motamiiUser.id,object_id:d.saveId,request_id,type:choice,count},pendingChestDeposits);
                   buildStatus.textContent='Dépôt en attente de l’accord du propriétaire.';
                   interactionPanel.classList.remove('open');
                 });
