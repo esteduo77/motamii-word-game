@@ -1882,7 +1882,7 @@
         const { data, error } = await supabase.rpc('motamii_create_game_room', {
           p_app_id: 'motamii-main-world-v1',
           p_room_name: document.getElementById('roomName').value.trim() || 'Mon monde Motamii',
-          p_max_players: 8
+          p_max_players: 100
         });
         if (error) throw error;
         await enterRoom(data);
