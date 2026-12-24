@@ -8961,8 +8961,9 @@
           a.wanderTarget.x=THREE.MathUtils.clamp(a.wanderTarget.x,-landX,landX);
           a.wanderTarget.z=THREE.MathUtils.clamp(a.wanderTarget.z,-landZ,landZ);
         }
+        // Les herbivores broutent ; les oiseaux picorent sur la terre ferme.
+        if(a.behavior==='graze') a.hunger=Math.min(100,a.hunger+dt*(a.animalSpecies==='sheep'?.22:.14));
         if(a.animalSpecies==='sheep'){
-          if(a.behavior==='graze') a.hunger=Math.min(100,a.hunger+dt*.22);
           if((a.woolReadyAt||0)>0 && a.woolReadyAt<=Date.now()){
             animal.traverse(part=>{if(part.userData?.woolTuft)part.visible=true;});
             a.woolReadyAt=0;
