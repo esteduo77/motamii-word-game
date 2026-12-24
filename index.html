@@ -1508,8 +1508,34 @@
     }
     const coBuildPartners = new Map();
     const pendingAttachedPlacements = new Map();
-    const attachedPartCosts = {wideWindow:'glass',roundWindow:'glass',shutterWindow:'glass',doubleDoor:'wood',glassDoor:'glass',slidingDoor:'glass',arch:'wood',flowerBox:'wood',fence:'wood'};
+    function makeAttachedFurniture(material,x,z) {
+      const item = new THREE.Group(); item.position.set(x,.2,z);
+      if (material === 'table') {
+          block(item, 0, .43, 0, .92, .14, .72, wood);
+          block(item, 0, .53, 0, .72, .08, .52, mat(0x9a7048));
+          for (const [tx,tz] of [[-.34,-.24],[.34,-.24],[-.34,.24],[.34,.24]]) block(item, tx, .19, tz, .11, .42, .11, wood);
+          block(item, -.24, .62, -.12, .12, .08, .12, mat(0xc9a66b));
+          block(item, .24, .62, .12, .12, .08, .12, mat(0x6f8b56));
+          item.userData.isCraftingTable = true;
+        } else if (material === 'bed') {
+          block(item, 0, .25, 0, 1.05, .28, 1.85, wood);
+          block(item, 0, .47, -.48, .98, .18, .82, mat(0xe9e5d8));
+          block(item, 0, .61, .26, .98, .08, .68, mat(0x5c91bd));
+          block(item, 0, .72, .82, 1.02, .58, .16, wood);
+          item.userData.isBed = true;
+        } else if (material === 'chair') {
+          block(item, 0, .28, 0, .42, .1, .42, wood);
+          for (const [tx,tz] of [[-.15,-.15],[.15,-.15],[-.15,.15],[.15,.15]]) block(item, tx, .13, tz, .08, .26, .08, wood);
+          block(item, 0, .62, -.16, .42, .62, .1, wood);
+
+        } else return null;
+      item.userData.playerPlaced = true;
+      item.userData.craftedDisplay = material;
+      return item;
+    }
+    const attachedPartCosts = {table:'table',bed:'bed',chair:'chair',wideWindow:'glass',roundWindow:'glass',shutterWindow:'glass',doubleDoor:'wood',glassDoor:'glass',slidingDoor:'glass',arch:'wood',flowerBox:'wood',fence:'wood'};
     function makeAttachedBuildingPart(material,x,z) {
+      if (['table','bed','chair'].includes(material)) return makeAttachedFurniture(material,x,z);
       const part = new THREE.Group(); part.position.set(x,.2,z);
       if (['wideWindow','roundWindow','shutterWindow'].includes(material)) {
         const pane = material === 'wideWindow' ? [.56,.42] : [.40,.44];
@@ -1994,9 +2020,9 @@
         const p = message.payload, pending = pendingAttachedPlacements.get(p?.request_id);
         if (!pending || p.to_id !== motamiiUser?.id || p.from_id !== pending.owner) return;
         pendingAttachedPlacements.delete(p.request_id);
-        if (!p.accepted) { inventory[pending.material] = (inventory[pending.material] || 0) + 1; updateInventory(); }
+        if (!p.accepted) { const stock = pending.crafted ? crafted : inventory; stock[pending.material] = (stock[pending.material] || 0) + 1; updateInventory(); }
         saveProgress();
-        buildStatus.textContent = p.accepted ? 'Bloc posé sur l’île partenaire.' : 'Pose refusée : bloc rendu.';
+        buildStatus.textContent = p.accepted ? 'Objet posé sur l’île partenaire.' : 'Pose refusée : objet rendu.';
       });
       roomChannel.on('broadcast', { event: 'request_attached_remove' }, async message => {
         const p = message.payload;
@@ -7728,21 +7754,24 @@
         const entry = attachedEntries.find(([,g]) => { let n=hit.object; while(n && n!==g) n=n.parent; return n===g; });
         if (entry) {
           const [owner, group] = entry;
-          const partCost = Object.prototype.hasOwnProperty.call(attachedPartCosts,selectedMaterial) ? attachedPartCosts[selectedMaterial] : null;
-          if (!coBuildPartners.has(owner) || (!partCost && !Object.prototype.hasOwnProperty.call(buildMaterials,selectedMaterial)) || placeMode || !buildMode) {
+          const furniture = placeMode && ['table','bed','chair'].includes(selectedCraftedItem);
+          const remoteMaterial = furniture ? selectedCraftedItem : selectedMaterial;
+          const partCost = Object.prototype.hasOwnProperty.call(attachedPartCosts,remoteMaterial) ? attachedPartCosts[remoteMaterial] : null;
+          if (!coBuildPartners.has(owner) || (!partCost && !Object.prototype.hasOwnProperty.call(buildMaterials,selectedMaterial)) || (!furniture && (placeMode || !buildMode))) {
             buildStatus.textContent = 'Invite le propriétaire à construire ensemble pour poser un bloc.'; return;
           }
           const resource = partCost || selectedMaterial;
-          if (!(inventory[resource] > 0)) { buildStatus.textContent = 'Ressource insuffisante.'; return; }
+          const stock = furniture ? crafted : inventory;
+          if (!(stock[resource] > 0)) { buildStatus.textContent = 'Ressource insuffisante.'; return; }
           const local = group.worldToLocal(hit.point.clone());
           const rx = Math.round(local.x/.65)*.65, rz = Math.round(local.z/.65)*.65;
           const root = (() => { let n=hit.object; while(n.parent && n.parent!==group) n=n.parent; return n; })();
           const isPlatform = !root.userData?.playerPlaced;
           const ry = partCost ? .2 : isPlatform ? .51 : root.position.y + .62;
           const requestId = createPlacedObjectSaveId();
-          pendingAttachedPlacements.set(requestId,{owner,material:resource});
-          inventory[resource]--; updateInventory(); saveProgress();
-          roomChannel?.send({type:'broadcast',event:'request_attached_place',payload:{to_id:owner,from_id:motamiiUser.id,request_id:requestId,x:rx,z:rz,y:ry,material:selectedMaterial}});
+          pendingAttachedPlacements.set(requestId,{owner,material:resource,crafted:furniture});
+          stock[resource]--; updateInventory(); saveProgress();
+          roomChannel?.send({type:'broadcast',event:'request_attached_place',payload:{to_id:owner,from_id:motamiiUser.id,request_id:requestId,x:rx,z:rz,y:ry,material:remoteMaterial}});
           buildStatus.textContent = 'Demande de pose envoyée au propriétaire.';
           return;
         }
