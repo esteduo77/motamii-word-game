@@ -9256,16 +9256,25 @@
           return Math.hypot(lat - otherLat, dl * Math.cos((lat + otherLat) / 2));
         };
         const ownRadius = Math.hypot(7 + islandExpansionLevel * 2.4, 6 + islandExpansionLevel * 2.4) * WORLD_KM_SCALE / PLANET_RADIUS;
-        for (const [remoteId, remote] of remotePlayers) {
+        // Tester aussi les îles attachées au responsable contre les îles extérieures.
+        const groupMembers = [{lat:playerIslandLatitude, lon:playerIslandLongitude, radius:ownRadius}];
+        if (!islandGroupLeader) for (const remote of remotePlayers.values()) {
+          if (remote.groupLeader !== motamiiUser?.id || !Number.isFinite(remote.islandLatitude) || !Number.isFinite(remote.islandLongitude)) continue;
+          const e = Math.max(0, Math.min(20, Number(remote.islandExpansion) || 0));
+          groupMembers.push({lat:remote.islandLatitude,lon:remote.islandLongitude,radius:Math.hypot(7+e*2.4,6+e*2.4)*WORLD_KM_SCALE/PLANET_RADIUS});
+        }
+        for (const remote of remotePlayers.values()) {
           if (islandGroupLeader || remote.groupLeader === motamiiUser?.id) continue;
           const lat = remote.islandLatitude, lon = remote.islandLongitude;
           if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-          const before = angularDistance(playerIslandLatitude, playerIslandLongitude, lat, lon);
-          const after = angularDistance(nextLat, nextLon, lat, lon);
-          // Rayon conservateur pour l'île distante ; autoriser la séparation si elles se chevauchent déjà.
-          const remoteExpansion = Math.max(0, Math.min(20, Number(remote.islandExpansion) || 0));
-          const remoteRadius = Math.hypot(7 + remoteExpansion * 2.4, 6 + remoteExpansion * 2.4) * WORLD_KM_SCALE / PLANET_RADIUS;
-          if (after < ownRadius + remoteRadius && after < before) { blockedByIsland = true; break; }
+          const e = Math.max(0, Math.min(20, Number(remote.islandExpansion) || 0));
+          const radius = Math.hypot(7+e*2.4,6+e*2.4)*WORLD_KM_SCALE/PLANET_RADIUS;
+          for (const member of groupMembers) {
+            const before = angularDistance(member.lat,member.lon,lat,lon);
+            const after = angularDistance(member.lat+nextLat-playerIslandLatitude,member.lon+nextLon-playerIslandLongitude,lat,lon);
+            if (after < member.radius+radius && after < before) { blockedByIsland = true; break; }
+          }
+          if (blockedByIsland) break;
         }
       }
       if (!blockedByIsland) {
