@@ -1546,16 +1546,26 @@
       return data?.value || null;
     }
     const transferReplyKey = (event, peer, id) => JSON.stringify([event, peer, id]);
-    function sendTransferReply(event, payload) {
+    async function sendTransferReply(event, payload) {
       const key = transferReplyKey(event, payload.to_id, payload.request_id);
+      const channel = roomChannel, roomId = activeRoom?.room_id, userId = motamiiUser?.id;
       transferReplies.set(key, {event, payload, time: Date.now()});
       saveProgress();
-      return roomChannel?.send({type:'broadcast', event, payload});
+      // Persist the result and the owner's inventory before acknowledging it.
+      try {
+        if (!roomId || !userId || isVisitingWorldIsland) return;
+        await savePersistentPlayerIsland();
+        if (channel === roomChannel && roomId === activeRoom?.room_id && userId === motamiiUser?.id && roomChannelSubscribed)
+          return await channel.send({type:'broadcast', event, payload});
+      } catch (error) {
+        accountMessageText('Échange en attente : sauvegarde cloud indisponible. Reconnecte-toi avant de réessayer.');
+      }
     }
     function replayTransferReply(event, request) {
       const cached = transferReplies.get(transferReplyKey(event, request.from_id, request.request_id));
       if (!cached) return false;
-      roomChannel?.send({type:'broadcast', event, payload:cached.payload});
+      // Re-save before replaying: the previous cloud write may have failed.
+      sendTransferReply(event, cached.payload);
       return true;
     }
     const transferRetryRuns = new Map();
