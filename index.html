@@ -1579,11 +1579,11 @@
         count: entry.payload?.count || 1,
         items: p.items && typeof p.items === 'object' ? {...p.items} : null
       });
-      showExchangeNotice(completedTransferHistory.get(p.request_id));
+      showExchangeNotice(completedTransferHistory.get(p.request_id), p.request_id);
       while (completedTransferHistory.size > 50) completedTransferHistory.delete(completedTransferHistory.keys().next().value);
     }
     let exchangeNoticeTimer;
-    function showExchangeNotice(entry) {
+    function showExchangeNotice(entry, requestId) {
       if (!entry) return;
       const accepted = entry.accepted;
       const labels = {request_attached_chest:'Retrait du coffre',request_chest_deposit:'Dépôt au coffre',request_shared_smelt:'Fusion du sable',request_machine_input:'Alimentation de machine',request_machine_output:'Récupération de produit'};
@@ -1595,10 +1595,11 @@
         notice.type = 'button';
         notice.id = 'exchangeNotice';
         notice.setAttribute('aria-label','Ouvrir l’historique des échanges');
-        notice.addEventListener('click',()=>{ notice.hidden=true; document.dispatchEvent(new Event('openExchangeHistory')); });
+        notice.addEventListener('click',()=>{ notice.hidden=true; document.dispatchEvent(new CustomEvent('openExchangeHistory',{detail:notice.dataset.requestId})); });
         notice.style.cssText = 'position:fixed;top:12%;left:50%;transform:translateX(-50%);z-index:150;padding:12px 18px;border-radius:12px;color:white;font-weight:bold;box-shadow:0 4px 16px #0004;pointer-events:auto;cursor:pointer;border:0;max-width:85vw;text-align:center';
         document.body.appendChild(notice);
       }
+      notice.dataset.requestId = requestId;
       notice.style.background = accepted ? '#216b47' : '#9a3434';
       notice.textContent = (labels[entry.event] || 'Échange')+' · '+(accepted ? 'Accepté' : 'Refusé')+(details ? ' · '+details : '');
       notice.hidden = false;
@@ -11196,6 +11197,7 @@
  const close=document.createElement('button'); close.type='button'; close.textContent='Fermer'; close.style.float='right'; panel.appendChild(close);
  const list=document.createElement('ul'); panel.appendChild(list);
  const historyHeading=document.createElement('strong'); historyHeading.textContent='Historique récent'; panel.appendChild(historyHeading);
+ let selectedHistoryId=null;
  const historyFilter=document.createElement('select'); historyFilter.setAttribute('aria-label','Filtrer l’historique'); historyFilter.style.cssText='display:block;width:100%;margin:8px 0;padding:8px;border-radius:8px';
  for(const [value,label] of [['all','Tous les échanges'],['deposit','Dépôts'],['withdraw','Retraits'],['machine','Machines et fours'],['refused','Refusés']]){
   const option=document.createElement('option'); option.value=value; option.textContent=label; historyFilter.appendChild(option);
@@ -11211,13 +11213,14 @@
   toggle.textContent='Échanges · '+entries.length;
   list.replaceChildren();
   historyList.replaceChildren();
-  const history=[...completedTransferHistory.values()].filter(e=>e.userId===motamiiUser?.id && e.roomId===activeRoom?.room_id).sort((a,b)=>b.time-a.time);
+  const history=[...completedTransferHistory.entries()].filter(([,e])=>e.userId===motamiiUser?.id && e.roomId===activeRoom?.room_id).sort((a,b)=>b[1].time-a[1].time);
   clearHistory.disabled=!history.length;
   const filter=historyFilter.value;
-  const filtered=history.filter(e=>filter==='all' || (filter==='refused' && !e.accepted) || (filter==='deposit' && e.event==='request_chest_deposit') || (filter==='withdraw' && e.event==='request_attached_chest') || (filter==='machine' && ['request_shared_smelt','request_machine_input','request_machine_output'].includes(e.event)));
+  const filtered=history.filter(([,e])=>filter==='all' || (filter==='refused' && !e.accepted) || (filter==='deposit' && e.event==='request_chest_deposit') || (filter==='withdraw' && e.event==='request_attached_chest') || (filter==='machine' && ['request_shared_smelt','request_machine_input','request_machine_output'].includes(e.event)));
   if(!filtered.length){const li=document.createElement('li');li.textContent='Aucun échange terminé pour ce filtre.';historyList.appendChild(li);}
-  for(const e of filtered){
+  for(const [id,e] of filtered){
    const li=document.createElement('li');
+   if(id===selectedHistoryId){ li.dataset.selectedExchange='true'; li.style.outline='2px solid #2878a0'; li.setAttribute('aria-current','true'); }
    const resourceLabel=(key,count)=>{
     const icon=inventoryIcons[key] || ({wood:'🪵',sand:'🟨',glass:'🔷',plank:'🪵',brick:'🧱',fertilizer:'🌱'})[key] || '📦';
     const name=cropNames[key] || recipeNames[key] || key;
@@ -11255,7 +11258,7 @@
   for(const [id,e] of completedTransferHistory) if(e.userId===userId && e.roomId===roomId) completedTransferHistory.delete(id);
   saveProgress(); render();
  });
- document.addEventListener('openExchangeHistory',()=>{ historyFilter.value='all'; panel.hidden=false; toggle.setAttribute('aria-expanded','true'); render(); historyHeading.scrollIntoView({block:'nearest'}); });
+ document.addEventListener('openExchangeHistory',event=>{ selectedHistoryId=event.detail; historyFilter.value='all'; panel.hidden=false; toggle.setAttribute('aria-expanded','true'); render(); (historyList.querySelector('[data-selected-exchange]') || historyHeading).scrollIntoView({block:'nearest'}); });
  historyFilter.addEventListener('change',render);
  toggle.addEventListener('click',()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));render();});
  close.addEventListener('click',()=>{panel.hidden=true;toggle.setAttribute('aria-expanded','false');});
