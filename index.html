@@ -1591,10 +1591,12 @@
       const details = items.length ? items.map(([k,n])=>(inventoryIcons[k] || '📦')+' '+n+' × '+(cropNames[k] || recipeNames[k] || k)).join(', ') : entry.type ? (inventoryIcons[entry.type] || '📦')+' '+entry.count+' × '+(cropNames[entry.type] || recipeNames[entry.type] || entry.type) : '';
       let notice = document.getElementById('exchangeNotice');
       if (!notice) {
-        notice = document.createElement('div');
+        notice = document.createElement('button');
+        notice.type = 'button';
         notice.id = 'exchangeNotice';
-        notice.setAttribute('role','status');
-        notice.style.cssText = 'position:fixed;top:12%;left:50%;transform:translateX(-50%);z-index:150;padding:12px 18px;border-radius:12px;color:white;font-weight:bold;box-shadow:0 4px 16px #0004;pointer-events:none;max-width:85vw;text-align:center';
+        notice.setAttribute('aria-label','Ouvrir l’historique des échanges');
+        notice.addEventListener('click',()=>{ notice.hidden=true; document.dispatchEvent(new Event('openExchangeHistory')); });
+        notice.style.cssText = 'position:fixed;top:12%;left:50%;transform:translateX(-50%);z-index:150;padding:12px 18px;border-radius:12px;color:white;font-weight:bold;box-shadow:0 4px 16px #0004;pointer-events:auto;cursor:pointer;border:0;max-width:85vw;text-align:center';
         document.body.appendChild(notice);
       }
       notice.style.background = accepted ? '#216b47' : '#9a3434';
@@ -11253,6 +11255,7 @@
   for(const [id,e] of completedTransferHistory) if(e.userId===userId && e.roomId===roomId) completedTransferHistory.delete(id);
   saveProgress(); render();
  });
+ document.addEventListener('openExchangeHistory',()=>{ historyFilter.value='all'; panel.hidden=false; toggle.setAttribute('aria-expanded','true'); render(); historyHeading.scrollIntoView({block:'nearest'}); });
  historyFilter.addEventListener('change',render);
  toggle.addEventListener('click',()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));render();});
  close.addEventListener('click',()=>{panel.hidden=true;toggle.setAttribute('aria-expanded','false');});
