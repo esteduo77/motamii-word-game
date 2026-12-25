@@ -1579,11 +1579,16 @@
         count: entry.payload?.count || 1,
         items: p.items && typeof p.items === 'object' ? {...p.items} : null
       });
-      showExchangeNotice(p.accepted === true);
+      showExchangeNotice(completedTransferHistory.get(p.request_id));
       while (completedTransferHistory.size > 50) completedTransferHistory.delete(completedTransferHistory.keys().next().value);
     }
     let exchangeNoticeTimer;
-    function showExchangeNotice(accepted) {
+    function showExchangeNotice(entry) {
+      if (!entry) return;
+      const accepted = entry.accepted;
+      const labels = {request_attached_chest:'Retrait du coffre',request_chest_deposit:'Dépôt au coffre',request_shared_smelt:'Fusion du sable',request_machine_input:'Alimentation de machine',request_machine_output:'Récupération de produit'};
+      const items = entry.items ? Object.entries(entry.items).filter(([,n])=>Number.isSafeInteger(n)&&n>0) : [];
+      const details = items.length ? items.map(([k,n])=>(inventoryIcons[k] || '📦')+' '+n+' × '+(cropNames[k] || recipeNames[k] || k)).join(', ') : entry.type ? (inventoryIcons[entry.type] || '📦')+' '+entry.count+' × '+(cropNames[entry.type] || recipeNames[entry.type] || entry.type) : '';
       let notice = document.getElementById('exchangeNotice');
       if (!notice) {
         notice = document.createElement('div');
@@ -1593,7 +1598,7 @@
         document.body.appendChild(notice);
       }
       notice.style.background = accepted ? '#216b47' : '#9a3434';
-      notice.textContent = accepted ? 'Échange accepté' : 'Échange refusé';
+      notice.textContent = (labels[entry.event] || 'Échange')+' · '+(accepted ? 'Accepté' : 'Refusé')+(details ? ' · '+details : '');
       notice.hidden = false;
       clearTimeout(exchangeNoticeTimer);
       exchangeNoticeTimer = setTimeout(()=>{ notice.hidden = true; }, 3500);
