@@ -1515,6 +1515,7 @@
     const pendingMachineOutputs = new Map();
     // Rejouer une réponse déjà décidée sans appliquer deux fois le transfert.
     const transferReplies = new Map();
+    const completedTransferHistory = new Map();
     const transferOutbox = new Map();
     // Copie cloud du journal, distincte de la sauvegarde locale de l'île.
     let transferJournalTimer = null;
@@ -1567,6 +1568,18 @@
       // Re-save before replaying: the previous cloud write may have failed.
       sendTransferReply(event, cached.payload);
       return true;
+    }
+    function recordCompletedTransfer(p) {
+      const entry = transferOutbox.get(p.request_id);
+      if (!entry || !motamiiUser || entry.userId !== motamiiUser.id) return;
+      completedTransferHistory.set(p.request_id, {
+        userId: entry.userId, roomId: entry.roomId, event: entry.event,
+        accepted: p.accepted === true, time: Date.now(),
+        type: entry.payload?.type || p.type || null,
+        count: entry.payload?.count || 1,
+        items: p.items && typeof p.items === 'object' ? {...p.items} : null
+      });
+      while (completedTransferHistory.size > 50) completedTransferHistory.delete(completedTransferHistory.keys().next().value);
     }
     const transferRetryRuns = new Map();
     function retryTransfer(event, payload, pending) {
@@ -2527,6 +2540,7 @@
         const p = message.payload, pending = pendingAttachedChestRequests.get(p?.request_id);
         if (!pending || p.to_id !== motamiiUser?.id || p.from_id !== pending) return;
         pendingAttachedChestRequests.delete(p.request_id);
+        recordCompletedTransfer(p);
         transferOutbox.delete(p.request_id);
         queueMicrotask(saveProgress);
         if (p.accepted && p.items && typeof p.items === 'object') {
@@ -2557,6 +2571,7 @@
         const p = message.payload, pending = pendingChestDeposits.get(p?.request_id);
         if (!pending || p.to_id !== motamiiUser?.id || p.from_id !== pending.owner) return;
         pendingChestDeposits.delete(p.request_id);
+        recordCompletedTransfer(p);
         transferOutbox.delete(p.request_id);
         queueMicrotask(saveProgress);
         if (!p.accepted) { inventory[pending.type] += pending.count; updateInventory(); saveProgress(); }
@@ -2576,6 +2591,7 @@
         const p = message.payload, owner = pendingSharedSmelts.get(p?.request_id);
         if (!owner || p.to_id !== motamiiUser?.id || p.from_id !== owner) return;
         pendingSharedSmelts.delete(p.request_id);
+        recordCompletedTransfer(p);
         transferOutbox.delete(p.request_id);
         queueMicrotask(saveProgress);
         if (p.accepted) inventory.glass += 1; else inventory.sand += 1;
@@ -2599,6 +2615,7 @@
         const p = message.payload, pending = pendingMachineInputs.get(p?.request_id);
         if (!pending || p.to_id !== motamiiUser?.id || p.from_id !== pending.owner) return;
         pendingMachineInputs.delete(p.request_id);
+        recordCompletedTransfer(p);
         transferOutbox.delete(p.request_id);
         queueMicrotask(saveProgress);
         if (!p.accepted) { inventory[pending.type]++; updateInventory(); saveProgress(); }
@@ -2620,6 +2637,7 @@
         const p = message.payload, pending = pendingMachineOutputs.get(p?.request_id);
         if (!pending || p.to_id !== motamiiUser?.id || p.from_id !== pending.owner) return;
         pendingMachineOutputs.delete(p.request_id);
+        recordCompletedTransfer(p);
         transferOutbox.delete(p.request_id);
         queueMicrotask(saveProgress);
         if (p.accepted && ['plank','brick','fertilizer'].includes(p.type)) { inventory[p.type]++; updateInventory(); saveProgress(); }
@@ -5404,7 +5422,7 @@
       return roomChannel.track({ user_id: motamiiUser.id, nickname: motamiiUser.user_metadata?.nickname || 'Joueur Motamii', island_latitude: playerIslandLatitude, island_longitude: playerIslandLongitude, island_expansion: islandExpansionLevel, group_leader: islandGroupLeader, avatar_style:avatarStyle, online_at: new Date().toISOString() });
     }
     function makePersistentIslandSnapshot() {
-      return { version: 1, sharedTransfers: { chestRequests: [...pendingAttachedChestRequests], deposits: [...pendingChestDeposits], smelts: [...pendingSharedSmelts], machineInputs: [...pendingMachineInputs], machineOutputs: [...pendingMachineOutputs], replies: [...transferReplies], outbox: [...transferOutbox] }, world: makeRoomWorldSnapshot(), inventory: { ...inventory }, crafted: { ...crafted }, energy, sleepHours, sleepPercent, sleepDayKey, player: { x: player.position.x, y: player.position.y, z: player.position.z }, savedAt: new Date().toISOString() };
+      return { version: 1, sharedTransfers: { chestRequests: [...pendingAttachedChestRequests], deposits: [...pendingChestDeposits], smelts: [...pendingSharedSmelts], machineInputs: [...pendingMachineInputs], machineOutputs: [...pendingMachineOutputs], replies: [...transferReplies], outbox: [...transferOutbox], history: [...completedTransferHistory] }, world: makeRoomWorldSnapshot(), inventory: { ...inventory }, crafted: { ...crafted }, energy, sleepHours, sleepPercent, sleepDayKey, player: { x: player.position.x, y: player.position.y, z: player.position.z }, savedAt: new Date().toISOString() };
     }
     async function loadPersistentPlayerIsland() {
       if (!activeRoom || !motamiiUser) return;
@@ -5421,7 +5439,7 @@
             [pendingAttachedChestRequests, t.chestRequests], [pendingChestDeposits, t.deposits],
             [pendingSharedSmelts, t.smelts], [pendingMachineInputs, t.machineInputs],
             [pendingMachineOutputs, t.machineOutputs], [transferReplies, t.replies],
-            [transferOutbox, t.outbox]
+            [transferOutbox, t.outbox], [completedTransferHistory, t.history]
           ]) {
             map.clear();
             if (Array.isArray(entries)) for (const entry of entries) {
@@ -7219,7 +7237,7 @@
             machineInputs: [...pendingMachineInputs],
             machineOutputs: [...pendingMachineOutputs],
             replies: [...transferReplies],
-            outbox: [...transferOutbox]
+            outbox: [...transferOutbox], history: [...completedTransferHistory]
           },
           inventory: { ...inventory },
           crafted: { ...crafted },
@@ -7256,7 +7274,7 @@
             [pendingMachineInputs, transfers.machineInputs],
             [pendingMachineOutputs, transfers.machineOutputs],
             [transferReplies, transfers.replies],
-            [transferOutbox, transfers.outbox]
+            [transferOutbox, transfers.outbox], [completedTransferHistory, transfers.history]
           ]) {
             if (Array.isArray(entries)) for (const entry of entries) {
               if (Array.isArray(entry) && entry.length === 2 && typeof entry[0] === 'string') map.set(entry[0], entry[1]);
@@ -11150,9 +11168,11 @@
  const toggle=document.createElement('button'); toggle.id='transferToggle'; toggle.type='button'; toggle.textContent='Échanges';
  document.getElementById('brand').appendChild(toggle);
  const panel=document.createElement('section'); panel.id='transferPanel'; panel.hidden=true; panel.setAttribute('aria-label','Suivi des échanges');
- const heading=document.createElement('strong'); heading.textContent='Échanges en attente'; panel.appendChild(heading);
+ const heading=document.createElement('strong'); heading.textContent='Échanges'; panel.appendChild(heading);
  const close=document.createElement('button'); close.type='button'; close.textContent='Fermer'; close.style.float='right'; panel.appendChild(close);
  const list=document.createElement('ul'); panel.appendChild(list);
+ const historyHeading=document.createElement('strong'); historyHeading.textContent='Historique récent'; panel.appendChild(historyHeading);
+ const historyList=document.createElement('ul'); panel.appendChild(historyList);
  const note=document.createElement('small'); note.textContent='Si le propriétaire quitte le salon, le résultat reste non confirmé. Attends son retour et vérifie avant de recommencer.'; panel.appendChild(note);
  document.body.appendChild(panel);
  const names={request_attached_chest:'Retrait du coffre',request_chest_deposit:'Dépôt au coffre',request_shared_smelt:'Fusion du sable',request_machine_input:'Alimentation de machine',request_machine_output:'Récupération de produit'};
@@ -11160,6 +11180,16 @@
   const entries=[...transferOutbox.values()].filter(e=>e.userId===motamiiUser?.id && e.roomId===activeRoom?.room_id);
   toggle.textContent='Échanges · '+entries.length;
   list.replaceChildren();
+  historyList.replaceChildren();
+  const history=[...completedTransferHistory.values()].filter(e=>e.userId===motamiiUser?.id && e.roomId===activeRoom?.room_id).sort((a,b)=>b.time-a.time);
+  if(!history.length){const li=document.createElement('li');li.textContent='Aucun échange terminé enregistré.';historyList.appendChild(li);}
+  for(const e of history){
+   const li=document.createElement('li');
+   const items=e.items?Object.entries(e.items).filter(([,v])=>Number.isSafeInteger(v)&&v>0).map(([k,v])=>v+' × '+k).join(', '):'';
+   const detail=items || (e.type ? e.count+' × '+e.type : '');
+   li.textContent=new Date(e.time).toLocaleString('fr-FR')+' · '+(names[e.event]||'Échange')+' · '+(e.accepted?'Accepté':'Refusé')+(detail?' · '+detail:'');
+   historyList.appendChild(li);
+  }
   if(!entries.length){const li=document.createElement('li');li.textContent='Aucun échange en attente.';list.appendChild(li);}
   for(const e of entries){
    const li=document.createElement('li');
