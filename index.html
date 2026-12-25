@@ -2730,8 +2730,15 @@
       } catch (error) { accountMessageText(error.message || 'Impossible de rejoindre ce salon.'); }
       finally { button.disabled = false; }
     });
+    function confirmPendingTransfersBeforeLeaving() {
+      const count = [pendingAttachedChestRequests, pendingChestDeposits, pendingSharedSmelts, pendingMachineInputs, pendingMachineOutputs]
+        .reduce((n, map) => n + map.size, 0);
+      if (!count) return true;
+      saveProgress();
+      return confirm(count + ' échange(s) sont encore en attente. Leur résultat peut être incertain. Quitter quand même ? Les demandes seront conservées dans la sauvegarde.');
+    }
     document.getElementById('leaveRoom').addEventListener('click', async () => {
-      if (!activeRoom) return;
+      if (!activeRoom || !confirmPendingTransfersBeforeLeaving()) return;
       try {
         // Flush the debounce timer and wait until the newest shared build is persisted.
         clearTimeout(worldSyncTimer);
@@ -2746,6 +2753,7 @@
       } catch (error) { accountMessageText(error.message || 'Impossible de quitter le salon.'); }
     });
     document.getElementById('signOut').addEventListener('click', async () => {
+      if (activeRoom && !confirmPendingTransfersBeforeLeaving()) return;
       try {
         if (activeRoom) {
           // Finish pending shared-world publication before saving the personal island.
