@@ -11135,7 +11135,7 @@
  const heading=document.createElement('strong'); heading.textContent='Échanges en attente'; panel.appendChild(heading);
  const close=document.createElement('button'); close.type='button'; close.textContent='Fermer'; close.style.float='right'; panel.appendChild(close);
  const list=document.createElement('ul'); panel.appendChild(list);
- const note=document.createElement('small'); note.textContent='Une absence de réponse ne confirme pas un échec. Vérifie avant de recommencer.'; panel.appendChild(note);
+ const note=document.createElement('small'); note.textContent='Si le propriétaire quitte le salon, le résultat reste non confirmé. Attends son retour et vérifie avant de recommencer.'; panel.appendChild(note);
  document.body.appendChild(panel);
  const names={request_attached_chest:'Retrait du coffre',request_chest_deposit:'Dépôt au coffre',request_shared_smelt:'Fusion du sable',request_machine_input:'Alimentation de machine',request_machine_output:'Récupération de produit'};
  function render(){
@@ -11146,7 +11146,9 @@
   for(const e of entries){
    const li=document.createElement('li');
    const label=names[e.event]||'Échange';
-   const status=!roomChannelSubscribed?'Salon déconnecté':e.attempts>=5?'Réponse incertaine':e.attempts?'En attente de réponse':'En attente d’envoi';
+   const ownerId=e.payload?.to_id;
+   const ownerAbsent=!!ownerId && !remotePlayers.has(ownerId);
+   const status=!roomChannelSubscribed?'Salon déconnecté':ownerAbsent?'Propriétaire absent du salon · résultat non confirmé':e.attempts>=5?'Réponse incertaine':e.attempts?'En attente de réponse':'En attente d’envoi';
    li.textContent=label+' · '+status+(e.attempts?' · '+e.attempts+'/5 envois':'');
    list.appendChild(li);
   }
