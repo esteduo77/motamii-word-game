@@ -11228,7 +11228,15 @@
    };
    const items=e.items?Object.entries(e.items).filter(([,v])=>Number.isSafeInteger(v)&&v>0).map(([k,v])=>resourceLabel(k,v)).join(', '):'';
    const detail=items || (e.type ? resourceLabel(e.type,e.count) : '');
-   li.textContent=new Date(e.time).toLocaleString('fr-FR')+' · '+(names[e.event]||'Échange')+' · '+(e.accepted?'Accepté':'Refusé')+(detail?' · '+detail:'');
+   const details=document.createElement('details');
+   details.open=id===selectedHistoryId;
+   const summary=document.createElement('summary');
+   summary.textContent=(names[e.event]||'Échange')+' · '+(e.accepted?'Accepté':'Refusé');
+   summary.style.cursor='pointer';
+   details.appendChild(summary);
+   const time=document.createElement('p'); time.textContent='Date et heure : '+new Date(e.time).toLocaleString('fr-FR'); details.appendChild(time);
+   const resources=document.createElement('p'); resources.textContent='Ressources : '+(detail || 'Non renseignées'); details.appendChild(resources);
+   li.appendChild(details);
    historyList.appendChild(li);
   }
   if(!entries.length){const li=document.createElement('li');li.textContent='Aucun échange en attente.';list.appendChild(li);}
