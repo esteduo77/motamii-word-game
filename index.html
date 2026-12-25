@@ -1579,7 +1579,24 @@
         count: entry.payload?.count || 1,
         items: p.items && typeof p.items === 'object' ? {...p.items} : null
       });
+      showExchangeNotice(p.accepted === true);
       while (completedTransferHistory.size > 50) completedTransferHistory.delete(completedTransferHistory.keys().next().value);
+    }
+    let exchangeNoticeTimer;
+    function showExchangeNotice(accepted) {
+      let notice = document.getElementById('exchangeNotice');
+      if (!notice) {
+        notice = document.createElement('div');
+        notice.id = 'exchangeNotice';
+        notice.setAttribute('role','status');
+        notice.style.cssText = 'position:fixed;top:12%;left:50%;transform:translateX(-50%);z-index:150;padding:12px 18px;border-radius:12px;color:white;font-weight:bold;box-shadow:0 4px 16px #0004;pointer-events:none;max-width:85vw;text-align:center';
+        document.body.appendChild(notice);
+      }
+      notice.style.background = accepted ? '#216b47' : '#9a3434';
+      notice.textContent = accepted ? 'Échange accepté' : 'Échange refusé';
+      notice.hidden = false;
+      clearTimeout(exchangeNoticeTimer);
+      exchangeNoticeTimer = setTimeout(()=>{ notice.hidden = true; }, 3500);
     }
     const transferRetryRuns = new Map();
     function retryTransfer(event, payload, pending) {
