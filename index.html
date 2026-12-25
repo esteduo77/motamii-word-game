@@ -2349,6 +2349,24 @@
       roomPlayers.textContent = 'En ligne (' + players.length + ' / ' + (activeRoom?.max_players || 100) + ') : ' + (playerNames.join(' · ') || 'connexion…') +
         (leader ? '\nSimulation du monde : ' + (leader.nickname || 'Joueur Motamii') : '\nÉlection du responsable de simulation…');
       syncRemotePlayers(players);
+      // Reprendre une demande avec son identifiant d'origine au retour du propriétaire.
+      for (const [id, entry] of transferOutbox) {
+        if (!entry || entry.roomId !== activeRoom?.room_id || entry.userId !== motamiiUser?.id || entry.payload?.request_id !== id) continue;
+        const owner = entry.payload.to_id;
+        if (!owner) continue;
+        if (!remotePlayers.has(owner)) { entry.ownerWasAbsent = true; continue; }
+        if (!entry.ownerWasAbsent || !roomChannelSubscribed) continue;
+        const pending = ({
+          request_attached_chest: pendingAttachedChestRequests,
+          request_chest_deposit: pendingChestDeposits,
+          request_shared_smelt: pendingSharedSmelts,
+          request_machine_input: pendingMachineInputs,
+          request_machine_output: pendingMachineOutputs
+        })[entry.event];
+        if (!pending?.has(id)) continue;
+        entry.ownerWasAbsent = false;
+        retryTransfer(entry.event, entry.payload, pending);
+      }
       if (!document.getElementById('gameChatPanel').hidden) refreshChatFriends();
     }
     async function enterRoom(room) {
