@@ -1570,7 +1570,7 @@
     }
     const transferRetryRuns = new Map();
     function retryTransfer(event, payload, pending) {
-      transferOutbox.set(payload.request_id, {event, payload, roomId:activeRoom?.room_id, userId:motamiiUser?.id});
+      transferOutbox.set(payload.request_id, {event, payload, roomId:activeRoom?.room_id, userId:motamiiUser?.id, startedAt:Date.now(), attempts:0});
       saveProgress();
       const channel = roomChannel;
       const id = payload.request_id;
@@ -1583,6 +1583,8 @@
         if (!current()) return;
         if (!channel || channel !== roomChannel || !roomChannelSubscribed || !pending.has(id)) { finish(); return; }
         channel.send({type:'broadcast',event,payload});
+        const entry = transferOutbox.get(id);
+        if (entry) entry.attempts = attempts + 1;
         if (++attempts < 5) setTimeout(send, 4000);
         else setTimeout(() => {
           if (!current()) return;
@@ -11118,6 +11120,44 @@
       renderer.setPixelRatio(spaceView ? Math.min(devicePixelRatio, 1.5) : adaptiveRatio); renderer.setSize(innerWidth, innerHeight);
     });
   </script>
+<style id="transfer-status-style">
+#transferToggle{display:block;width:100%;margin-top:5px;border:0;border-radius:9px;padding:7px;background:#fff;color:#17364a;cursor:pointer}
+#transferPanel{position:fixed;z-index:110;top:15%;left:50%;transform:translateX(-50%);width:min(360px,90vw);max-height:65vh;overflow:auto;background:#fff;color:#17364a;border-radius:16px;padding:16px;box-shadow:0 6px 30px #17364a55;pointer-events:auto;touch-action:pan-y}
+#transferPanel[hidden]{display:none}
+#transferPanel button{border:0;border-radius:8px;padding:7px 12px;cursor:pointer}
+#transferPanel li{margin:8px 0;padding:8px;background:#edf5f8;border-radius:8px}
+</style>
+<script>
+(() => {
+ const toggle=document.createElement('button'); toggle.id='transferToggle'; toggle.type='button'; toggle.textContent='Échanges';
+ document.getElementById('brand').appendChild(toggle);
+ const panel=document.createElement('section'); panel.id='transferPanel'; panel.hidden=true; panel.setAttribute('aria-label','Suivi des échanges');
+ const heading=document.createElement('strong'); heading.textContent='Échanges en attente'; panel.appendChild(heading);
+ const close=document.createElement('button'); close.type='button'; close.textContent='Fermer'; close.style.float='right'; panel.appendChild(close);
+ const list=document.createElement('ul'); panel.appendChild(list);
+ const note=document.createElement('small'); note.textContent='Une absence de réponse ne confirme pas un échec. Vérifie avant de recommencer.'; panel.appendChild(note);
+ document.body.appendChild(panel);
+ const names={request_attached_chest:'Retrait du coffre',request_chest_deposit:'Dépôt au coffre',request_shared_smelt:'Fusion du sable',request_machine_input:'Alimentation de machine',request_machine_output:'Récupération de produit'};
+ function render(){
+  const entries=[...transferOutbox.values()].filter(e=>e.userId===motamiiUser?.id && e.roomId===activeRoom?.room_id);
+  toggle.textContent='Échanges · '+entries.length;
+  list.replaceChildren();
+  if(!entries.length){const li=document.createElement('li');li.textContent='Aucun échange en attente.';list.appendChild(li);}
+  for(const e of entries){
+   const li=document.createElement('li');
+   const label=names[e.event]||'Échange';
+   const status=!roomChannelSubscribed?'Salon déconnecté':e.attempts>=5?'Réponse incertaine':e.attempts?'En attente de réponse':'En attente d’envoi';
+   li.textContent=label+' · '+status+(e.attempts?' · '+e.attempts+'/5 envois':'');
+   list.appendChild(li);
+  }
+ }
+ toggle.addEventListener('click',()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));render();});
+ close.addEventListener('click',()=>{panel.hidden=true;toggle.setAttribute('aria-expanded','false');});
+ toggle.setAttribute('aria-expanded','false');
+ setInterval(()=>{if(!panel.hidden || toggle.dataset.count!==String(transferOutbox.size)){render();toggle.dataset.count=String(transferOutbox.size);}},1000);
+ render();
+})();
+</script>
 </body>
 </html>
 <style id="motamii-interact-layout-fix">
