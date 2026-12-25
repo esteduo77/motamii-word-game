@@ -11177,6 +11177,7 @@
   const option=document.createElement('option'); option.value=value; option.textContent=label; historyFilter.appendChild(option);
  }
  panel.appendChild(historyFilter);
+ const clearHistory=document.createElement('button'); clearHistory.type='button'; clearHistory.textContent='Effacer mon historique'; panel.appendChild(clearHistory);
  const historyList=document.createElement('ul'); panel.appendChild(historyList);
  const note=document.createElement('small'); note.textContent='Si le propriétaire quitte le salon, le résultat reste non confirmé. Attends son retour et vérifie avant de recommencer.'; panel.appendChild(note);
  document.body.appendChild(panel);
@@ -11187,6 +11188,7 @@
   list.replaceChildren();
   historyList.replaceChildren();
   const history=[...completedTransferHistory.values()].filter(e=>e.userId===motamiiUser?.id && e.roomId===activeRoom?.room_id).sort((a,b)=>b.time-a.time);
+  clearHistory.disabled=!history.length;
   const filter=historyFilter.value;
   const filtered=history.filter(e=>filter==='all' || (filter==='refused' && !e.accepted) || (filter==='deposit' && e.event==='request_chest_deposit') || (filter==='withdraw' && e.event==='request_attached_chest') || (filter==='machine' && ['request_shared_smelt','request_machine_input','request_machine_output'].includes(e.event)));
   if(!filtered.length){const li=document.createElement('li');li.textContent='Aucun échange terminé pour ce filtre.';historyList.appendChild(li);}
@@ -11223,6 +11225,12 @@
    list.appendChild(li);
   }
  }
+ clearHistory.addEventListener('click',()=>{
+  const userId=motamiiUser?.id, roomId=activeRoom?.room_id;
+  if(!userId || !roomId || !confirm('Effacer les échanges terminés de ton historique dans ce salon ? Les échanges en attente et ton inventaire seront conservés.')) return;
+  for(const [id,e] of completedTransferHistory) if(e.userId===userId && e.roomId===roomId) completedTransferHistory.delete(id);
+  saveProgress(); render();
+ });
  historyFilter.addEventListener('change',render);
  toggle.addEventListener('click',()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));render();});
  close.addEventListener('click',()=>{panel.hidden=true;toggle.setAttribute('aria-expanded','false');});
