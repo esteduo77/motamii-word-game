@@ -11185,8 +11185,13 @@
   if(!history.length){const li=document.createElement('li');li.textContent='Aucun échange terminé enregistré.';historyList.appendChild(li);}
   for(const e of history){
    const li=document.createElement('li');
-   const items=e.items?Object.entries(e.items).filter(([,v])=>Number.isSafeInteger(v)&&v>0).map(([k,v])=>v+' × '+k).join(', '):'';
-   const detail=items || (e.type ? e.count+' × '+e.type : '');
+   const resourceLabel=(key,count)=>{
+    const icon=inventoryIcons[key] || ({wood:'🪵',sand:'🟨',glass:'🔷',plank:'🪵',brick:'🧱',fertilizer:'🌱'})[key] || '📦';
+    const name=cropNames[key] || recipeNames[key] || key;
+    return icon+' '+count+' × '+name;
+   };
+   const items=e.items?Object.entries(e.items).filter(([,v])=>Number.isSafeInteger(v)&&v>0).map(([k,v])=>resourceLabel(k,v)).join(', '):'';
+   const detail=items || (e.type ? resourceLabel(e.type,e.count) : '');
    li.textContent=new Date(e.time).toLocaleString('fr-FR')+' · '+(names[e.event]||'Échange')+' · '+(e.accepted?'Accepté':'Refusé')+(detail?' · '+detail:'');
    historyList.appendChild(li);
   }
