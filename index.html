@@ -1600,6 +1600,7 @@
         document.body.appendChild(notice);
       }
       notice.dataset.requestId = requestId;
+      document.dispatchEvent(new CustomEvent('exchangeUnread',{detail:requestId}));
       notice.style.background = accepted ? '#216b47' : '#9a3434';
       notice.textContent = (labels[entry.event] || 'Échange')+' · '+(accepted ? 'Accepté' : 'Refusé')+(details ? ' · '+details : '');
       notice.hidden = false;
@@ -11190,6 +11191,7 @@
 </style>
 <script>
 (() => {
+ const unreadExchanges=new Set();
  const toggle=document.createElement('button'); toggle.id='transferToggle'; toggle.type='button'; toggle.textContent='Échanges';
  document.getElementById('brand').appendChild(toggle);
  const panel=document.createElement('section'); panel.id='transferPanel'; panel.hidden=true; panel.setAttribute('aria-label','Suivi des échanges');
@@ -11210,7 +11212,7 @@
  const names={request_attached_chest:'Retrait du coffre',request_chest_deposit:'Dépôt au coffre',request_shared_smelt:'Fusion du sable',request_machine_input:'Alimentation de machine',request_machine_output:'Récupération de produit'};
  function render(){
   const entries=[...transferOutbox.values()].filter(e=>e.userId===motamiiUser?.id && e.roomId===activeRoom?.room_id);
-  toggle.textContent='Échanges · '+entries.length;
+  toggle.textContent='Échanges · '+entries.length+(unreadExchanges.size?' · '+unreadExchanges.size+' nouveau'+(unreadExchanges.size>1?'x':''):'');
   list.replaceChildren();
   historyList.replaceChildren();
   const history=[...completedTransferHistory.entries()].filter(([,e])=>e.userId===motamiiUser?.id && e.roomId===activeRoom?.room_id).sort((a,b)=>b[1].time-a[1].time);
@@ -11266,9 +11268,10 @@
   for(const [id,e] of completedTransferHistory) if(e.userId===userId && e.roomId===roomId) completedTransferHistory.delete(id);
   saveProgress(); render();
  });
- document.addEventListener('openExchangeHistory',event=>{ selectedHistoryId=event.detail; historyFilter.value='all'; panel.hidden=false; toggle.setAttribute('aria-expanded','true'); render(); (historyList.querySelector('[data-selected-exchange]') || historyHeading).scrollIntoView({block:'nearest'}); });
+ document.addEventListener('exchangeUnread',event=>{ if(panel.hidden && event.detail) unreadExchanges.add(event.detail); render(); });
+ document.addEventListener('openExchangeHistory',event=>{ unreadExchanges.delete(event.detail); selectedHistoryId=event.detail; historyFilter.value='all'; panel.hidden=false; toggle.setAttribute('aria-expanded','true'); render(); (historyList.querySelector('[data-selected-exchange]') || historyHeading).scrollIntoView({block:'nearest'}); });
  historyFilter.addEventListener('change',render);
- toggle.addEventListener('click',()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));render();});
+ toggle.addEventListener('click',()=>{panel.hidden=!panel.hidden; if(!panel.hidden) unreadExchanges.clear();toggle.setAttribute('aria-expanded',String(!panel.hidden));render();});
  close.addEventListener('click',()=>{panel.hidden=true;toggle.setAttribute('aria-expanded','false');});
  toggle.setAttribute('aria-expanded','false');
  setInterval(()=>{if(!panel.hidden || toggle.dataset.count!==String(transferOutbox.size)){render();toggle.dataset.count=String(transferOutbox.size);}},1000);
