@@ -11168,6 +11168,16 @@
    const ownerAbsent=!!ownerId && !remotePlayers.has(ownerId);
    const status=!roomChannelSubscribed?'Salon déconnecté':ownerAbsent?'Propriétaire absent du salon · résultat non confirmé':e.attempts>=5?'Réponse incertaine':e.attempts?'En attente de réponse':'En attente d’envoi';
    li.textContent=label+' · '+status+(e.attempts?' · '+e.attempts+'/5 envois':'');
+   const retry=document.createElement('button'); retry.type='button'; retry.textContent='Redemander le résultat';
+   retry.disabled=!roomChannelSubscribed || ownerAbsent || transferRetryRuns.has(e.payload?.request_id);
+   retry.addEventListener('click',()=>{
+    const id=e.payload?.request_id;
+    if (!id || transferOutbox.get(id)!==e || !roomChannelSubscribed || !remotePlayers.has(ownerId) || transferRetryRuns.has(id)) return;
+    const pending=({request_attached_chest:pendingAttachedChestRequests,request_chest_deposit:pendingChestDeposits,request_shared_smelt:pendingSharedSmelts,request_machine_input:pendingMachineInputs,request_machine_output:pendingMachineOutputs})[e.event];
+    if (!pending?.has(id) || e.roomId!==activeRoom?.room_id || e.userId!==motamiiUser?.id) return;
+    retryTransfer(e.event,e.payload,pending); render();
+   });
+   li.appendChild(document.createElement('br')); li.appendChild(retry);
    list.appendChild(li);
   }
  }
